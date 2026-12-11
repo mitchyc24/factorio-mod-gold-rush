@@ -29,8 +29,7 @@ script.on_init(function()
   I.init()
   -- Added to a game that already has players: they never get on_player_created.
   for _, player in pairs(game.players) do
-    F.join(player)
-    G.create_hud(player)
+    if F.join(player) then G.create_hud(player) end
   end
 end)
 
@@ -58,9 +57,13 @@ script.on_configuration_changed(function()
   -- Land that this version of the mod adds to the map.
   local added = W.add_missing_parcels()
   if #added > 0 then game.print({"gold-rush.parcels-added", tostring(#added)}) end
+  -- Map tags of parcels sold or opened up before tags followed them.
+  W.retag_parcels()
   -- The scenery this version adds, for the country a game has already opened up.
   Sc.upgrade()
-  for _, player in pairs(game.players) do G.create_hud(player) end
+  for _, player in pairs(game.players) do
+    if F.is_company(player.force.index) then G.create_hud(player) end
+  end
 end)
 
 -- Players ------------------------------------------------------------------------------------
@@ -71,15 +74,14 @@ script.on_event(defines.events.on_player_created, function(e)
   if not remote.interfaces.freeplay then
     for name, count in pairs(C.START_ITEMS) do player.insert{name = name, count = count} end
   end
-  F.join(player)
-  G.create_hud(player)
+  if F.join(player) then G.create_hud(player) end
 end)
 
 script.on_event(defines.events.on_player_changed_force, function(e)
   local player = game.get_player(e.player_index)
   if not player then return end
   W.reveal_map(player.force)
-  G.create_hud(player)
+  if F.is_company(player.force.index) then G.create_hud(player) end
 end)
 
 -- Building -----------------------------------------------------------------------------------
@@ -98,9 +100,9 @@ local function built(e)
   for _, gone in ipairs(Land.on_built(e)) do
     local force = game.forces[gone.owner]
     if force then
+      local town = gone.town and C.TOWN_BY_ID[gone.town]
       force.print({"gold-rush.fitting-removed", prototypes.entity[gone.name].localised_name,
-        string.format("[gps=%d,%d]", gone.position.x, gone.position.y), G.money(gone.price)})
-      G.update_balance(force)
+        string.format("[gps=%d,%d]", gone.position.x, gone.position.y), town and town.name or "?"})
     end
   end
   if e.entity and e.entity.valid then

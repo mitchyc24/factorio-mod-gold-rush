@@ -1236,8 +1236,20 @@ local function train_rule_checks()
   local c0 = call("get_balance", storage.c)
   rail = surf.create_entity{name = "straight-rail", position = {21, y}, direction = east, force = a}
   local gone = call("on_built", rail)
-  check("a stray signal goes when someone else lays track past it, and is paid for", stands and #gone == 1 and gone[1].owner == storage.c and not stray.valid
-    and near(call("get_balance", storage.c) - c0, 10) and rail.valid, tostring(stands) .. ", " .. #gone .. " taken down")
+  -- The signal itself is handed back in the nearest town's yard: paying its price for it made money
+  local back = 0
+  local yard_town = gone[1] and gone[1].town
+  for _, it in ipairs((yard_town and call("yard", storage.c, yard_town)) or {}) do
+    if it.name == "rail-signal" then back = back + it.count end
+  end
+  check("a stray signal goes when someone else lays track past it, and waits for its owner in a yard", stands and #gone == 1 and gone[1].owner == storage.c and not stray.valid
+    and back == 1 and near(call("get_balance", storage.c) - c0, 0) and rail.valid,
+    tostring(stands) .. ", " .. #gone .. " taken down, " .. back .. " in the yard, balance " .. (call("get_balance", storage.c) - c0))
+  if yard_town then
+    local takeaway = game.create_inventory(4)
+    call("collect_yard", storage.c, yard_town, takeaway)
+    takeaway.destroy()
+  end
   reset_balance(storage.c, c0)
   -- but a signal on its owner's own track stays when a rival builds beside it
   local theirs = surf.find_entities_filtered{type = "straight-rail", position = {-41, y + 4}}[1]

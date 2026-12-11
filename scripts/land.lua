@@ -3,6 +3,7 @@ local C = require("scripts.config")
 local E = require("scripts.economy")
 local W = require("scripts.world")
 local F = require("scripts.companies")
+local T = require("scripts.trains")
 local Land = {}
 
 local function inside(centre, half, pos)
@@ -114,7 +115,7 @@ function Land.check_built(entity, player)
 end
 
 -- A signal or station left standing beside no track of its owner's is in the way of whoever
--- lays track there. It is taken down, and its owner gets its price back.
+-- lays track there. It is taken down, and waits for its owner in the nearest town's yard.
 local RAILS = {}
 for _, type in ipairs(C.RAIL_TYPES) do RAILS[type] = true end
 
@@ -129,9 +130,16 @@ local function evict_fittings(rail)
         if r.force == f.force then own = true end
       end
       if touches and not own then
-        local owner, price = f.force.index, C.GOODS[f.name] or 0
-        out[#out + 1] = {owner = owner, name = f.name, position = f.position, price = price}
-        if price > 0 then E.credit(owner, price) end
+        -- The fitting itself goes back to its owner, in the yard of the nearest town, as a
+        -- towed train does. Paying its price instead made money from nothing: towns sell
+        -- signals and stations for well under their base price.
+        local owner, town = f.force.index, W.nearest_town(f.position)
+        local items = f.prototype.items_to_place_this
+        local item = items and items[1]
+        if item and town then
+          T.yard_put(owner, town, {name = item.name, count = item.count or 1, quality = f.quality.name})
+        end
+        out[#out + 1] = {owner = owner, name = f.name, position = f.position, town = town}
         f.destroy{raise_destroy = true}
       end
     end

@@ -102,7 +102,7 @@ end
 
 local function inventory(d) return d.entity.get_inventory(defines.inventory.chest) end
 
-function Depot.stock(d, item) return inventory(d).get_item_count(item) end
+function Depot.stock(d, item) return inventory(d).get_item_count{name = item, quality = "normal"} end
 
 -- The goods a depot deals in, in display order.
 function Depot.goods(d)
@@ -146,7 +146,7 @@ end
 function Depot.wanted(d, item)
   local p = d.prices[item]
   if not (p and p.buy) then return 0 end
-  local room = inventory(d).get_insertable_count(item)
+  local room = inventory(d).get_insertable_count{name = item, quality = "normal"}
   if p.want then return math.max(0, math.min(room, p.want - Depot.stock(d, item))) end
   return room
 end
@@ -190,7 +190,7 @@ function Depot.buy(force_index, d, item, n, max_price)
     cost = cost + price
   end
   if count < 1 then return 0, 0, why end
-  local taken = inventory(d).remove{name = item, count = count}
+  local taken = inventory(d).remove{name = item, count = count, quality = "normal"}
   if taken < count then
     count, cost = taken, 0
     for i = 0, count - 1 do cost = cost + ask_at(p, have - i) end
@@ -223,7 +223,7 @@ function Depot.sell(force_index, d, item, n, min_price)
     revenue = revenue + price
   end
   if count < 1 then return 0, 0, why end
-  local put = inventory(d).insert{name = item, count = count}
+  local put = inventory(d).insert{name = item, count = count, quality = "normal"}
   if put < count then
     count, revenue = put, 0
     for i = 0, count - 1 do revenue = revenue + bid_at(p, have + i) end

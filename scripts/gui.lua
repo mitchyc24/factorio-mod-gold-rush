@@ -864,6 +864,18 @@ local function refresh_railroad(player, st)
   -- company's own trains on someone else's.
   local list = T.standing_for(fi)
   st.standing_none.visible = #list == 0
+  -- Rebuilt only when what it shows has changed, like the other tables: a Tow button that is
+  -- taken down and put up again every second can lose a click in a multiplayer game.
+  local sig = {fi}
+  for _, s in ipairs(list) do
+    local front = s.train.carriages[1]
+    local _, km = where_from(player.position, front.position)
+    for _, v in ipairs({s.id, s.town or "", s.owner or "", s.payer, math.floor(s.stood / 3600),
+      s.wait and math.ceil(s.wait / 3600) or "-", s.wait == 0 and "tow" or "", km}) do
+      sig[#sig + 1] = v
+    end
+  end
+  if same_as_shown(st, "standing_sig", sig) then return end
   st.standing.clear()
   if #list > 0 then header(st.standing, {"col-train", "col-standing-where", "col-stood", "col-tow"}) end
   for _, s in ipairs(list) do
@@ -1285,17 +1297,18 @@ function G.hand_trade(player, tags)
     end
   end
   if tags.gr == "buy" then
-    local n = math.min(tags.n, inv.get_insertable_count(item))
+    local n = math.min(tags.n, inv.get_insertable_count{name = item, quality = "normal"})
     if n <= 0 then complain(player, "no-room") return end
     local bought, _, why = M.buy(fi, key, item, n)
-    if bought > 0 then inv.insert{name = item, count = bought} elseif why then complain(player, why) end
+    if bought > 0 then inv.insert{name = item, count = bought, quality = "normal"} elseif why then complain(player, why) end
   else
-    local have = inv.get_item_count(item)
+    -- Towns and stores deal in normal quality only: count what can be taken.
+    local have = inv.get_item_count{name = item, quality = "normal"}
     local n = (tags.n == 0) and have or math.min(tags.n, have)
     if n <= 0 then complain(player, "none-to-sell") return end
     local sold, _, why = M.sell(fi, key, item, n)
     if sold > 0 then
-      inv.remove{name = item, count = sold}
+      inv.remove{name = item, count = sold, quality = "normal"}
       S.forget(fi, item, sold)
     elseif why then
       complain(player, why)

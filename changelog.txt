@@ -1,4 +1,15 @@
 ---------------------------------------------------------------------------------------------------
+Version: 0.7.1
+Date: 2026-12-11
+  Bugfixes:
+    - A signal or station left beside none of its owner's track, and taken down when another company lays track past it, now goes back to its owner at the trading post of the nearest town. Its owner used to be paid its full price, which was more than towns sell it for, so money could be made from nothing.
+    - A train standing on its own company's track that holds another company's older line at red pays that company demurrage, as a train across the line does. A spur joined to a line with no signal between let a parked train block the line for nothing.
+    - A game with no room for another company (Factorio allows 61) no longer raises an error when one more player joins: the player watches as a spectator and is told why.
+    - Trains and players trading at towns and stores count, take and put goods of normal quality only, so a sale is always paid for goods that leave the train.
+    - A parcel's map tag now names its holder once it is sold, and goes when the parcel becomes open range. The tags of a game begun with an older version are put right when it is loaded.
+  Optimizations:
+    - The ledger's Railroad tab is put up again only when the trains standing in the way have changed, not every second, so a Tow button no longer loses a click.
+---------------------------------------------------------------------------------------------------
 Version: 0.7.0
 Date: 2026-12-10
   Features:

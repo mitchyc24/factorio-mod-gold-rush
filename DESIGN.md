@@ -82,7 +82,8 @@ Nothing is seeded or random: every game has the same map.
 - **Track belongs to its builder.** Nobody else can remove it. Signals, stations, engines and
   cars can only be put on your own track: a rival's signal could stop a line dead, and a car left
   on it would block it. Trains still run over anyone's track, for the toll. A signal or station
-  left standing beside no track of its owner's is taken down, and paid for, when another
+  left standing beside no track of its owner's is taken down, and handed back to its owner at the
+  trading post of the nearest town (as a towed train is), when another
   company lays track past it.
 - **A train is one company's.** Cars of two companies that get coupled together are parted
   again at once, and the train that was coupled on to keeps its schedule and goes on running.

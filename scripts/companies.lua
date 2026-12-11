@@ -40,8 +40,24 @@ function F.create(display_name)
   return force
 end
 
+-- Factorio allows 64 forces in all, the game's own three (player, enemy, neutral) among them.
+-- Every company is a force, so a game has room for 61.
+F.MAX_FORCES = 64
+
+-- Whether another company can be made.
+function F.room() return #game.forces < F.MAX_FORCES end
+
+-- Give a player their company, making it if need be. When the game has no room for another
+-- company, the player watches as a spectator and nil is returned: on the game's own force they
+-- would be bound by none of the rules of the land.
 function F.join(player)
   if storage.player_company[player.index] then return game.forces[storage.player_company[player.index]] end
+  if not F.room() then
+    if player.character then player.character.destroy() end
+    player.set_controller{type = defines.controllers.spectator}
+    player.print({"gold-rush.no-room", tostring(F.MAX_FORCES - 3)})
+    return nil
+  end
   local force = F.create(player.name)
   storage.player_company[player.index] = force.index
   player.force = force

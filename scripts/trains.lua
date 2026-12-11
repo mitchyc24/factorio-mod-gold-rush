@@ -297,6 +297,43 @@ local function rail_owner(rails, fi)
   end
 end
 
+local CONNECTIONS = {defines.rail_connection_direction.left, defines.rail_connection_direction.straight,
+  defines.rail_connection_direction.right}
+
+-- Another company's older line that a train standing on its own spur holds at red: the spur
+-- joins that line with no signal between, so the train sits in the line's block though no rail
+-- of the line lies under it or beside it. Only where the stretch of track under each end of
+-- the train meets other track is looked at, rail by rail, so this costs no searches.
+local function joined_owner(train, rails, fi)
+  local own
+  for _, rail in pairs(rails) do
+    if rail.force.index == fi and (not own or rail.unit_number < own) then own = rail.unit_number end
+  end
+  if not own then return end
+  local seen = {}
+  for _, ends in pairs({train.front_end, train.back_end}) do
+    local under = ends and ends.rail
+    if under and under.valid then
+      for _, dir in pairs({RD.front, RD.back}) do
+        local last, last_dir = under.get_rail_segment_end(dir)
+        if last and not seen[last.unit_number .. "/" .. last_dir] then
+          seen[last.unit_number .. "/" .. last_dir] = true
+          for _, cd in pairs(CONNECTIONS) do
+            local next_rail = last.get_connected_rail{rail_direction = last_dir, rail_connection_direction = cd}
+            if next_rail then
+              local owner = next_rail.force.index
+              if owner ~= fi and next_rail.unit_number < own and F.is_company(owner)
+                and next_rail.is_rail_in_same_rail_block_as(under) then
+                return owner
+              end
+            end
+          end
+        end
+      end
+    end
+  end
+end
+
 -- Another company whose line the train is standing across, on track of its own.
 --
 -- Where two lines cross or join, the one laid first has the right of way: a train standing on
@@ -348,7 +385,7 @@ local function in_the_way(train, fi)
     -- Waiting at a signal on someone's line is traffic. Standing across a line never is:
     -- with a signal before the crossing, a train doesn't stop on it.
     if train.state ~= defines.train_state.wait_signal then owner = rail_owner(rails, fi) end
-    owner = owner or crossing_owner(train, rails, fi)
+    owner = owner or crossing_owner(train, rails, fi) or joined_owner(train, rails, fi)
   end
   if owner then return owner, nil end
   -- A train left on a town's track is in everybody's way. It pays the town its dues as long
