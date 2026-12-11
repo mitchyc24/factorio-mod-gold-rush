@@ -102,3 +102,6 @@ if controls then
     if controls[name] then controls[name].size = 0 end
   end
 end
+
+-- The main menu shows Gold Rush scenes in place of the base game's (prototypes/menu.lua).
+require("prototypes.menu")

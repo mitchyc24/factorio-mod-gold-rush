@@ -8,7 +8,7 @@
 local Mock = require("__gr-test__/guimock")
 
 return function(m)
-  local C, E, F, G, Land, Depot, M, T = m.C, m.E, m.F, m.G, m.Land, m.Depot, m.M, m.T
+  local C, E, F, G, Land, Depot, M, T, S = m.C, m.E, m.F, m.G, m.Land, m.Depot, m.M, m.T, m.S
   local results
   local function check(name, ok, detail) results[#results + 1] = {name = name, ok = ok and true or false, detail = detail} end
   -- Run one test; an error inside it is a failure with the error as its detail.
@@ -733,10 +733,72 @@ return function(m)
         rows .. " companies listed, " .. n .. " controls"
     end)
 
+    -- Water towers: the tester's own, beside its claim, and Alice's beside hers.
+    local tower = surf.create_entity{name = "gr-water-tower", position = {claim.centre.x + 10.5, claim.centre.y - 10.5}, force = force, raise_built = true}
+    local their_tower = surf.create_entity{name = "gr-water-tower", position = {ox + 6.5, oy - 4.5}, force = other_force, raise_built = true}
+
+    test("windows: the fee panel beside your own water tower", function()
+      local anchor = defines.relative_gui_type.storage_tank_gui ~= nil
+      if not (tower and their_tower) then return false, "a tower could not be put down" end
+      player.opened, player.opened_gui_type = their_tower, defines.gui_type.entity
+      G.on_gui_opened({gui_type = defines.gui_type.entity, entity = their_tower, player_index = player.index})
+      local not_theirs = player.gui.relative.gr_tower == nil
+      player.opened = tower
+      G.on_gui_opened({gui_type = defines.gui_type.entity, entity = tower, player_index = player.index})
+      local panel = player.gui.relative.gr_tower
+      if not panel then return false, "no panel" end
+      local st = storage.gui_tower[player.index]
+      local shown = st.fee.caption[1] == "gold-rush.tower-fee" and st.pending.caption == ""
+      local function set_to(text)
+        st.field.text = text
+        G.on_gui_click({element = Mock.find(panel, {gr = "set-tower-fee"}), player_index = player.index})
+      end
+      -- a cut is in force at once; a raise waits out its notice, and the panel says so
+      set_to("0.01")
+      local cut = S.tower_fee(tower) == 0.01
+      set_to("0.05")
+      local fee, pending = S.tower_fee(tower)
+      local raised = fee == 0.01 and pending == 0.05 and st.pending.caption[1] == "gold-rush.tower-pending"
+      local n = Mock.use_everything(G, function() return player.gui.relative.gr_tower end, player.index)
+      player.opened, player.opened_gui_type = nil, nil
+      G.on_gui_closed({entity = tower, player_index = player.index})
+      return anchor and not_theirs and shown and cut and raised and player.gui.relative.gr_tower == nil,
+        "anchor " .. tostring(anchor) .. ", not on a rival's " .. tostring(not_theirs) .. ", shown " .. tostring(shown) .. ", cut " .. tostring(cut)
+        .. ", raised " .. tostring(raised) .. ", " .. n .. " controls"
+    end)
+
+    test("windows: the final standings, in a window and in the chat", function()
+      local list = {}
+      for i, r in ipairs(F.ranking()) do
+        list[i] = {rank = i, force_index = r.force_index, name = r.name, total = r.worth.total, cash = r.worth.cash, land = r.worth.land,
+          property = r.worth.property}
+      end
+      local ok = true
+      for _, won in ipairs({
+        {goal = {kind = "fortune", target = 1000}, force_index = list[1].force_index, name = list[1].name, tick = game.tick, standings = list},
+        {goal = {kind = "books-close", target = 6}, force_index = list[1].force_index, name = list[1].name, tick = game.tick, standings = list},
+        {goal = {kind = "last-spike"}, force_index = list[1].force_index, name = list[1].name, tick = game.tick, from = "seattle", to = "new-york",
+          standings = list},
+      }) do
+        G.announce_winner(won)
+        local frame = player.gui.screen.gr_goal
+        ok = ok and frame ~= nil
+      end
+      local n = Mock.use_everything(G, function() return player.gui.screen.gr_goal end, player.index)
+      local closed = player.gui.screen.gr_goal == nil
+      G.show_standings(player, {goal = {kind = "fortune", target = 1000}, force_index = fi, name = "Window Tester", tick = 0, standings = list})
+      G.on_gui_closed({element = player.gui.screen.gr_goal, player_index = player.index})
+      return ok and closed and n >= 1 and player.gui.screen.gr_goal == nil and #list >= 1,
+        #list .. " companies, " .. n .. " controls, closed " .. tostring(closed)
+    end)
+
     -- Leave nothing behind that the rest of the tests would trip over.
     mine.destroy{raise_destroy = true}
     theirs.destroy{raise_destroy = true}
     their_stop.destroy()
+    if tower then tower.destroy{raise_destroy = true} end
+    if their_tower then their_tower.destroy{raise_destroy = true} end
+    storage.gui_tower[player.index] = nil
     G.stand_ins[player.index] = nil
     storage.gui[player.index], storage.gui_ledger[player.index] = nil, nil
     storage.gui_depot[player.index], storage.gui_train[player.index] = nil, nil

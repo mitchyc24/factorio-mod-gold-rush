@@ -9,6 +9,7 @@ local Geo = require("scripts.geo")
 local Depot = require("scripts.depots")
 local M = require("scripts.market")
 local T = require("scripts.trains")
+local Goal = require("scripts.goal")
 local G = {}
 
 -- Players are looked up through here so the tests can put a stand-in player in their place.
@@ -31,6 +32,7 @@ function G.init()
   storage.gui_train = storage.gui_train or {}    -- player index -> station names in the train panel's list
   storage.gui_edits = storage.gui_edits or {}    -- player index -> what they have typed but not yet settled on
   storage.gui_seen = storage.gui_seen or {}      -- player index -> the prices a store's window has shown them
+  storage.gui_tower = storage.gui_tower or {}    -- player index -> the fee panel beside an open water tower
 end
 
 -- What a store's window has shown a player. A store's prices are its owner's to move, by
@@ -105,7 +107,7 @@ local function complain(player, key)
   player.create_local_flying_text{text = {"gold-rush." .. key}, create_at_cursor = true}
 end
 
-local function titlebar(frame, caption)
+local function titlebar(frame, caption, close)
   local bar = frame.add{type = "flow", direction = "horizontal"}
   bar.drag_target = frame
   bar.add{type = "label", caption = caption, style = "frame_title", ignored_by_interaction = true}
@@ -113,7 +115,7 @@ local function titlebar(frame, caption)
   drag.style.horizontally_stretchable = true
   drag.style.height = 24
   drag.style.minimal_width = 40
-  bar.add{type = "sprite-button", style = "close_button", sprite = "utility/close", tags = {gr = "close"}}
+  bar.add{type = "sprite-button", style = "close_button", sprite = "utility/close", tags = {gr = close or "close"}}
 end
 
 local function header(tbl, keys)
@@ -231,6 +233,9 @@ function G.create_hud(player)
   bar.style.color = {r = 0.35, g = 0.65, b = 1}
   inner.add{type = "label", name = "amount", caption = ""}
   inner.add{type = "label", name = "range", caption = ""}
+  local by_tower = inner.add{type = "label", name = "tower", caption = ""}
+  by_tower.style.single_line = false
+  by_tower.style.maximal_width = 240
   local help = inner.add{type = "label", name = "hint", caption = {"gold-rush.water-tooltip"}}
   help.style.single_line = false
   help.style.maximal_width = 240
@@ -269,6 +274,24 @@ end
 
 local refresh_couplings
 
+-- What the water costs at the towers a standing train has found beside it: free at the
+-- company's own, the owner's fee at anyone else's. Only towers already found are named; nothing
+-- is searched for here.
+local function tower_line(train)
+  local head = train.front_stock or train.carriages[1]
+  if train.speed ~= 0 or not head then return "" end
+  local fi, own = head.force.index, false
+  for _, tower in ipairs(S.towers_by(train)) do
+    local owner = tower.force.index
+    if owner == fi then
+      own = true
+    elseif F.is_company(owner) then
+      return {"gold-rush.water-at-tower", F.name(owner), money((S.tower_fee(tower)))}
+    end
+  end
+  return own and {"gold-rush.water-at-own-tower"} or ""
+end
+
 -- The water gauge: a panel beside the train window for whichever train is open, and a small
 -- bar at the left of the screen while the player rides one.
 local function refresh_hud(player)
@@ -283,6 +306,7 @@ local function refresh_hud(player)
     inner.bar.style.color = water_colour(share)
     inner.amount.caption = {"gold-rush.water-amount", tostring(math.floor(100 * share + 0.5))}
     inner.range.caption = {"gold-rush.water-range", tostring(math.floor(range)), tostring(math.floor(full))}
+    if inner.tower then inner.tower.caption = tower_line(train) end
   end
 
   local left = player.gui.left
@@ -793,6 +817,164 @@ function G.open_depot_panel(player, d)
   refresh_depot_panel(player)
 end
 
+-- The fee beside an open water tower ---------------------------------------------------------------
+
+function G.close_tower_panel(player)
+  local panel = player.gui.relative.gr_tower
+  if panel then panel.destroy() end
+  storage.gui_tower[player.index] = nil
+end
+
+local function refresh_tower_panel(player)
+  local st = storage.gui_tower[player.index]
+  if not st then return end
+  local t = storage.towers[st.tower]
+  local tower = t and t.entity
+  if not (tower and tower.valid and st.panel.valid and player.opened == tower) then G.close_tower_panel(player) return end
+  local fee, pending, from = S.tower_fee(tower)
+  local cap = settings.global["gr-water-fee-cap"].value
+  st.fee.caption = {"gold-rush.tower-fee", money(fee), money(cap)}
+  if pending then
+    st.pending.caption = {"gold-rush.tower-pending", money(pending), tostring(math.max(0, math.ceil((from - game.tick) / 3600)))}
+  else
+    st.pending.caption = ""
+  end
+  local a = E.account(player.force.index)
+  st.takings.caption = {"gold-rush.tower-takings", money(a.water_earned), money(a.water_paid)}
+end
+
+-- The owner has opened one of their water towers: the fee it charges, beside the tank's window.
+function G.open_tower_panel(player, tower)
+  G.close_tower_panel(player)
+  if not S.tower(tower) then return end
+  local panel = player.gui.relative.add{type = "frame", name = "gr_tower", direction = "vertical", caption = {"gold-rush.tower-title"},
+    anchor = {gui = defines.relative_gui_type.storage_tank_gui, position = defines.relative_gui_position.right, name = "gr-water-tower"}}
+  panel.style.width = 300
+  local inner = panel.add{type = "frame", direction = "vertical", style = "inside_shallow_frame_with_padding"}
+  wrapped(inner, {"gold-rush.tower-help", tostring(C.WATER.notice / 3600)}, 260)
+  local fee = inner.add{type = "label", style = "bold_label", caption = ""}
+  fee.style.single_line = false
+  fee.style.maximal_width = 260
+  local pending = inner.add{type = "label", caption = ""}
+  local set = inner.add{type = "flow", direction = "horizontal"}
+  set.style.vertical_align = "center"
+  set.add{type = "label", caption = {"gold-rush.tower-new"}}
+  local field = number_field(set, nil, {gr = "tower-fee-field"}, 70)
+  small_button(set, {"gold-rush.toll-set"}, {gr = "set-tower-fee", tower = tower.unit_number}, 60)
+  local takings = wrapped(inner, "", 260)
+  storage.gui_tower[player.index] = {tower = tower.unit_number, panel = panel, fee = fee, pending = pending, field = field,
+    takings = takings}
+  refresh_tower_panel(player)
+end
+
+function G.tower_fee_action(player, tags)
+  local st = storage.gui_tower[player.index]
+  local t = storage.towers[tags.tower]
+  if not (st and st.field.valid and t and t.entity.valid) then complain(player, "tower-gone") return end
+  local fee = typed(st.field.text)
+  if not fee then return end
+  local ok, why = S.set_tower_fee(t.entity, player.force.index, fee)
+  if not ok then complain(player, why) return end
+  st.field.text = ""
+  refresh_tower_panel(player)
+end
+
+-- Water paid for at other companies' towers (S.service): a word above the engine for the
+-- company whose engine it is.
+function G.announce_water(paid)
+  for _, p in ipairs(paid) do
+    local e = p.engine
+    if e.valid then
+      for _, player in ipairs(players_of(e.force)) do
+        if player.connected and player.surface_index == e.surface_index then
+          player.create_local_flying_text{text = {"gold-rush.water-paid", money(p.cost), F.name(p.owner), money(p.fee)}, position = e.position}
+        end
+      end
+      G.update_balance(e.force)
+      local owner = game.forces[p.owner]
+      if owner then G.update_balance(owner) end
+    end
+  end
+end
+
+-- The ending ----------------------------------------------------------------------------------------
+
+-- "3 h 25 min", for a number of ticks.
+local function duration(ticks)
+  local minutes = math.floor(ticks / 3600)
+  return {"gold-rush.duration", tostring(math.floor(minutes / 60)), tostring(minutes % 60)}
+end
+
+-- What the game is played for, in a line for the leaderboard.
+local function goal_text()
+  local goal = Goal.current()
+  if not goal then return {"gold-rush.goal-none"} end
+  local won = Goal.won()
+  if won then return {"gold-rush.goal-won-by", won.name, duration(won.tick)} end
+  if goal.kind == "fortune" then return {"gold-rush.goal-fortune", money(goal.target)} end
+  if goal.kind == "books-close" then
+    return {"gold-rush.goal-books-close", duration(math.max(0, Goal.closing_tick(goal) - game.tick))}
+  end
+  local function names(list)
+    local out = {}
+    for i, id in ipairs(list) do out[i] = C.TOWN_BY_ID[id].name end
+    return table.concat(out, ", ")
+  end
+  return {"gold-rush.goal-last-spike", names(C.GOAL.pacific), names(C.GOAL.atlantic)}
+end
+G.goal_text = goal_text
+
+-- Why the winner won, in a sentence.
+local function won_text(won)
+  local kind = won.goal.kind
+  if kind == "fortune" then return {"gold-rush.goal-won-fortune", won.name, money(won.goal.target)} end
+  if kind == "books-close" then return {"gold-rush.goal-won-books-close", won.name, duration(won.tick)} end
+  return {"gold-rush.goal-won-last-spike", won.name, C.TOWN_BY_ID[won.from].name, C.TOWN_BY_ID[won.to].name}
+end
+
+-- The final standings, in a window of their own.
+function G.show_standings(player, won)
+  local old = player.gui.screen.gr_goal
+  if old then old.destroy() end
+  local frame = player.gui.screen.add{type = "frame", name = "gr_goal", direction = "vertical"}
+  frame.auto_center = true
+  titlebar(frame, {"gold-rush.goal-title"}, "close-goal")
+  local inner = frame.add{type = "frame", direction = "vertical", style = "inside_shallow_frame_with_padding"}
+  local head = wrapped(inner, won_text(won), 640)
+  head.style.font = "default-large-bold"
+  wrapped(inner, {"gold-rush.goal-goes-on"}, 640)
+  local scroll = inner.add{type = "scroll-pane"}
+  scroll.style.maximal_height = 400
+  local tbl = scroll.add{type = "table", column_count = 6}
+  tbl.style.horizontal_spacing = 20
+  header(tbl, {"col-rank", "col-company", "col-worth", "col-cash", "col-land", "col-property"})
+  for _, s in ipairs(won.standings) do
+    local style = (s.force_index == player.force.index) and "bold_label" or nil
+    tbl.add{type = "label", caption = tostring(s.rank), style = style}
+    tbl.add{type = "label", caption = s.name, style = style}
+    tbl.add{type = "label", caption = "$" .. money(s.total), style = style}
+    tbl.add{type = "label", caption = "$" .. money(s.cash), style = style}
+    tbl.add{type = "label", caption = "$" .. money(s.land), style = style}
+    tbl.add{type = "label", caption = "$" .. money(s.property), style = style}
+  end
+end
+
+-- A company has met the goal: everyone is told, in the chat and in a window, and play goes on.
+function G.announce_winner(won)
+  game.print(won_text(won), {color = {r = 1, g = 0.85, b = 0.3}})
+  for i, s in ipairs(won.standings) do
+    if i > C.GOAL.standings then
+      game.print({"gold-rush.goal-standing-more", tostring(#won.standings - C.GOAL.standings)})
+      break
+    end
+    game.print({"gold-rush.goal-standing", tostring(s.rank), s.name, money(s.total)})
+  end
+  game.print({"gold-rush.goal-goes-on"})
+  game.play_sound{path = "utility/game_won"}
+  for _, player in pairs(game.connected_players) do G.show_standings(player, won) end
+  for _, player in pairs(G.stand_ins) do G.show_standings(player, won) end
+end
+
 -- The ledger --------------------------------------------------------------------------------------
 
 function G.close_ledger(player)
@@ -813,11 +995,15 @@ function G.reset_windows()
       local frame = player.gui.screen[name]
       if frame then frame.destroy() end
     end
-    local panel = player.gui.relative.gr_depot
-    if panel then panel.destroy() end
+    for _, name in pairs({"gr_depot", "gr_tower"}) do
+      local panel = player.gui.relative[name]
+      if panel then panel.destroy() end
+    end
+    local goal = player.gui.screen.gr_goal
+    if goal then goal.destroy() end
   end
   storage.gui, storage.gui_ledger, storage.gui_depot, storage.gui_train = {}, {}, {}, {}
-  storage.gui_edits, storage.gui_seen = {}, {}
+  storage.gui_edits, storage.gui_seen, storage.gui_tower = {}, {}, {}
 end
 
 -- The ledger is looked at again every second, by every player who has it open, and a table
@@ -871,6 +1057,7 @@ end
 
 local function refresh_board(player, st)
   local fi = player.force.index
+  if st.goal and st.goal.valid then st.goal.caption = goal_text() end
   local ranking = F.ranking()
   local sig = {fi}
   for _, entry in ipairs(ranking) do
@@ -909,6 +1096,7 @@ local function refresh_railroad(player, st)
   end
   st.earned.caption = {"gold-rush.tolls-earned", money(a.tolls_earned)}
   st.paid.caption = {"gold-rush.tolls-paid", money(a.tolls_paid)}
+  if st.water then st.water.caption = {"gold-rush.tower-takings", money(a.water_earned), money(a.water_paid)} end
   st.debt.caption = {"gold-rush.debts", money(E.total_debt(fi))}
   st.loan.caption = {"gold-rush.ledger-loan", money(a.loan), money(a.interest_paid), money(a.tax_paid)}
   st.dues.caption = {"gold-rush.ledger-dues", money(a.dues_paid)}
@@ -1221,6 +1409,8 @@ function G.open_ledger(player, tab)
   -- Leaderboard
   local page1 = page("gold-rush.tab-board")
   wrapped(page1, {"gold-rush.board-help"})
+  st.goal = wrapped(page1, "")
+  st.goal.style.font = "default-bold"
   st.board = page1.add{type = "table", column_count = 8}
   st.board.style.horizontal_spacing = 20
 
@@ -1236,6 +1426,7 @@ function G.open_ledger(player, tab)
   small_button(set, {"gold-rush.toll-set"}, {gr = "set-toll"}, 80)
   st.earned = page2.add{type = "label", caption = ""}
   st.paid = page2.add{type = "label", caption = ""}
+  st.water = page2.add{type = "label", caption = ""}
   st.debt = page2.add{type = "label", caption = ""}
   st.loan = page2.add{type = "label", caption = ""}
   st.dues = page2.add{type = "label", caption = ""}
@@ -1304,6 +1495,7 @@ function G.open_ledger(player, tab)
   topic("stores", tostring(C.DEPOT.reach))
   topic("growth")
   topic("money", tostring(C.LOAN.base_limit), tostring(C.LOAN.collateral * 100), tostring(C.LOAN.rate * 100), tostring(C.LOAN.period / 3600))
+  topic("goal")
 
   tabs.selected_tab_index = math.min(tab or 1, #tabs.tabs)
   storage.gui_ledger[player.index] = st
@@ -1316,6 +1508,7 @@ function G.refresh_player(player)
   if storage.gui[player.index] then G.refresh_post(player) end
   if storage.gui_ledger[player.index] then G.refresh_ledger(player) end
   if storage.gui_depot[player.index] then refresh_depot_panel(player) end
+  if storage.gui_tower and storage.gui_tower[player.index] then refresh_tower_panel(player) end
 end
 
 function G.refresh_all()
@@ -1492,6 +1685,8 @@ function G.on_gui_opened(e)
     if town_id then G.open_post(player, town_id) end
   elseif entity.name == C.DEPOT.name then
     if entity.force == player.force then G.open_depot_panel(player, Depot.register(entity)) end
+  elseif entity.name == "gr-water-tower" then
+    if entity.force == player.force then G.open_tower_panel(player, entity) end
   elseif entity.train then
     if entity.type == "locomotive" then G.fill_stops(player, entity.train) end
     refresh_couplings(player)
@@ -1506,9 +1701,11 @@ function G.on_gui_closed(e)
     storage.gui_seen[player.index] = nil   -- a window opened again is a fresh look at the prices
   end
   if e.entity and e.entity.valid and e.entity.name == C.DEPOT.name then G.close_depot_panel(player) end
+  if e.entity and e.entity.valid and e.entity.name == "gr-water-tower" then G.close_tower_panel(player) end
   local el = e.element
   if not (el and el.valid) then return end
-  if el.name == "gr_post" then G.close_post(player) elseif el.name == "gr_ledger" then G.close_ledger(player) end
+  if el.name == "gr_post" then G.close_post(player) elseif el.name == "gr_ledger" then G.close_ledger(player)
+  elseif el.name == "gr_goal" then el.destroy() end
 end
 
 -- The "open" key pressed on something. Another company's depot can't be opened as a warehouse,
@@ -1545,6 +1742,11 @@ function G.on_gui_click(e)
     if storage.gui_ledger[player.index] then G.close_ledger(player) else G.open_ledger(player) end
   elseif action == "set-toll" then
     G.toll_action(player)
+  elseif action == "set-tower-fee" then
+    G.tower_fee_action(player, tags)
+  elseif action == "close-goal" then
+    local frame = player.gui.screen.gr_goal
+    if frame then frame.destroy() end
   elseif action == "add-stop" then
     G.add_stop(player)
   elseif action == "collect" then
