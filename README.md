@@ -8,6 +8,10 @@ towns whose prices move with what is on their shelves.
 - Homepage and documentation: https://goldrush-factorio.netlify.app
 - How the game is meant to work, rule by rule: [DESIGN.md](DESIGN.md)
 
+## How it is made
+
+Gold Rush is my design, and I want to be open about how it is built: the code, the scripts that draw every picture, the tests and its documentation are written with Claude, an AI from Anthropic, working from that design. I decide what goes in, play it, and bring back what needs fixing. The changelog lists every change in each version and says plainly when one breaks anything from an older version.
+
 ## What is in this repository
 
 | Path | What it is |
@@ -34,6 +38,11 @@ tests/perf/run.sh 9000           # time a busy game tick by tick (the game must 
 python3 tools/make_docs.py       # write docs/ and site/ again
 python3 tools/package.py         # build dist/GoldRush_<version>.zip
 ```
+
+Every change goes into `changelog.txt` under the version it ships in. A change that breaks
+anything from an older version (a save that won't load the same, a setting renamed or removed,
+a remote call changed) is listed first, under "Breaking changes", so players are told before
+they update; a version that breaks nothing says so there too.
 
 `tools/publish.py` and `tools/portal.py` read a mod portal API key from a `.env` file
 (`FACTORIO_MOD_API=...`), which is not in the repository.
