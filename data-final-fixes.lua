@@ -1,0 +1,90 @@
+-- Gold Rush removes factory building: there is no research, and nothing is made by hand. A
+-- company smelts what its own land yields, and can set up a logging camp, a sawmill and a smithy.
+-- Everything else is bought from towns.
+local allowed = {["gr-gold-bar"] = true, ["iron-plate"] = true, ["copper-plate"] = true,
+  -- made in a company's own works (see data.lua)
+  ["gr-felling"] = true, ["gr-lumber"] = true, ["gr-tools"] = true, ["gr-rail"] = true}
+for name, recipe in pairs(data.raw.recipe) do
+  if not allowed[name] then
+    recipe.enabled = false
+    recipe.hidden_in_factoriopedia = true
+  end
+end
+for _, tech in pairs(data.raw.technology) do
+  tech.enabled = false
+  tech.hidden = true
+end
+
+-- Fuel is coal. Wood is a trade good, and rocks hold only stone.
+for _, name in ipairs({"wood", "wooden-chest", "small-electric-pole"}) do
+  local item = data.raw.item[name]
+  if item then
+    item.fuel_value = nil
+    item.fuel_categories = nil
+    item.fuel_acceleration_multiplier = nil
+    item.fuel_top_speed_multiplier = nil
+  end
+end
+for _, group in pairs(data.raw) do
+  for _, proto in pairs(group) do
+    local es = proto.energy_source
+    if type(es) == "table" and es.initial_fuel == "wood" then
+      es.initial_fuel = "coal"
+      es.initial_fuel_percent = 0.1
+    end
+  end
+end
+for _, rock in pairs(data.raw["simple-entity"]) do
+  local m = rock.minable
+  if m and m.results then
+    local kept = {}
+    for _, r in ipairs(m.results) do
+      if r.name ~= "coal" then kept[#kept + 1] = r end
+    end
+    m.results = kept
+  end
+end
+
+-- The player is a railroad baron: top hat, frock coat, a waistcoat in his company's colour
+-- (art/baron.py). There are no guns, so the same pictures do for a man holding one, and one
+-- set does for every armour another mod might add.
+local baron = require("graphics.character")
+local function baron_layers(name)
+  local function layer(key, extra)
+    local l = table.deepcopy(baron[key])
+    l.animation_speed = baron[name .. "-speed"]
+    l.usage = "player"
+    for k, v in pairs(extra) do l[k] = v end
+    return l
+  end
+  return {layers = {
+    layer(name, {}),
+    layer(name .. "-mask", {apply_runtime_tint = true}),
+    layer(name .. "-shadow", {draw_as_shadow = true}),
+  }}
+end
+local character = data.raw.character.character
+character.animations = {{
+  idle = baron_layers("idle"),
+  idle_with_gun = baron_layers("idle"),
+  running = baron_layers("running"),
+  running_with_gun = baron_layers("running-gun"),
+  mining_with_tool = baron_layers("mining"),
+}}
+character.mining_with_tool_particles_animation_positions = {19}   -- the frame the pick lands on
+character.icon = "__GoldRush__/graphics/icons/baron.png"
+character.icon_size = 64
+local corpse = data.raw["character-corpse"]["character-corpse"]
+corpse.pictures = {baron_layers("dead")}
+corpse.armor_picture_mapping = {}
+corpse.icon = character.icon
+corpse.icon_size = 64
+
+-- Wildlife keeps out of the water: its one collision layer goes on every tile a person can't
+-- walk on. Nothing else has that layer, so nothing else is affected (prototypes/wildlife.lua).
+for _, tile in pairs(data.raw.tile) do
+  local mask = tile.collision_mask
+  if mask and mask.layers and mask.layers.player then
+    mask.layers.gr_wildlife = true
+  end
+end

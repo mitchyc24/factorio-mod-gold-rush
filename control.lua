@@ -1,0 +1,612 @@
+local C = require("scripts.config")
+local E = require("scripts.economy")
+local W = require("scripts.world")
+local F = require("scripts.companies")
+local Land = require("scripts.land")
+local S = require("scripts.steam")
+local D = require("scripts.docks")
+local G = require("scripts.gui")
+local Geo = require("scripts.geo")
+local Depot = require("scripts.depots")
+local M = require("scripts.market")
+local T = require("scripts.trains")
+local I = require("scripts.industry")
+local Sc = require("scripts.scenery")
+local Wl = require("scripts.wildlife")
+local St = require("scripts.station")
+
+script.on_init(function()
+  Sc.init(true)
+  Wl.init()
+  E.init()
+  F.init()
+  D.init()
+  Depot.init()
+  G.init()
+  W.init()
+  S.init()
+  T.init()
+  I.init()
+  -- Added to a game that already has players: they never get on_player_created.
+  for _, player in pairs(game.players) do
+    F.join(player)
+    G.create_hud(player)
+  end
+end)
+
+script.on_configuration_changed(function()
+  E.init()
+  F.init()
+  D.init()
+  Depot.init()
+  G.init()
+  S.init()
+  T.init()
+  I.init()
+  Sc.init()
+  Wl.init()
+  G.reset_windows()
+  -- Towns laid out to an older version's plan.
+  if W.refit_towns() > 0 then game.print({"gold-rush.towns-rebuilt"}) end
+  -- Stations from before every face of a town had its two ports.
+  local laid, left = W.refit_stations()
+  if laid > 0 then
+    game.print({"gold-rush.ports-laid", {"gold-rush.hand-" .. storage.station_hand}})
+    if storage.station_hand == "left" then game.print({"gold-rush.ports-turn"}) end
+  end
+  if left > 0 then game.print({"gold-rush.ports-left", tostring(left)}) end
+  -- Land that this version of the mod adds to the map.
+  local added = W.add_missing_parcels()
+  if #added > 0 then game.print({"gold-rush.parcels-added", tostring(#added)}) end
+  -- The scenery this version adds, for the country a game has already opened up.
+  Sc.upgrade()
+  for _, player in pairs(game.players) do G.create_hud(player) end
+end)
+
+-- Players ------------------------------------------------------------------------------------
+
+script.on_event(defines.events.on_player_created, function(e)
+  local player = game.get_player(e.player_index)
+  if not player then return end
+  if not remote.interfaces.freeplay then
+    for name, count in pairs(C.START_ITEMS) do player.insert{name = name, count = count} end
+  end
+  F.join(player)
+  G.create_hud(player)
+end)
+
+script.on_event(defines.events.on_player_changed_force, function(e)
+  local player = game.get_player(e.player_index)
+  if not player then return end
+  W.reveal_map(player.force)
+  G.create_hud(player)
+end)
+
+-- Building -----------------------------------------------------------------------------------
+
+-- Trains are sent to stations by name. A company's station can't take the name of a town, or
+-- of another company's station: a namesake nearer by would draw the trains away.
+script.on_event(defines.events.on_entity_renamed, function(e)
+  if e.by_script or not (e.entity and e.entity.valid) then return end
+  local wrong = W.fix_stop_name(e.entity, e.old_name)
+  local player = wrong and e.player_index and game.get_player(e.player_index)
+  if player then player.print({wrong == "board" and "gold-rush.name-board" or "gold-rush.name-taken"}) end
+end)
+
+local function built(e)
+  -- Track laid past a signal or station another company left standing there takes it down.
+  for _, gone in ipairs(Land.on_built(e)) do
+    local force = game.forces[gone.owner]
+    if force then
+      force.print({"gold-rush.fitting-removed", prototypes.entity[gone.name].localised_name,
+        string.format("[gps=%d,%d]", gone.position.x, gone.position.y), G.money(gone.price)})
+      G.update_balance(force)
+    end
+  end
+  if e.entity and e.entity.valid then
+    S.register(e.entity)
+    Depot.register(e.entity)
+    I.register(e.entity)
+    W.fix_stop_name(e.entity)
+    Sc.on_built(e.entity)
+    Sc.rail_built(e.entity)
+  end
+end
+script.on_event(defines.events.on_built_entity, built)
+script.on_event(defines.events.on_robot_built_entity, built)
+script.on_event(defines.events.script_raised_built, function(e)
+  S.register(e.entity)
+  Depot.register(e.entity)
+  I.register(e.entity)
+  Sc.on_built(e.entity)
+  Sc.rail_built(e.entity)
+end)
+local function removed(e)
+  Depot.remove(e.entity)
+  I.removed(e.entity)
+  Sc.rail_removed(e.entity)
+end
+local function mined(e)
+  Depot.remove(e.entity)
+  I.removed(e.entity)
+  S.on_mined(e.entity, e.buffer)
+  Sc.rail_removed(e.entity)
+end
+
+-- Trees on a claim or a parcel are its holder's. A tree felled there by anyone else is put
+-- back, and they get no wood for it. Returns true if the felling was undone.
+local function guard_timber(force_index, tree, buffer)
+  if not (tree and tree.valid and tree.type == "tree") then return false end
+  if not Land.timber_kept_from(force_index, tree.position) then return false end
+  if buffer then buffer.clear() end
+  tree.surface.create_entity{name = tree.name, position = tree.position}
+  return true
+end
+script.on_event(defines.events.on_player_mined_entity, function(e)
+  local player = game.get_player(e.player_index)
+  if player and guard_timber(player.force.index, e.entity, e.buffer) then
+    player.create_local_flying_text{text = {"gold-rush.not-your-timber"}, position = e.entity.position}
+    return
+  end
+  mined(e)
+end)
+script.on_event(defines.events.on_robot_mined_entity, mined)
+script.on_event(defines.events.on_entity_died, removed)
+script.on_event(defines.events.script_raised_destroy, removed)
+script.on_event(defines.events.on_chunk_generated, W.on_chunk_generated)
+
+-- Trains -------------------------------------------------------------------------------------
+
+script.on_event(defines.events.on_train_changed_state, function(e)
+  D.on_train_changed_state(e)
+  T.on_train_changed_state(e)
+  Wl.on_train_changed_state(e)
+end)
+script.on_event(defines.events.on_train_created, T.on_train_created)
+script.on_event(defines.events.on_train_schedule_changed, T.on_train_schedule_changed)
+
+-- A water barrel emptied somewhere (the item is used like dynamite: aimed at a spot).
+script.on_event(defines.events.on_script_trigger_effect, function(e)
+  if e.effect_id ~= "gr-water-barrel" then return end
+  local surf = game.surfaces[e.surface_index]
+  local position = e.target_position or (e.target_entity and e.target_entity.valid and e.target_entity.position)
+  if not (surf and position) then return end
+  local who = e.source_entity
+  local player = who and who.valid and who.type == "character" and who.player or nil
+  local put, engine = S.barrel(surf, position, player and player.force.index or nil)
+  if put > 0 then
+    if player then
+      player.create_local_flying_text{text = {"gold-rush.barrel-poured", tostring(math.floor(put))}, position = position}
+      if engine.force ~= player.force then
+        engine.force.print({"gold-rush.barrel-thanks", F.name(player.force.index), string.format("[gps=%d,%d]", position.x, position.y)})
+      end
+    end
+    return
+  end
+  -- Nothing to pour it into: the barrel is handed back.
+  local stack = {name = "gr-water-barrel", count = 1}
+  if player then
+    player.create_local_flying_text{text = {"gold-rush.barrel-" .. engine}, position = position}
+    if player.insert(stack) == 0 then surf.spill_item_stack{position = player.position, stack = stack, force = player.force} end
+  elseif who and who.valid then
+    surf.spill_item_stack{position = who.position, stack = stack}
+  end
+end)
+
+script.on_event(defines.events.on_tick, function()
+  if next(storage.braking) then S.brake() end
+end)
+
+script.on_nth_tick(C.SAMPLE, function()
+  local dry, stuck, slow = S.sample()
+  for _, train in ipairs(slow) do
+    local a, b = T.bump(train)
+    if a then G.announce_coupling(a, b, true) end
+  end
+  for _, loco in ipairs(dry) do
+    local force = loco.force
+    force.print({"gold-rush.ran-dry", string.format("[gps=%d,%d]", loco.position.x, loco.position.y)})
+    for _, player in pairs(force.players) do
+      player.add_custom_alert(loco, {type = "item", name = "gr-water-tower"}, {"gold-rush.ran-dry-alert"}, true)
+    end
+  end
+  for _, s in ipairs(stuck) do
+    game.print({"gold-rush.station-stuck", F.name(s.force_index), C.TOWN_BY_ID[s.town_id].name})
+  end
+end)
+
+script.on_nth_tick(C.DOCK_INTERVAL, function()
+  G.apply_edits(false)
+  local changed = D.process()
+  for fi in pairs(changed) do
+    local force = game.forces[fi]
+    if force then G.update_balance(force) end
+  end
+end)
+
+-- Hawks and tumbleweed are pictures the script moves (scripts/wildlife.lua).
+script.on_nth_tick(2, Wl.fly)
+
+script.on_event(defines.events.on_runtime_mod_setting_changed, function(e)
+  if e.setting == "gr-wildlife" then Wl.setting_changed() end
+  if e.setting == "gr-telegraph-poles" then Sc.string_all() end
+end)
+
+script.on_nth_tick(60, function(e)
+  S.service()
+  I.update()
+  -- Things to look at and listen to: none of it changes the game.
+  Sc.work()
+  Sc.bells()
+  Wl.ambience()
+  if e.tick % C.WILDLIFE.check == 0 then Wl.tick() end
+  -- Trains standing on, or across, another company's track.
+  local changed, notices = T.demurrage()
+  for _, n in ipairs(notices) do
+    local payer, owner = game.forces[n.payer], n.owner and game.forces[n.owner] or nil
+    local where = n.entity.valid and string.format("[gps=%d,%d]", n.entity.position.x, n.entity.position.y) or ""
+    if n.kind == "warn" then
+      if payer then
+        payer.print({"gold-rush.demurrage-warn", F.name(n.owner), tostring(n.minutes), where})
+        if n.entity.valid then
+          for _, player in pairs(payer.players) do
+            player.add_custom_alert(n.entity, {type = "item", name = "rail"}, {"gold-rush.demurrage-alert", F.name(n.owner)}, true)
+          end
+        end
+      end
+    elseif n.kind == "start" then
+      if payer then
+        payer.print({"gold-rush.demurrage-start", F.name(n.owner), G.money(n.rate), where})
+        if n.entity.valid then
+          for _, player in pairs(payer.players) do
+            player.add_custom_alert(n.entity, {type = "item", name = "rail"}, {"gold-rush.demurrage-alert", F.name(n.owner)}, true)
+          end
+        end
+      end
+      if owner then owner.print({"gold-rush.demurrage-earn", F.name(n.payer), G.money(n.rate), where}) end
+    elseif n.kind == "town" then
+      if payer then
+        payer.print({"gold-rush.standing-warn", C.TOWN_BY_ID[n.town].name, tostring(n.minutes), where})
+        if n.entity.valid then
+          for _, player in pairs(payer.players) do
+            player.add_custom_alert(n.entity, {type = "item", name = "rail"}, {"gold-rush.standing-alert", C.TOWN_BY_ID[n.town].name}, true)
+          end
+        end
+      end
+    else
+      game.print({"gold-rush.demurrage-long", F.name(n.payer), F.name(n.owner), tostring(n.minutes), where})
+    end
+  end
+  for fi in pairs(changed) do
+    local force = game.forces[fi]
+    if force then G.update_balance(force) end
+  end
+  G.refresh_all()
+  W.place_pending_tags()
+end)
+
+script.on_nth_tick(C.ECONOMY_INTERVAL, function()
+  if game.tick % C.STATION.check == 0 then
+    for town_id, forces in pairs(W.find_jams()) do
+      for fi in pairs(forces) do
+        local force = game.forces[fi]
+        if force then force.print({"gold-rush.station-jam", C.TOWN_BY_ID[town_id].name}) end
+      end
+    end
+  end
+  for _, g in ipairs(E.update()) do
+    local name = C.TOWN_BY_ID[g.id].name
+    game.print({"gold-rush.town-grew", name, tostring(g.level)})
+    -- The town's purse, shared among the companies that kept it supplied.
+    for _, s in ipairs(g.shares) do
+      local force = game.forces[s.force_index]
+      if force then force.print({"gold-rush.town-purse", name, G.money(s.amount), tostring(math.floor(100 * s.share + 0.5))}) end
+    end
+  end
+  for _, r in ipairs(Land.check_abandoned()) do
+    local force = game.forces[r.force_index]
+    if force then force.print({"gold-rush.parcel-opened", C.PARCEL_BY_ID[r.parcel_id].name}) end
+  end
+  storage.next_tax = storage.next_tax or (game.tick - game.tick % C.DEED.tax_period + C.DEED.tax_period)
+  if game.tick >= storage.next_tax then
+    storage.next_tax = storage.next_tax + C.DEED.tax_period
+    for fi, t in pairs(Land.collect_tax()) do
+      local force = game.forces[fi]
+      if force then
+        force.print({t.short > 0 and "gold-rush.tax-short" or "gold-rush.tax-paid", G.money(t.tax), G.money(t.short)})
+      end
+    end
+  end
+  storage.next_interest = storage.next_interest or (game.tick - game.tick % C.LOAN.period + C.LOAN.period)
+  if game.tick >= storage.next_interest then
+    storage.next_interest = storage.next_interest + C.LOAN.period
+    for _, r in ipairs(E.collect_interest()) do
+      local force = game.forces[r.force_index]
+      if force then
+        force.print({r.short > 0 and "gold-rush.interest-short" or "gold-rush.interest-paid", G.money(r.due), G.money(r.short)})
+      end
+    end
+  end
+  F.update_net_worth()
+  for fi in pairs(storage.companies) do
+    local force = game.forces[fi]
+    if force then G.update_balance(force) end
+  end
+end)
+
+-- GUI ----------------------------------------------------------------------------------------
+
+script.on_event(defines.events.on_gui_opened, G.on_gui_opened)
+script.on_event(defines.events.on_gui_closed, G.on_gui_closed)
+script.on_event(defines.events.on_gui_click, G.on_gui_click)
+script.on_event(defines.events.on_gui_checked_state_changed, G.on_gui_checked_state_changed)
+script.on_event(defines.events.on_gui_switch_state_changed, G.on_gui_switch_state_changed)
+script.on_event(defines.events.on_gui_selection_state_changed, G.on_gui_selection_state_changed)
+script.on_event(defines.events.on_gui_text_changed, G.on_gui_text_changed)
+script.on_event(defines.events.on_gui_confirmed, G.on_gui_confirmed)
+script.on_event(defines.events.on_gui_selected_tab_changed, G.on_gui_selected_tab_changed)
+script.on_event("gr-open", G.on_open_key)
+
+-- Commands -----------------------------------------------------------------------------------
+
+-- /gr-money <amount> [player]: put money in a company's account (or take it out), for testing.
+commands.add_command("gr-money", {"gold-rush.cmd-money-help"}, function(cmd)
+  local caller = cmd.player_index and game.get_player(cmd.player_index) or nil
+  local function say(msg) if caller then caller.print(msg) else game.print(msg) end end
+  if caller and not caller.admin then say({"gold-rush.cmd-admin-only"}) return end
+  local amount, who = (cmd.parameter or ""):match("^%s*(%-?[%d%.]+)%s*(.-)%s*$")
+  amount = tonumber(amount)
+  if not amount then say({"gold-rush.cmd-money-help"}) return end
+  local target = caller
+  if who and who ~= "" then target = game.get_player(who) end
+  if not target then say({"gold-rush.cmd-no-player"}) return end
+  local force = target.force
+  if not storage.companies[force.index] then say({"gold-rush.cmd-no-player"}) return end
+  E.add_balance(force.index, amount)
+  G.update_balance(force)
+  say({"gold-rush.cmd-money-done", G.money(amount), F.name(force.index), G.money(E.balance(force.index))})
+end)
+
+-- /gr-ports: lay the ports that could not be laid at the towns of an older game, now that the
+-- ground has been cleared for them. /gr-ports right (or left) turns every station round, for
+-- trains that keep to that side.
+commands.add_command("gr-ports", {"gold-rush.cmd-ports-help"}, function(cmd)
+  local caller = cmd.player_index and game.get_player(cmd.player_index) or nil
+  local function say(msg) if caller then caller.print(msg) else game.print(msg) end end
+  if caller and not caller.admin then say({"gold-rush.cmd-admin-only"}) return end
+  local hand = cmd.parameter and cmd.parameter:match("^%s*(%a+)%s*$")
+  if hand == "left" or hand == "right" then
+    if W.turn_stations(hand) then
+      G.reset_windows()
+      game.print({"gold-rush.stations-turned", {"gold-rush.hand-" .. hand}, {"gold-rush.round-" .. hand}})
+    else
+      say({"gold-rush.cmd-ports-same", {"gold-rush.hand-" .. hand}})
+    end
+    return
+  elseif cmd.parameter and cmd.parameter:match("%S") then
+    say({"gold-rush.cmd-ports-help"})
+    return
+  end
+  local laid, left = W.refit_stations(true)
+  if laid > 0 then game.print({"gold-rush.ports-laid", {"gold-rush.hand-" .. storage.station_hand}}) end
+  say({"gold-rush.cmd-ports-done", tostring(laid), tostring(left)})
+end)
+
+-- For other mods and for the test harness ------------------------------------------------------
+
+remote.add_interface("GoldRush", {
+  get_balance = function(force_index) return E.balance(force_index) end,
+  add_balance = function(force_index, amount)
+    local b = E.add_balance(force_index, amount)
+    local force = game.forces[force_index]
+    if force then G.update_balance(force) end
+    return b
+  end,
+  get_account = function(force_index)
+    local a = E.account(force_index)
+    return {balance = a.balance, debts = a.debts, total_debt = E.total_debt(force_index), toll_rate = E.toll_rate(force_index),
+      toll_pending = a.toll_pending, tolls_paid = a.tolls_paid, tolls_earned = a.tolls_earned, deeds = a.deeds,
+      loan = a.loan, arrears = a.arrears == true, loan_limit = E.loan_limit(force_index), can_borrow = E.can_borrow(force_index),
+      interest_paid = a.interest_paid, tax_paid = a.tax_paid, dues_paid = a.dues_paid,
+      supplied = a.supplied, bonus_earned = a.bonus_earned}
+  end,
+  pay = function(from, to, amount) return E.pay(from, to, amount) end,
+  refit_towns = function(again)
+    if again then storage.town_plan = nil end
+    return W.refit_towns()
+  end,
+  get_town = function(town_id)
+    local town, def = storage.towns[town_id], C.TOWN_BY_ID[town_id]
+    if not town then return nil end
+    local goods, scale = {}, E.scale(town_id)
+    for item, g in pairs(town.goods) do
+      goods[item] = {stock = g.stock, ask = E.ask(town_id, item), bid = E.bid(town_id, item),
+        target = def.goods[item].target * scale, rate = def.goods[item].rate * scale}
+    end
+    return {id = town_id, name = def.name, kind = def.kind, bank = def.bank == true, position = town.position,
+      surface_index = town.surface_index, treasury = town.treasury, goods = goods, level = town.level,
+      progress = town.progress, dues = def.dues, stop = town.stop, ports = town.ports, suppliers = town.suppliers,
+      shortages = E.shortages(town_id)}
+  end,
+  -- For scenario scripts: give a town money (or take it away).
+  add_treasury = function(town_id, amount)
+    local town = storage.towns[town_id]
+    town.treasury = E.round2(math.max(0, town.treasury + amount))
+    return town.treasury
+  end,
+  list_towns = function()
+    local ids = {}
+    for _, def in ipairs(C.TOWNS) do ids[#ids + 1] = def.id end
+    return ids
+  end,
+  buy = function(force_index, town_id, item, n, max_price) return E.buy(force_index, town_id, item, n, max_price) end,
+  sell = function(force_index, town_id, item, n, min_price) return E.sell(force_index, town_id, item, n, min_price) end,
+  -- town_id may be a depot's key, or "everywhere" for the company's orders for every market.
+  set_order = function(force_index, town_id, item, order)
+    local o = E.order(force_index, town_id, item)
+    for k, v in pairs(order) do o[k] = v end
+  end,
+  order_at = function(force_index, key, item) return E.order_at(force_index, key, item) end,
+  -- Trade by hand as a player, exactly as the window's buttons do. n = 0 sells everything carried.
+  player_trade = function(player_index, town_id, item, n, action)
+    local player = game.get_player(player_index)
+    if player then G.hand_trade(player, {gr = action, market = town_id, item = item, n = n}) end
+  end,
+  open_ledger = function(player_index)
+    local player = game.get_player(player_index)
+    if player then G.open_ledger(player) end
+  end,
+  -- Companies and land
+  create_company = function(name) return F.create(name).index end,
+  list_companies = function() return storage.companies end,
+  get_claims = function() return storage.claims end,
+  get_parcels = function()
+    local out = {}
+    for _, def in ipairs(C.PARCELS) do
+      local p = storage.parcels[def.id]
+      if p then
+        out[#out + 1] = {id = def.id, name = def.name, kind = def.kind, size = def.size, price = def.price, centre = p.centre,
+          half = p.half, owner = p.owner, asking = p.asking, open = p.open == true}
+      end
+    end
+    return out
+  end,
+  buy_parcel = function(force_index, parcel_id, expected, expected_owner) return Land.buy_parcel(force_index, parcel_id, expected, expected_owner) end,
+  sell_parcel = function(force_index, parcel_id) return Land.sell_parcel(force_index, parcel_id) end,
+  list_parcel = function(force_index, parcel_id, price) return Land.list_parcel(force_index, parcel_id, price) end,
+  collect_tax = function() return Land.collect_tax() end,
+  check_abandoned = function() return Land.check_abandoned() end,
+  -- Freight depots: a company's own store
+  get_depot = function(entity)
+    local d = Depot.register(entity)
+    if not d then return nil end
+    local stop = Depot.station(d)
+    return {key = M.depot_key(d), owner = Depot.owner(d), station = stop, station_name = stop and stop.backer_name,
+      prices = d.prices, sold = d.sold, bought = d.bought, goods = Depot.goods(d)}
+  end,
+  set_price = function(entity, item, field, value) return Depot.set_price(Depot.register(entity), item, field, value) end,
+  market_buy = function(force_index, key, item, n, max_price) return M.buy(force_index, key, item, n, max_price) end,
+  market_sell = function(force_index, key, item, n, min_price) return M.sell(force_index, key, item, n, min_price) end,
+  market_of_stop = function(stop) return M.of_stop(stop) end,
+  market_prices = function(key, item) return M.ask(key, item), M.bid(key, item) end,
+  -- The bank
+  borrow = function(force_index, amount) return E.borrow(force_index, amount) end,
+  repay = function(force_index, amount) return E.repay(force_index, amount) end,
+  collect_interest = function() return E.collect_interest() end,
+  find_jams = function() return W.find_jams() end,
+  -- The outermost rail of every way out of a town's station and of every way in.
+  station_ends = function(town_id)
+    local town = storage.towns[town_id]
+    local outs, ins = St.ends(game.surfaces[town.surface_index], town.position, W.clockwise())
+    return {outs = outs, ins = ins}
+  end,
+  -- "left" or "right": the side the trains keep to at the towns' stations.
+  station_hand = function() return storage.station_hand end,
+  turn_stations = function(hand) return W.turn_stations(hand) end,
+  refit_stations = function(again)
+    local laid, left = W.refit_stations(again)
+    return {laid = laid, left = left}
+  end,
+  is_land = function(x, y) return Geo.is_land(x, y) end,
+  is_mountain = function(x, y) return Geo.is_mountain(x, y) end,
+  tile = function(lat, lon) return Geo.tile(lat, lon) end,
+  zone = function(position) return Land.zone(position) end,
+  can_build = function(force_index, position, name, type) return Land.allowed(force_index, position, name, type) end,
+  check_built = function(entity) return Land.check_built(entity, nil) end,
+  claim_free = function(position, built_over) return W.claim_site_free(position, built_over) end,
+  backdate_standing = function(train_id, ticks)
+    local st = storage.standing[train_id]
+    if st then st.since = st.since - ticks end
+  end,
+  name_taken = function(stop) return W.name_taken(stop) end,
+  fix_stop_name = function(stop, old_name) return W.fix_stop_name(stop, old_name) end,
+  demurrage = function() return T.demurrage() end,
+  standing = function(train_id) return storage.standing[train_id] end,
+  on_built = function(entity) return Land.on_built({entity = entity}) end,
+  train_trade = function(train, force_index, key) return D.trade(train, force_index, key) end,
+  engine_mined = function(entity) S.on_mined(entity, nil) end,
+  net_worth = function(force_index) return F.net_worth(force_index) end,
+  ranking = function() F.update_net_worth(); return F.ranking() end,
+  -- Tolls and steam
+  set_toll_rate = function(force_index, rate) E.set_toll_rate(force_index, rate) end,
+  get_water = function(loco)
+    local rec = storage.locos[loco.unit_number]
+    return rec and rec.water, rec and rec.dry, S.capacity(loco)
+  end,
+  set_water = function(loco, amount)
+    local rec = storage.locos[loco.unit_number]
+    if rec then rec.water = amount end
+  end,
+  register_locomotive = function(loco) S.register(loco) end,
+  pour_water = function(loco, amount) return S.pour(loco, amount) end,
+  water_barrel = function(surface, position, by)
+    local put, engine = S.barrel(surface, position, by)
+    return put, engine
+  end,
+  -- Couplings
+  bump = function(train) return T.bump(train) end,
+  couple = function(a, b) return T.couple(a, b) end,
+  uncouple = function(a, b) return T.uncouple(a, b) end,
+  consist = function(train) return T.consist(train) end,
+  -- Industry
+  register_camp = function(entity) I.register(entity) end,
+  update_camps = function() I.update() end,
+  camp_timber = function(entity) return I.timber(entity) end,
+  guard_timber = function(force_index, tree, buffer) return guard_timber(force_index, tree, buffer) end,
+  holding_at = function(position) return Land.holding_at(position) end,
+  add_missing_parcels = function() return W.add_missing_parcels() end,
+  forget_parcel = function(parcel_id) storage.parcels[parcel_id] = nil end,   -- for testing a save from an older version
+  -- Towing
+  standing_for = function(force_index)
+    local out = {}
+    for _, s in ipairs(T.standing_for(force_index)) do
+      out[#out + 1] = {id = s.id, payer = s.payer, owner = s.owner, town = s.town, stood = s.stood, wait = s.wait, mine = s.mine}
+    end
+    return out
+  end,
+  tow = function(train_id, by) return T.tow(train_id, by) end,
+  yard = function(force_index, town_id) return T.yard(force_index, town_id) end,
+  collect_yard = function(force_index, town_id, inventory) return T.collect(force_index, town_id, inventory) end,
+  camp_removed = function(entity) return I.removed(entity) end,
+  reset_windows = function() return G.reset_windows() end,
+  yard_put = function(force_index, town_id, stack) return T.yard_put(force_index, town_id, stack) end,
+  nearest_town = function(position) return W.nearest_town(position) end,
+  -- Scenery and wildlife
+  latlon = function(x, y) local lat, lon = Geo.latlon(x, y); return {lat = lat, lon = lon} end,
+  region = function(x, y) return (Geo.region(x, y)) end,
+  dress_chunk = function(cx, cy, careful) return Sc.dress(game.surfaces[1], cx, cy, careful) end,
+  scenery_upgrade = function(forget)
+    if forget then storage.scenery.caught_up, storage.scenery.strung, storage.scenery.lit = nil, nil, nil end
+    local chunks, poles, lamps = Sc.upgrade()
+    return {chunks = chunks, poles = poles, lamps = lamps}
+  end,
+  scenery_work = function() Sc.work(); return #storage.scenery.queue end,
+  rail_pole = function(rail) return storage.scenery.poles[rail.unit_number] end,
+  string_all = function() return Sc.string_all() end,
+  bells = function() return Sc.bells() end,
+  wild_spawn = function(kind, x, y)
+    local herd = Wl.spawn(game.surfaces[1], kind, x, y)
+    return herd and herd.id
+  end,
+  wild_herd = function(id)
+    local h = storage.wild.herds[id]
+    return h and {id = h.id, kind = h.kind, x = h.x, y = h.y, state = h.state, members = h.members}
+  end,
+  wild_herds = function() local n = 0; for _ in pairs(storage.wild.herds) do n = n + 1 end; return n end,
+  wild_scare = function(id, x, y) return Wl.scare(storage.wild.herds[id], x, y) end,
+  wild_tick = function() Wl.tick() end,
+  wild_clear = function() Wl.clear() end,
+  wild_calm = function(id) storage.wild.herds[id].calm_at = game.tick end,
+  wild_keep = function(id, keep) storage.wild.herds[id].kept = keep ~= false end,   -- for testing, where nobody is playing
+  add_hawk = function(x, y) local h = Wl.add_hawk(game.surfaces[1], x, y); return {body = h.body, shadow = h.shadow} end,
+  add_weed = function(x, y, vx, vy) local w = Wl.add_weed(game.surfaces[1], x, y, vx, vy); return {body = w.body, shadow = w.shadow} end,
+  flyers = function() return #storage.wild.hawks, #storage.wild.weeds end,
+  ambience = function() Wl.ambience() end,
+  set_setting = function(name, value) settings.global[name] = {value = value} end,   -- only the mod that owns a setting may change it
+})
+
+-- The window tests run inside this mod, with a stand-in player (see tests/core/README.md).
+-- Nothing is loaded unless the test mod is enabled.
+if script.active_mods["gr-test"] then
+  require("__gr-test__/guitest")({C = C, E = E, F = F, G = G, W = W, Land = Land, S = S, Depot = Depot, M = M, T = T})
+end

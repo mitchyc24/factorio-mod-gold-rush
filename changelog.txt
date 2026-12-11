@@ -1,0 +1,79 @@
+---------------------------------------------------------------------------------------------------
+Version: 0.7.0
+Date: 2026-12-10
+  Features:
+    - Town stations have ports. Every side of a town now has two, one near each end of it, and a port is a way in and a way out side by side. A line that reaches any one port can send its trains in, round to the platform and out again by the same port, where before it had to reach a way in on one side of town and a way out on another.
+    - Trains keep to the right at the stations: the way in is the right-hand track as a train comes to a town, and the loop runs counter-clockwise.
+    - Each way out now has as much room between the loop and the edge of the station as a waiting bay has, so a train that has left the loop but can't yet get on to its company's line no longer holds the town.
+  Changes:
+    - All four lines of a station now run on to its edge at both ends. The ports and the ground between their curves are town land, like the waiting bays.
+    - The platform's stop stands in the middle of the south side, on the trains' right, so that a train at the platform can take the way out beside it.
+    - San Francisco and Sacramento stand too close for both to have every port. Each does without the tracks that would cross the other's, and every side of both still has a whole port.
+    - A game begun with an older version is given the new track when it is loaded, a piece at a time: a piece is laid only where nothing a company has built stands in its way and the land is nobody's. You are told if any pieces could not be laid; once the ground is clear an admin can lay them with /gr-ports.
+    - Such a game's stations go on running clockwise, with trains keeping to the left, so that track already joined to a town works as before. An admin can turn every station round with /gr-ports right (and back with /gr-ports left). The rails stay where they are: the signals change sides, the platform's stop crosses the track, and every way in becomes a way out and the other way about, so trains on track already joined to a town have to run the other way.
+    - In a new game the Comstock and Pittsburgh Seam parcels lie a few tiles from where they did, clear of the new track.
+---------------------------------------------------------------------------------------------------
+Version: 0.6.1
+Date: 2026-12-09
+  Optimizations:
+    - The game no longer stops for a moment every ten seconds. Working out each company's net worth read the whole map 24 times over for every company, and the stops grew longer with every company and every mile of country opened up: two seconds at a time in a game of six companies. The count is now taken from the game's own books and takes no time at all. The figures on the leaderboard are the same as before.
+    - The ledger's leaderboard, markets and towns pages are put up again only when something on them has changed, not every second for every player who has them open.
+    - A logging camp looks for its next tree close by before it looks over the whole stand, and new country far from any shore is made a little faster.
+---------------------------------------------------------------------------------------------------
+Version: 0.6.0
+Date: 2026-12-07
+  Info:
+    - This version changes how the game looks and sounds. Nothing in it changes how the game plays.
+  Graphics:
+    - The light: a dry, sunlit day, an amber dusk, an indigo night and a rose dawn.
+    - The country has its plants: saguaro and prickly pear in the desert, rock pillars in the canyon lands, sagebrush in the Great Basin, poppies and lupines in California, grass and sunflowers on the plains, and here and there bones, a dead tree or a wrecked wagon. They are in the way of nothing, and go when you build over them.
+    - Towns after dark: lit windows, street lamps, and a light in the lighthouse. Chimneys smoke.
+    - A line of telegraph poles follows the straight track you lay.
+    - New track: an earth and gravel roadbed, dark ties, and a timber stop where the line ends.
+    - The burner mining drill is now a steam churn drill under a timber derrick, the stone furnace is built of brick, and the wooden chest is a crate. They work as before.
+  Features:
+    - Wildlife: herds of buffalo on the plains and wild horses in the West. They run from people and trains, cannot be hurt, and never block a person, a building or a train. Hawks circle, and tumbleweed rolls through dry country.
+    - Two map settings switch the wildlife and the telegraph poles off.
+  Sounds:
+    - Steam engines chuff in time with their work, simmer at a stand, and whistle as they pull out of a station.
+    - A piano in the saloon, the sounder in the telegraph office, the church bell at noon, the axe, the saw and the anvil at your works, crickets and coyotes at night.
+  Changes:
+    - A game begun with an older version gets the plants, poles and lamps when it is loaded. The plants appear over the first minutes, a few chunks at a time.
+---------------------------------------------------------------------------------------------------
+Version: 0.5.0
+Date: 2026-12-07
+  Features:
+    - An engine or car driven by hand slowly up to another of your own couples on to it, without striking it. Faster than 32 km/h it strikes the car, as before.
+    - Standing orders for everywhere, on a new tab of the ledger: one line for each good, followed at every town and store where you have set no order of your own for it. A town's own order comes first, and "Not here" leaves a good alone in that town.
+    - The same tab shows the standing orders for any one town or store, to be set without going there.
+    - The window of every engine and car lists its train with a switch at every coupling. Flip one to part the train there, or to couple on a car standing close by. The train must be standing still.
+---------------------------------------------------------------------------------------------------
+Version: 0.4.0
+Date: 2026-12-06
+  Graphics:
+    - 38 new town buildings, among them a landmark for every kind of town: grand hotel, warehouse and lighthouse, engine house, mine head, bunkhouse, coal tipple, iron works and still house.
+  Changes:
+    - Every town now has its own plan of streets and 27 to 40 buildings, chosen for its kind and size. No two towns are alike.
+    - Mining camps, lumber camps, coal towns and distillery towns stand on bare earth with paved streets. Four southern towns are built of adobe round a mission church.
+    - The short track and the companies' stations in the north of each town are gone. Towns stay in a company's station list, and a town now has room for any number of companies.
+    - Towns of a saved game are rebuilt when it is loaded. Train schedules are kept.
+---------------------------------------------------------------------------------------------------
+Version: 0.3.1
+Date: 2026-12-06
+  Graphics:
+    - The player is now a railroad baron: top hat, frock coat, cane and cigar, with a waistcoat and hat band in the player's colour.
+---------------------------------------------------------------------------------------------------
+Version: 0.3.0
+Date: 2026-12-06
+  Info:
+    - First public beta. Start a new game: Gold Rush replaces the map, the recipes and the research.
+  Features:
+    - North America at one tile to the kilometre, with 28 towns, 62 ore parcels and 14 timber parcels.
+    - Gold claims, a gold-backed dollar, banks and loans, land deeds and land tax.
+    - Town prices that move with stock, town treasuries, town growth and growth purses.
+    - Steam engines in four classes, tenders, water towers, running dry, and water barrels.
+    - Three cars: boxcar, ore car and express car.
+    - Logging camps, sawmills and smithies on deeded land.
+    - One company per player: tolls, town stations with dues, freight depots as player stores.
+    - Demurrage for a train left on another company's line, and towing after ten minutes.
+    - A ledger with the net-worth board, markets, towns, stores and a how-to-play page.

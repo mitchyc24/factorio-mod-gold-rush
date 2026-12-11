@@ -1,0 +1,13 @@
+# The mod portal key. Never commit it.
+.env
+.env.*
+
+# Built release zips (tools/package.py makes them; releases are on the mod portal)
+dist/
+
+# Python caches
+__pycache__/
+*.pyc
+
+# Left behind by a Netlify deploy
+.netlify/

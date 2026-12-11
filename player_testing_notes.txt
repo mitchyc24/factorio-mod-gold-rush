@@ -1,0 +1,300 @@
+[x] Water level display for trains should be improved. It doesn't look good right next to the money ledger. Could be built into the train interface?
+    > Claude (Dec 5): Done, not yet seen in the real game. The water reading is gone from the money
+    > readout. Open any train (click an engine) and a "Water" panel sits to the right of the train
+    > window: a bar, percent full, and km of travel left. While you ride a train, a small bar
+    > appears at the left of the screen instead. The bar turns amber below 35% and red below 15%.
+    > Please check: does the panel line up with the train window, and is the riding bar in a
+    > sensible spot? If you'd rather have no bar while riding, say so and I'll remove it.
+
+
+
+Major feature request:
+    [x] layers should be able to "design" their own locomotives, by selecting engine type, efficiency, speed, colors, hauling capacity, etc.
+    > Claude (Dec 5): Built as option A, the catalogue of engine classes. Not yet seen in the real
+    > game. There are four engines, each its own item with its own look:
+    >
+    >                    top speed   power     water     coal use   base price   sold in
+    >   Switcher 0-6-0    140 km/h    320 kW   300 km    normal        $300      any town with rail supplies
+    >   American 4-4-0    259 km/h    600 kW   600 km    normal        $600      any town with rail supplies
+    >   Consolidation     173 km/h  1,100 kW   530 km    a bit more  $1,100      railroad and forge towns
+    >   Mastodon 4-8-0    227 km/h  1,500 kW   710 km    1.7 times   $1,800      forge towns only
+    >
+    > - The American is the engine you already had, now called the express.
+    > - On your question 2 (I chose, since you were out): the Switcher and American are sold
+    >   wherever rails are. The Consolidation is built in railroad towns (Salt Lake City, Cheyenne,
+    >   Omaha) and forge towns. The Mastodon is built only in forge towns (Chicago, Pittsburgh,
+    >   Birmingham, Monterrey), so it has to be brought west. Easy to change.
+    > - A train's top speed is the average of its engines'. Wagons don't change it, but their
+    >   weight slows a weak engine. Measured in a headless run on a long straight: a Switcher
+    >   does 136 km/h alone, about 100 with a tender and one boxcar, 70 with a tender and three.
+    >   An American still does 170 with a tender and three. A Consolidation reaches its full
+    >   173 with twelve cars and gets there with twenty, given room. A Mastodon does 227 with
+    >   twelve.
+    > - A new engine comes with its own tank full. A tender adds room for water but arrives
+    >   empty, so fill up at a water tower before a long run.
+    > - Colours: every engine, tender and boxcar now has a paint layer. Open the vehicle and use
+    >   the game's own colour button. Each class has its own default colour.
+    > - The cargo wagon is now a wooden boxcar (same capacity, new art).
+    > - Still open, your call: question 3, should wagons get classes too (an ore car that holds
+    >   more but is heavy, a light express car)? And if you still want the full design window
+    >   (option B) later, the classes can become its starting points.
+    > Please check: the four engines look right from every angle, the paint follows the colour you
+    > pick, and the engines feel different to drive.
+
+
+Your ideas from Dec 5, all built, none yet seen in the real game:
+    [x] Each town has a pre-made, fixed train station inside its boundaries.
+    > Every town now has a one-way loop of track round it with one platform on the south side,
+    > a way in and a way out on each of its four sides, and a waiting bay on each way in. It
+    > belongs to the town. Join your track to any of the eight rail ends. Dock lots are gone.
+    [x] A continuous cost for occupying the track within the town.
+    > Station dues: $0.20 to $0.40 a second (by kind of town) for as long as your train is inside
+    > the loop, paid into the town's treasury. A train with nothing left to trade is sent on after
+    > 5 seconds.
+    [x] If a player is within the town, other players' trains must wait.
+    > The loop is one signal block, so only one train fits. Everyone else waits in the bays.
+    > If someone's own track could jam a town (a way out joined straight to a way in with no
+    > signal), the game warns them; a train stuck inside for a minute is announced to everyone.
+    [x] Players set a sale price at a station on their deeded land for other players to buy.
+    > The freight depot (sold with rail supplies, $150). Build it on your land within 10 tiles of
+    > one of your train stops, fill it, and open it: a price list sits beside its window. Per
+    > good you set "Sell at", "Buy at" and "Up to" (how much to buy). Other companies' trains
+    > call at your station and trade on their standing orders, as in a town; players can also
+    > trade there by hand (open key on the depot). You can't trade with your own depot.
+    [~] Variable pricing with circuit logic further into the game.
+    > Not with circuits yet: there is no electricity in this mod, so combinators can't run.
+    > Instead each good on your price list has a "Slide" box. Tick it and the prices move with
+    > your stock the way a town's do: as listed when the depot holds the "Up to" amount, up to
+    > 3 times as much when it is empty, down to 0.4 times when it is overfull. If you want real
+    > circuit control I see two ways: a depot reads its prices from a constant combinator placed
+    > beside it, or the mod gets a clockwork combinator that needs no power. Say which.
+    [x] Cooperative and competitive: grow the larger economy, and your own bankroll.
+    > - Growth purses: when a town gains a level it pays out $400 to $2,500 (times the town's
+    >   size), split between companies by how much each supplied of the goods the town uses.
+    > - The ledger (button in the money readout) has new tabs. Markets: every town's and store's
+    >   price for a good, side by side. Towns: level, progress to the next, what each is short
+    >   of, its treasury and chief supplier. Stores: every depot. The leaderboard also shows what
+    >   each company has supplied and won in purses.
+    > - Beside a train's window there is a "Send this train to" list of every town and store, with
+    >   an "Add stop" button.
+    > - The ledger's last tab, "How to play", has the rules in one place for whoever joins.
+
+Found and fixed along the way:
+    - Money could be made from nothing: where a town held only a few of something (engines,
+      tenders), it paid more for one than it had just charged. Buying and selling the same engine
+      over and over drained the town. A town now prices a unit as if it were already on its
+      shelf, so a round trip always loses the 10% spread.
+    - A new company's 28 town name boards were counted as its property on the leaderboard.
+
+After that I had the code read through by a second reviewer looking for crashes, cheats and
+griefing. It found no crash in ordinary play, and these, all now fixed and tested:
+    - Selling a parcel with a depot on it left the seller's price list in force, so the seller
+      could go on buying and selling there with the new owner's money and goods. A depot that
+      changes hands now starts with an empty price list.
+    - A company joining late could have its claim staked on top of track someone had already
+      laid out of the gold field, and the track was torn up. Claims now keep clear of anything
+      a company has built.
+    - Two companies owing each other could make the game stall when one was paid. Debts can no
+      longer run in a ring: what two companies owe each other is set off, and if A owes B, B owes
+      C and C owes A, the smallest of the three is struck off each. Nobody gains or loses by it.
+    - A typed price took effect on every keystroke, so typing "150" sold at $1 and $15 on the
+      way, while a train at the platform trades three times a second. A typed number now takes
+      effect when you stop typing for a moment, press Enter, click something, or close the
+      window.
+    - A price of 0 at a depot gave goods away. It now counts as no price.
+    - A store owner could change a price just as a visitor reached for the button, or after a
+      visitor's train was already on its way. Two rules now: a standing order only runs at a
+      store if it names its price limit (the window says so), and a price that has just been
+      rewritten can't be traded on by hand for two seconds. Towns are unchanged.
+    - The land office charged the asking price at the moment of the click, not the one shown.
+      If the seller has changed it, nothing is sold and the window shows the new price.
+    - A huge number typed into a money field could raise an error. Such numbers are ignored.
+    - A train with a standing order to sell coal sold the coal out of its own tender. The tender
+      is now fuel only: nothing is sold from it, and a buy order for coal fills the tender first
+      (leave the quantity empty to take on fuel and nothing else).
+    - Picking an engine up and putting it down filled its tank for free, and a dry engine's coal
+      was lost when it was picked up. The water level is now kept and the coal comes back.
+    - A game the mod is added to part-way gave existing players no company. They now get one.
+    - Griefing gaps closed: engines, cars, signals and stations can only be put on your own
+      track (a rival's signal could stop your line; a car left on it would block it; a car
+      coupled to your train would ride along). A station can't take the name of a town or of
+      another company's station, since trains are sent by name.
+    - Checked and found safe: an inserter can't take from another company's wagon or chest.
+      It can put things in, so a store owner could load a visiting train with rubbish at their
+      own cost. I left that alone.
+    - Known limit, not fixed: a town has room for 18 companies' name boards. In a bigger game
+      the later companies schedule towns from the "Send this train to" list only.
+
+Then I had the fixes themselves reviewed. That found twelve more things, all now fixed and tested:
+    - Serious: anyone could keep new players out, and make the game raise an error for the
+      next one to join, by dragging rail ghosts over the gold field (my own fix above had made
+      this possible). Ghosts no longer count, and if every site really has been built on, the
+      newcomer's claim clears one rather than failing.
+    - Serious: the land office could still sell a deed at a price you weren't shown. Its window
+      doesn't redraw itself, so if someone bought a parcel and re-listed it dearer, your old
+      "Buy deed" button charged you their price. Every buy button now carries the price and the
+      seller it showed, and nothing is sold if either has changed.
+    - A rival's car set down behind your waiting train knocked your train into manual, even
+      though the car was handed back. And a rival who coupled an engine on could trade and pay
+      tolls with your cars, and your train took on their schedule. Cars of two companies are now
+      parted again at once, and your train keeps its schedule and goes on running.
+    - NEW RULE, my call, easy to change: demurrage. Nothing in the game can stop someone driving
+      a train on to your line and leaving it there. So a train that stands more than 30 seconds
+      on another company's track, or across it, now pays that company $0.25 a second for each
+      engine and car until it moves. Both companies get a message; after five minutes everyone
+      does. Waiting at a signal is free, and so is trading at a store. A train on a schedule
+      that can't get on (dry, or the track ahead gone) is warned at 30 seconds and pays only
+      from five minutes, so nobody can strand your train on their track to collect. Where
+      lines cross or join, the line laid first has the right of way. This makes blocking costly; it does not
+      clear the line. If you would rather have towing, or no rule at all, say so. The numbers
+      are C.DEMURRAGE in scripts/config.lua.
+    - A store owner could still catch a visitor by lifting stock out of the depot so that a
+      sliding price jumped as they clicked. A hand trade at a store is now only made at a price
+      the window has shown you, and not within two seconds of it getting worse.
+    - A signal could be left standing where its owner had no track, to break a line someone
+      later laid past it. Such a signal is now taken down when the track arrives, and its
+      owner is paid for it.
+    - Typing an absurdly large limit cleared the limit instead of leaving it alone.
+    - Paying someone who owed you could leave you with cash in hand and a new debt.
+    - Prices could still round down to nothing (an asking price of 0.4 cents; a 1-cent sliding
+      price).
+    - A company's name board could be renamed and then not named back; a station sold with a
+      parcel could keep a name its old company still used.
+    - A save from an earlier build of this version would have raised an error. Version is now
+      0.2.1.
+
+What I could not check, because only a person can start the real game here:
+    - How any window looks. The test presses every button against a stand-in player and checks
+      every call against the game's API, so a crash is unlikely, but layout is unseen.
+    - The panels beside the train window and the depot window: do they appear, and line up?
+    - Pressing the open key on someone else's depot (needs a second player).
+    - Whether the train window's own station list shows town stations. If it doesn't, use "Send
+      this train to" or pick your company's name board for that town.
+    - Engine, boxcar and depot art in play, and paint colours.
+    Note it here if anything errors or looks wrong.
+    A new game is needed: the map, the towns and the items have all changed.
+
+
+VERSION 0.3.0 — "go ahead with 1 and 4" (industry; wagons, running dry, blocked lines)
+
+Everything below is new. The choices marked MY CALL are mine and easy to change.
+
+    Industry
+    - Timber parcels: 14 of them (Truckee and Calaveras are the cheap ones near the gold field;
+      Humboldt, Olympic, Saginaw and Penobscot are the big ones). Buy one at a land office like
+      any other deed.
+    - Logging camp ($200): set it down on your timber, put tools in it, and it turns out 20 wood
+      every half minute, felling a tree each time. One set of tools lasts five minutes. It
+      stops when no tree is left on that land.
+    - Sawmill ($250, burns coal): 2 wood -> 1 lumber. One sawmill keeps up with one camp.
+    - Smithy ($400, burns coal): 2 iron plate + 1 lumber -> tools, or 1 iron plate + 1 lumber
+      -> 4 rails. Pick which in its window.
+    - Camps and sawmills are sold in lumber towns, smithies in forge towns, and all three
+      wherever drills and furnaces are sold (Sacramento among them).
+    - MY CALL: tools are the logging camp's fuel, which gives tools a use of your own.
+    - MY CALL: no still. Whiskey is still only bought and sold; a still would need grain, which
+      would need farms.
+    - MY CALL: only the deed holder can fell the trees on a timber parcel. A tree anyone else
+      chops is put straight back.
+
+    Wagons
+    - Ore car ($350): 70 slots, heavy, slow to get going. Express car ($250): 16 slots, light,
+      quick. The boxcar is unchanged (40). Sold where engines are.
+
+    Running dry
+    - Water barrel ($3, every town): throw it at an engine like dynamite. It pours in 100 of
+      water and relights the fire: enough to get to a tower. Works on anyone's engine. This is
+      instead of a water tower in every town, which you said wasn't needed.
+      NOT TESTED IN PLAY: I can test the pouring but not the throw. If the barrel doesn't
+      throw, or nothing happens when it lands, note it here.
+
+    Blocked lines
+    - Towing. A train that has stood ten minutes on your track can be towed: ledger, Railroad
+      tab, "Trains in the way". A train that has stood ten minutes on a TOWN's track can be
+      towed by anyone. The whole train, cargo and coal included, goes to the yard of the
+      nearest town, and its owner collects it from that town's trading post window ("Towed here
+      and waiting for you"). Nothing is lost and the tow costs nothing.
+    - MY CALL: ten minutes (C.DEMURRAGE.tow in scripts/config.lua). A train at a town is timed
+      even while it is trading there, so a schedule can't hold a platform for ever; one waiting
+      at a signal is not timed.
+
+    VERSION 0.4.0 — the towns (needs your eyes, I can't see the real game)
+    - Every town is now laid out to its own plan: up to four streets of buildings, 27 to 40 of
+      them, a railroad depot by the platform, a town pump, wagons and freight. No two towns
+      are alike. 38 new buildings, all drawn from scratch.
+    - Each kind of town has buildings no other kind has: boomtown, a grand hotel and assay
+      office; port, warehouses and a chandler (a lighthouse at San Francisco, New York, New
+      Orleans and Montreal); railroad town, an engine house; mining camp, a mine head and
+      tents; lumber camp, a bunkhouse and lumber stacks; coal town, a tipple and coal heaps;
+      forge town, an iron works and row houses; distillery town, a still house and barrels.
+    - The short track with a station in the north of each town is gone. It was not unused:
+      it held each company's "name board", which is what puts the towns in your trains'
+      station list. The boards are still there but can no longer be seen or touched.
+      PLEASE CHECK FIRST: open a train, press "Add station", and see that the towns are
+      still in the list. I could test everything about this except that list, which only
+      exists in the real game. If the towns are missing, tell me and I will put the boards
+      back as small signs beside the platform; meanwhile the "Send this train to" list
+      beside the train window still works.
+    - Your existing save is converted when you load it (you will see "The towns have been
+      rebuilt"). Schedules are kept. If you were standing where a building now is, you are
+      moved beside it.
+    - Check: can you still walk through the towns comfortably? Buildings are solid, with
+      gaps between them and open streets in front.
+    - MY CALL: mining camps, lumber camps, coal towns and distillery towns stand on bare
+      earth with paved streets; the others are paved all over. Los Angeles, Santa Fe,
+      Monterrey and Mexico City are adobe with a mission church. The new buildings are
+      scenery: nothing about trading, banking or land has changed.
+    - A town has room for any number of companies now (it was 18).
+
+    VERSION 0.3.1 — the baron (new character art; needs your eyes, I can't see the real game)
+    - You are now a man in a top hat and frock coat with a cane and a cigar. Check: does he
+      stand, run in all eight directions, and swing a pick when you pick something up or fell
+      a tree? Do his feet sit where the old character's did (not floating, not sunk)?
+    - His waistcoat, hat band, cuffs and collar should be your player colour (orange unless
+      you changed it with /color).
+    - Walk in front of an engine to see him lying dead with his hat beside him.
+    - MY CALL: silver whiskers, a dark coat, and the colour on the waistcoat rather than the
+      whole coat. All are a line each near the top of art/baron.py.
+    - Still the base game's: his reflection in water (a blur).
+
+    After the review of 0.3.0 (13 findings, all fixed and tested unless noted)
+    - A save from 0.2.1 with the ledger left open would have raised an error on loading.
+      Windows left open in an old save are now shut when the new version loads.
+    - Truckee Pines was planted across Virginia City's north waiting bay. Parcels now keep
+      clear of every town's station (Truckee moved 30 tiles east; three ore parcels 6 tiles).
+    - Wood from nothing: lifting a camp just as a load came out, or several camps finishing
+      on the last tree. A camp now pays its tree when it is picked up, and a stand never has
+      more camps working than trees left.
+    - The towing clock (and the demurrage clock) could be reset by uncoupling a car and
+      coupling it again, or by rolling a yard and stopping. It now goes with the cars.
+    - MY CALL: a water barrel only works on a rival's engine where that engine is on your
+      track or a town's, and only on a standing engine. Otherwise a rival could send your
+      stranded train limping on to their own line to pay them demurrage, and a rider with a
+      pocketful of barrels would never need a tower.
+    - A towed train is now moved exactly as if you had picked it up (damage, paint and
+      anything special about the cargo are kept), and what waits in a yard still counts
+      towards your net worth and your loan limit.
+    - You are warned five minutes before a train of yours at a town can be towed.
+    - Trees on anyone's claim or parcel are theirs, not just on timber parcels.
+    - A character standing where a timber parcel is planted (in an old save) is planted round.
+
+    Your current game
+    - A new game is the safe choice. If you load the old one instead, the timber parcels are
+      added wherever nobody has built, towns start stocking the new goods, and you are told how
+      many parcels were added.
+
+    To look at, please:
+    - The three new buildings and two new cars: do they look right and sit right on the ground?
+    - The camp's "no timber" status light and the smithy's recipe choice.
+    - The yard line in a town's trading window, and "Trains in the way" in the ledger.
+
+
+Implemented since your first test (for reference):
+    [x] Coal: Sacramento sells it; small cheap coal, iron and copper parcels near the gold field.
+    [x] Wood no longer burns; rocks give only stone.
+    [x] North America map with real towns and ore districts.
+    [x] Land tax, selling deeds, worked-out land returning to open range.
+    [x] Bank loans with interest.
+    [x] /gr-money <amount> [player] for testing.
+    > None of the windows for these (Bank tab, Land office tab) have been seen in the real game
+    > yet. If one errors or looks wrong, note it here.

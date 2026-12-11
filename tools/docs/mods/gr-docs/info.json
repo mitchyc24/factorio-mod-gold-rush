@@ -1,0 +1,9 @@
+{
+  "name": "gr-docs",
+  "version": "0.0.1",
+  "title": "Gold Rush documentation probe",
+  "author": "neo2488",
+  "factorio_version": "2.1",
+  "dependencies": ["base", "GoldRush"],
+  "description": "Used only by tools/make_docs.py: writes down where a new game puts the towns and the parcels."
+}

@@ -1,0 +1,263 @@
+-- Who may build what, where; and the land office.
+local C = require("scripts.config")
+local E = require("scripts.economy")
+local W = require("scripts.world")
+local F = require("scripts.companies")
+local Land = {}
+
+local function inside(centre, half, pos)
+  return pos.x >= centre.x - half and pos.x < centre.x + half and pos.y >= centre.y - half and pos.y < centre.y + half
+end
+
+-- Returns the kind of land at a position and, for deeded land, the owning force index.
+function Land.zone(position)
+  for _, claim in ipairs(storage.claims) do
+    if inside(claim.centre, claim.half, position) then return "claim", claim.force_index end
+  end
+  for _, def in ipairs(C.PARCELS) do
+    local p = storage.parcels[def.id]
+    if p and not p.open and inside(p.centre, p.half, position) then return "parcel", p.owner end
+  end
+  if W.in_town(position) then return "town" end
+  return "range"
+end
+
+-- The parcel a position lies on, if it is still deeded land: its record and its definition.
+function Land.parcel_at(position)
+  for _, def in ipairs(C.PARCELS) do
+    local p = storage.parcels[def.id]
+    if p and not p.open and inside(p.centre, p.half, position) then return p, def end
+  end
+end
+
+-- The claim or parcel a position lies on, as an area, and the company that holds it.
+function Land.holding_at(position)
+  for _, claim in ipairs(storage.claims) do
+    if inside(claim.centre, claim.half, position) then
+      local c, h = claim.centre, claim.half
+      return {{c.x - h, c.y - h}, {c.x + h, c.y + h}}, claim.force_index
+    end
+  end
+  local p = Land.parcel_at(position)
+  if p then
+    local c, h = p.centre, p.half
+    return {{c.x - h, c.y - h}, {c.x + h, c.y + h}}, p.owner
+  end
+end
+
+-- Trees on a claim or a parcel belong to whoever holds it, and to nobody while a parcel is for
+-- sale. True if this company may not fell a tree here.
+function Land.timber_kept_from(force_index, position)
+  local area, owner = Land.holding_at(position)
+  return area ~= nil and owner ~= force_index
+end
+
+-- May this company build this thing here?
+function Land.allowed(force_index, position, name, type)
+  local zone, owner = Land.zone(position)
+  if zone == "claim" or zone == "parcel" then return owner == force_index, zone end
+  if zone == "town" then return false, zone end
+  return C.RANGE_TYPES[type] == true or C.RANGE_NAMES[name] == true, zone
+end
+
+-- Engines and cars are set down on your own track, and never coupled to someone else's train:
+-- a car left on a rival's line would block it, and a train is charged tolls and trades in the
+-- name of whoever owns its front.
+local function stock_allowed(entity)
+  local train = entity.train
+  for _, c in pairs(train.carriages) do
+    if c.force ~= entity.force then return false, "coupled" end
+  end
+  if #train.carriages == 1 then
+    for _, rail_end in pairs({train.front_end, train.back_end}) do
+      local rail = rail_end and rail_end.rail
+      if rail and rail.valid and rail.force ~= entity.force then return false, "their-track" end
+    end
+  end
+  return true
+end
+
+-- Signals and stations go on your own track. One company's signal on another's line could stop
+-- its trains dead, and a station there would park trains on it.
+local function fittings_allowed(entity, type)
+  local rails
+  if type == "train-stop" then
+    rails = {entity.connected_rail}
+  else
+    rails = entity.get_connected_rails()
+  end
+  for _, rail in pairs(rails) do
+    if rail.valid and rail.force ~= entity.force then return false, "their-track" end
+  end
+  return true
+end
+local FITTINGS = {["rail-signal"] = true, ["rail-chain-signal"] = true, ["train-stop"] = true}
+
+-- Undo a build that breaks the rules. Returns true if the entity was allowed to stay.
+function Land.check_built(entity, player)
+  if not (entity and entity.valid) then return true end
+  if not F.is_company(entity.force.index) then return true end
+  local ghost = entity.type == "entity-ghost"
+  local name = ghost and entity.ghost_name or entity.name
+  local type = ghost and entity.ghost_type or entity.type
+  local ok, zone = Land.allowed(entity.force.index, entity.position, name, type)
+  if ok and not ghost and entity.train then ok, zone = stock_allowed(entity) end
+  if ok and not ghost and FITTINGS[type] then ok, zone = fittings_allowed(entity, type) end
+  if ok then return true end
+  if player then
+    player.create_local_flying_text{text = {"gold-rush.cant-build-" .. zone}, position = entity.position}
+  end
+  if not (player and not ghost and player.mine_entity(entity, true)) then
+    if entity.valid then entity.destroy() end
+  end
+  return false
+end
+
+-- A signal or station left standing beside no track of its owner's is in the way of whoever
+-- lays track there. It is taken down, and its owner gets its price back.
+local RAILS = {}
+for _, type in ipairs(C.RAIL_TYPES) do RAILS[type] = true end
+
+local function evict_fittings(rail)
+  local out = {}
+  for _, f in pairs(rail.surface.find_entities_filtered{type = {"rail-signal", "rail-chain-signal", "train-stop"}, position = rail.position, radius = 9}) do
+    if f.force ~= rail.force and F.is_company(f.force.index) then
+      local rails = (f.type == "train-stop") and {f.connected_rail} or f.get_connected_rails()
+      local touches, own = false, false
+      for _, r in pairs(rails) do
+        if r == rail then touches = true end
+        if r.force == f.force then own = true end
+      end
+      if touches and not own then
+        local owner, price = f.force.index, C.GOODS[f.name] or 0
+        out[#out + 1] = {owner = owner, name = f.name, position = f.position, price = price}
+        if price > 0 then E.credit(owner, price) end
+        f.destroy{raise_destroy = true}
+      end
+    end
+  end
+  return out
+end
+
+-- Returns the fittings of other companies that had to be taken down, if any.
+function Land.on_built(e)
+  local player = e.player_index and game.get_player(e.player_index) or nil
+  local entity = e.entity
+  if Land.check_built(entity, player) and entity.valid and RAILS[entity.type] and F.is_company(entity.force.index) then
+    return evict_fittings(entity)
+  end
+  return {}
+end
+
+local function parcel_area(p)
+  return {{p.centre.x - p.half, p.centre.y - p.half}, {p.centre.x + p.half, p.centre.y + p.half}}
+end
+
+local function buildings(p, force_index)
+  local surf = game.surfaces[p.surface_index]
+  return surf.find_entities_filtered{area = parcel_area(p), force = game.forces[force_index]}
+end
+
+function Land.tax(def) return E.round2(def.price * C.DEED.tax_rate) end
+function Land.sell_back_price(def) return E.round2(def.price * C.DEED.sell_back) end
+
+-- Buy a parcel: from the land office at its fixed price (the money leaves the economy), or from
+-- another company at the price it is asking, buildings and all.
+-- `expected` is the price the buyer was shown and `expected_owner` who was selling it (0 for
+-- the land office). If either has changed since, nothing is sold.
+function Land.buy_parcel(force_index, parcel_id, expected, expected_owner)
+  local p, def = storage.parcels[parcel_id], C.PARCEL_BY_ID[parcel_id]
+  if not p or p.open then return false, "no-parcel" end
+  local a = E.account(force_index)
+  if p.owner and (p.owner == force_index or not p.asking) then return false, "sold" end
+  local price = p.owner and p.asking or def.price
+  if expected and math.abs(price - expected) > 0.005 then return false, "price-changed" end
+  if expected_owner and expected_owner ~= (p.owner or 0) then return false, "price-changed" end
+  if p.owner then
+    if a.balance < p.asking then return false, "no-money" end
+    local seller = p.owner
+    a.balance = E.round2(a.balance - p.asking)
+    E.credit(seller, p.asking)
+    local sa = E.account(seller)
+    sa.deeds = math.max(0, sa.deeds - def.price)
+    for _, e in pairs(buildings(p, seller)) do
+      if e.valid and e.type ~= "character" and not e.train then
+        e.force = game.forces[force_index]
+        W.fix_stop_name(e)   -- a station that changes hands can't keep a name its old company still uses
+      end
+    end
+  else
+    if a.balance < def.price then return false, "no-money" end
+    a.balance = E.round2(a.balance - def.price)
+  end
+  a.deeds = a.deeds + def.price
+  p.owner = force_index
+  p.asking = nil
+  W.mark_parcel(parcel_id, F.name(force_index))
+  return true
+end
+
+-- Hand a deed back to the land office for part of its price. The land must be cleared first.
+function Land.sell_parcel(force_index, parcel_id)
+  local p, def = storage.parcels[parcel_id], C.PARCEL_BY_ID[parcel_id]
+  if not p or p.open or p.owner ~= force_index then return false, "not-yours" end
+  if #buildings(p, force_index) > 0 then return false, "clear-first" end
+  local a = E.account(force_index)
+  a.deeds = math.max(0, a.deeds - def.price)
+  E.credit(force_index, Land.sell_back_price(def))
+  p.owner, p.asking = nil, nil
+  W.mark_parcel(parcel_id, nil)
+  return true
+end
+
+-- Offer a deed to the other companies at a price, or withdraw the offer (price nil or 0).
+function Land.list_parcel(force_index, parcel_id, price)
+  local p = storage.parcels[parcel_id]
+  if not p or p.open or p.owner ~= force_index then return false, "not-yours" end
+  if price and (price ~= price or price > C.DEED.max_asking) then return false, "bad-amount" end
+  price = price and E.round2(price)
+  p.asking = (price and price > 0) and price or nil
+  return true
+end
+
+-- Charge every deed holder a period's tax. Returns force index -> {tax, short}.
+function Land.collect_tax()
+  local out = {}
+  for _, def in ipairs(C.PARCELS) do
+    local p = storage.parcels[def.id]
+    if p and p.owner then
+      local tax = Land.tax(def)
+      local paid, short = E.charge_bank(p.owner, tax)
+      local a = E.account(p.owner)
+      a.tax_paid = E.round2(a.tax_paid + paid)
+      local o = out[p.owner] or {tax = 0, short = 0}
+      o.tax, o.short = E.round2(o.tax + tax), E.round2(o.short + short)
+      out[p.owner] = o
+    end
+  end
+  return out
+end
+
+-- A parcel whose ore is gone (or whose timber is felled) and whose owner has packed up becomes
+-- open range. Returns the parcels that reverted, as {parcel_id, force_index}.
+function Land.check_abandoned()
+  local out = {}
+  for _, def in ipairs(C.PARCELS) do
+    local p = storage.parcels[def.id]
+    if p and p.owner then
+      local surf = game.surfaces[p.surface_index]
+      local area = parcel_area(p)
+      if surf.count_entities_filtered{area = area, type = (def.kind == "timber") and "tree" or "resource", limit = 1} == 0
+        and surf.count_entities_filtered{area = area, force = game.forces[p.owner], limit = 1} == 0 then
+        local owner = p.owner
+        local a = E.account(owner)
+        a.deeds = math.max(0, a.deeds - def.price)
+        W.open_parcel(def.id)
+        out[#out + 1] = {parcel_id = def.id, force_index = owner}
+      end
+    end
+  end
+  return out
+end
+
+return Land

@@ -1,0 +1,735 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gold Rush mod pitch</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rye&family=IBM+Plex+Serif:ital,wght@0,400;0,600;1,400&family=IBM+Plex+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root {
+  /* Layout idea: a company ledger. Ruled paper, a red margin line, figures in a mono column.
+     The hero is the open range in the game's own ground colour, with the sprites standing on it. */
+  --paper: #eef0e4;
+  --paper-deep: #e2e6d4;
+  --ink: #1b2823;
+  --ink-soft: #4d5a52;
+  --rule: #9fb8a6;
+  --ledger-green: #24614a;
+  --margin-red: #a8402f;
+  --gold: #a87900;
+  --range: #6b6a3a;
+  --range-dark: #4f4f2a;
+  --display: "Rye", "Rockwell", "Georgia", serif;
+  --body: "IBM Plex Serif", "Georgia", serif;
+  --mono: "IBM Plex Mono", "Menlo", "Consolas", monospace;
+  color-scheme: light;
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--body);
+  font-size: 18px;
+  line-height: 1.55;
+}
+img { max-width: 100%; height: auto; }
+a { color: var(--ledger-green); }
+a:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+
+/* Hero: the range */
+.range {
+  background:
+    radial-gradient(1200px 300px at 70% 100%, rgba(0,0,0,.18), transparent 70%),
+    var(--range);
+  color: #fbf6e2;
+  border-bottom: 6px double var(--range-dark);
+}
+.range-inner {
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: 48px 24px 0;
+  display: grid;
+  gap: 28px;
+}
+.eyebrow {
+  font-family: var(--mono);
+  font-size: 13px;
+  letter-spacing: .14em;
+  text-transform: uppercase;
+  color: #e9dca0;
+  margin: 0;
+}
+h1 {
+  font-family: var(--display);
+  font-weight: 400;
+  font-size: clamp(56px, 11vw, 132px);
+  line-height: .95;
+  margin: 0;
+  color: #f6d24a;
+  text-shadow: 0 3px 0 #3b3a1c, 0 6px 0 rgba(0,0,0,.25);
+  letter-spacing: .01em;
+}
+.thesis {
+  font-size: clamp(20px, 2.6vw, 26px);
+  line-height: 1.35;
+  max-width: 30em;
+  margin: 0;
+  text-wrap: balance;
+}
+.street {
+  display: flex;
+  align-items: flex-end;
+  gap: 14px;
+  overflow: hidden;
+  padding-top: 8px;
+}
+.street img { flex: 0 1 auto; min-width: 0; }
+.street .tower { margin-left: auto; }
+.track {
+  background: var(--range-dark);
+  border-top: 3px solid #3b3a1c;
+}
+.track-inner {
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: 18px 24px 14px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 24px;
+  flex-wrap: wrap;
+}
+.train { animation: arrive 1.6s cubic-bezier(.2,.7,.2,1) both; }
+@keyframes arrive { from { transform: translateX(-60px); } to { transform: translateX(0); } }
+@media (prefers-reduced-motion: reduce) { .train { animation: none; } }
+.needs {
+  font-family: var(--mono);
+  font-size: 14px;
+  color: #efe6bd;
+  margin: 0;
+  max-width: 26em;
+}
+
+/* Ledger pages */
+main {
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: 0 24px 72px;
+}
+section {
+  position: relative;
+  padding: 56px 0 8px 40px;
+  border-left: 2px solid var(--margin-red);
+  margin-left: 4px;
+}
+h2 {
+  font-family: var(--body);
+  font-weight: 600;
+  font-size: clamp(26px, 3.4vw, 36px);
+  line-height: 1.15;
+  margin: 0 0 6px;
+  text-wrap: balance;
+}
+.folio {
+  font-family: var(--mono);
+  font-size: 13px;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  color: var(--ledger-green);
+  margin: 0 0 10px;
+}
+p { margin: 0 0 14px; max-width: 65ch; }
+.lede { font-size: 20px; }
+
+.stages {
+  list-style: none;
+  padding: 0;
+  margin: 22px 0 0;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0;
+  border-top: 2px solid var(--ink);
+  border-bottom: 1px solid var(--rule);
+}
+.stages li {
+  padding: 16px 18px 18px 0;
+  border-right: 1px solid var(--rule);
+  margin-right: 18px;
+}
+.stages li:last-child { border-right: 0; margin-right: 0; }
+.stages h3 {
+  font-family: var(--display);
+  font-weight: 400;
+  font-size: 22px;
+  margin: 0 0 6px;
+  color: var(--ledger-green);
+}
+.stages p { font-size: 16px; line-height: 1.45; margin: 0; }
+
+.map {
+  margin: 20px 0 0;
+  border: 2px solid var(--ink);
+  background: #2c4d79;
+  line-height: 0;
+}
+.map-scroll { overflow-x: auto; }
+.map img { display: block; width: 100%; min-width: 640px; }
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 22px;
+  font-family: var(--mono);
+  font-size: 14px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.legend span {
+  display: inline-block;
+  width: 12px; height: 12px;
+  border: 1px solid var(--ink);
+  margin-right: 7px;
+  vertical-align: -1px;
+}
+.legend .dot { border-radius: 50%; }
+
+.figures {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 20px 0 0;
+  font-size: 17px;
+}
+.figures th, .figures td {
+  text-align: left;
+  padding: 9px 14px 9px 0;
+  border-bottom: 1px solid var(--rule);
+  vertical-align: baseline;
+}
+.figures thead th {
+  font-family: var(--mono);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+  color: var(--ledger-green);
+  border-bottom: 2px solid var(--ink);
+}
+.figures td.num, .figures th.num {
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+  color: var(--ink);
+  padding-right: 0;
+  padding-left: 14px;
+}
+.figures td.num strong { color: var(--gold); font-weight: 600; }
+.table-scroll { overflow-x: auto; }
+.towns td:first-child { font-weight: 600; white-space: nowrap; }
+.towns td { font-size: 16px; }
+.tricks { margin: 20px 0 0; border-top: 2px solid var(--ink); font-size: 16px; }
+.tricks > div {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  gap: 4px 24px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--rule);
+}
+.tricks dt { font-weight: 600; }
+.tricks dd { margin: 0; }
+
+.goods {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 26px;
+  list-style: none;
+  padding: 0;
+  margin: 18px 0 0;
+  font-size: 16px;
+}
+.goods li { display: flex; align-items: center; gap: 8px; }
+.goods img { width: 40px; height: 40px; }
+
+.two {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 44px;
+  margin-top: 18px;
+}
+.two h3 {
+  font-size: 19px;
+  font-weight: 600;
+  margin: 0 0 4px;
+}
+.two p { font-size: 17px; margin: 0 0 10px; }
+
+.station {
+  margin: 22px 0 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  gap: 16px 40px;
+  align-items: center;
+}
+.station svg { display: block; width: 100%; height: auto; border: 2px solid var(--ink); background: var(--range); }
+.station ul { margin: 0; }
+.station text { font-family: var(--mono); font-size: 13px; fill: #fbf6e2; }
+.station .rail { stroke: #1d1d12; stroke-width: 5; fill: none; stroke-linecap: round; }
+.station .bay { stroke: #f6d24a; stroke-width: 13; opacity: .45; stroke-linecap: butt; }
+.station .way { stroke: #fbf6e2; stroke-width: 2; fill: none; }
+.station .signal { fill: #e0503c; stroke: #1d1d12; stroke-width: 1.5; }
+
+.roster td { vertical-align: middle; }
+.roster td:first-child { width: 190px; padding-right: 18px; }
+.roster img { display: block; width: 100%; min-width: 150px; }
+.roster .name { font-family: var(--display); font-size: 21px; color: var(--ledger-green); display: block; line-height: 1.2; }
+.roster .role { font-size: 15px; color: var(--ink-soft); display: block; }
+.roster td.where { font-size: 15px; min-width: 150px; }
+.roster td.where, .roster th:last-child { padding-left: 24px; }
+.roster td:nth-child(2) { min-width: 200px; }
+h3.sub { font-family: var(--display); font-weight: 400; font-size: 24px; color: var(--ledger-green); margin: 34px 0 6px; }
+.roster.works td:nth-child(3), .roster.works td:nth-child(4) { min-width: 150px; }
+.books td:nth-child(2) { min-width: 190px; }
+.roster.works td:first-child { width: 120px; }
+.roster.works img { min-width: 84px; max-width: 120px; margin: 0 auto; }
+.roster.works tr:first-child img { max-width: 80px; }
+
+.plain { list-style: none; padding: 0; margin: 14px 0 0; max-width: 65ch; }
+.plain li {
+  padding: 8px 0 8px 26px;
+  border-bottom: 1px solid var(--rule);
+  position: relative;
+}
+.plain li::before {
+  content: "";
+  position: absolute;
+  left: 2px; top: 17px;
+  width: 12px; height: 2px;
+  background: var(--margin-red);
+}
+.plain.done li::before {
+  height: 7px; width: 12px;
+  top: 13px;
+  background: none;
+  border-left: 2px solid var(--ledger-green);
+  border-bottom: 2px solid var(--ledger-green);
+  transform: rotate(-45deg);
+}
+
+.sign {
+  margin: 56px 0 0 4px;
+  padding: 28px 28px 30px;
+  background: var(--paper-deep);
+  border: 2px solid var(--ink);
+  outline: 1px solid var(--ink);
+  outline-offset: 4px;
+}
+.sign h2 { font-family: var(--display); font-weight: 400; color: var(--ledger-green); }
+.sign p:last-child { margin-bottom: 0; }
+footer {
+  font-family: var(--mono);
+  font-size: 13px;
+  color: var(--ink-soft);
+  margin: 28px 0 0 4px;
+}
+
+@media (max-width: 760px) {
+  body { font-size: 17px; }
+  .range-inner { padding-top: 32px; }
+  section { padding-left: 20px; padding-top: 44px; }
+  .stages { grid-template-columns: 1fr; }
+  .stages li { border-right: 0; margin-right: 0; border-bottom: 1px solid var(--rule); padding-right: 0; }
+  .stages li:last-child { border-bottom: 0; }
+  .two { grid-template-columns: 1fr; }
+  .station { grid-template-columns: 1fr; }
+  .tricks > div { grid-template-columns: 1fr; }
+  .street img { height: 150px; width: auto; }
+  .street .cabin { display: none; }
+}
+@media (max-width: 480px) {
+  .street .office { display: none; }
+  .street img { height: 120px; }
+}
+</style>
+</head>
+<body>
+
+<header class="range">
+  <div class="range-inner">
+    <p class="eyebrow">A Factorio 2.1 mod for a few friends and a lot of track</p>
+    <h1>Gold Rush</h1>
+    <p class="thesis">Start with a gold claim in the Sierra foothills. Build the railroads that make a country rich, together. Then see whose company got richest doing it.</p>
+    <div class="street" aria-hidden="true">
+      <img src="img/general-store.png" alt="" width="208" height="322">
+      <img src="img/bank.png" alt="" width="208" height="322">
+      <img src="img/saloon.png" alt="" width="272" height="322">
+      <img class="office" src="img/land-office.png" alt="" width="208" height="244">
+      <img class="cabin" src="img/freight-depot.png" alt="" width="208" height="262">
+      <img class="cabin" src="img/cabin.png" alt="" width="138" height="176">
+      <img class="tower" src="img/water-tower.png" alt="" width="216" height="330">
+    </div>
+  </div>
+  <div class="track">
+    <div class="track-inner">
+      <img class="train" src="img/train.png" alt="The mod's express engine pulling a tender and a boxcar" width="1058" height="151">
+      <p class="needs">You need Factorio 2.1. The base game is enough: no Space Age needed, no other mods.</p>
+    </div>
+  </div>
+</header>
+
+<main>
+
+<section>
+  <p class="folio">Folio 1 · The idea</p>
+  <h2>Factorio with the factory taken out and the trains left in</h2>
+  <p class="lede">There is no research, no electricity and almost no crafting. You dig gold, smelt it into bars, and nearly everything else you want has to be bought in a town and hauled by rail.</p>
+  <p>Towns make some goods and use others. Their prices move when anyone buys or sells, so the money is in carrying the right thing to the right place before somebody else does. Each of us runs our own company, on the same map. A town that is kept supplied grows and trades more, which is good for everyone who calls there, and it pays the companies that fed it.</p>
+
+  <ol class="stages">
+    <li><h3>Prospector</h3><p>A cramped, rocky claim with a thin gold vein. Four burner drills, two furnaces, a hundred coal.</p></li>
+    <li><h3>Railroad</h3><p>Sell bars at the bank in Sacramento, 91 km west. Buy rails, an engine and a tender. Lay your first line.</p></li>
+    <li><h3>Trader</h3><p>Buy a coal, iron or timber parcel. Join your track to a town's station. Set standing orders and let the trains trade for you.</p></li>
+    <li><h3>Baron</h3><p>Push east over the Rockies. Borrow against your land. Charge tolls, open stores, buy bigger engines. Top the net-worth board.</p></li>
+  </ol>
+</section>
+
+<section>
+  <p class="folio">Folio 2 · The map</p>
+  <h2>All of North America, one tile to the kilometre</h2>
+  <p>The coastline, the Great Lakes and the big rivers are real. So are the 28 towns, the 62 ore deposits and the 14 stands of timber, each placed where it actually is. San Francisco to New York is about 3,900 tiles of track that somebody has to lay.</p>
+  <figure class="map">
+    <div class="map-scroll"><img src="img/map.jpg" alt="Map of North America showing the mod's towns as white dots, mountain ranges in brown, and ore and timber parcels as coloured squares" width="1749" height="1246"></div>
+  </figure>
+  <ul class="legend">
+    <li><span class="dot" style="background:#e23c3c"></span>The gold field, where we all start</li>
+    <li><span class="dot" style="background:#fff"></span>Towns</li>
+    <li><span style="background:#ffd228"></span>Gold</li>
+    <li><span style="background:#191919"></span>Coal</li>
+    <li><span style="background:#4682c8"></span>Iron</li>
+    <li><span style="background:#e67832"></span>Copper</li>
+    <li><span style="background:#226830"></span>Timber</li>
+    <li><span style="background:#967c60"></span>Mountains</li>
+  </ul>
+  <p style="margin-top:18px">Small, cheap parcels of coal, iron, copper and timber sit within about 150 km of the gold field. The big ones are where history put them: the Comstock Lode, Butte copper, the Mesabi iron range, the Pittsburgh coal seam, the Humboldt redwoods, the Klondike. Rivers have to be bridged with landfill, and the mountains are strewn with rock.</p>
+</section>
+
+<section>
+  <p class="folio">Folio 3 · The towns</p>
+  <h2>Every town wants something another town makes</h2>
+  <p>A town's price for a good depends only on how much of it the town has in stock. Sell it a trainload and the price drops; leave it short and the price climbs. Towns have a limited treasury, so a town that has bought too much can't pay until someone buys from it.</p>
+  <div class="table-scroll">
+  <table class="figures towns">
+    <thead><tr><th>Town</th><th>Kind</th><th>Makes</th><th>Wants</th></tr></thead>
+    <tbody>
+      <tr><td>Sacramento</td><td>Boomtown, bank</td><td>A little coal, rails, engines, drills</td><td>Lumber, iron and copper plate, tools, whiskey</td></tr>
+      <tr><td>Virginia City</td><td>Mining camp</td><td>Nothing</td><td>Tools, whiskey, lumber, coal, dynamite</td></tr>
+      <tr><td>Portland</td><td>Lumber camp</td><td>Wood, lumber</td><td>Tools, whiskey, coal</td></tr>
+      <tr><td>Omaha</td><td>Railroad town</td><td>Rails, engines, wagons</td><td>Coal, iron plate, lumber, whiskey</td></tr>
+      <tr><td>Louisville</td><td>Distillery town</td><td>Whiskey</td><td>Coal, lumber, brick, copper plate</td></tr>
+      <tr><td>Pittsburgh</td><td>Forge town</td><td>Tools, brick</td><td>Coal, iron and copper ore, plate, wood, whiskey</td></tr>
+      <tr><td>Scranton</td><td>Coal town</td><td>Coal</td><td>Lumber, tools, whiskey</td></tr>
+      <tr><td>New York</td><td>Port, bank</td><td>Rail and mining supplies</td><td>Coal, lumber, plate, whiskey, wood</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <ul class="goods">
+    <li><img src="img/i-gold-ore.png" alt="" width="64" height="64">Gold ore</li>
+    <li><img src="img/i-gold-bar.png" alt="" width="64" height="64">Gold bars</li>
+    <li><img src="img/i-lumber.png" alt="" width="64" height="64">Lumber</li>
+    <li><img src="img/i-whiskey.png" alt="" width="64" height="64">Whiskey</li>
+    <li><img src="img/i-tools.png" alt="" width="64" height="64">Tools</li>
+    <li><img src="img/i-dynamite.png" alt="" width="64" height="64">Dynamite</li>
+  </ul>
+  <p style="margin-top:18px">A town that is kept supplied grows, up to five levels. Each level it makes and uses a quarter more, and when it gets there it pays out a purse, split among the companies by how much of its supplies each one brought. The ledger shows what every town is short of and who its chief supplier is.</p>
+</section>
+
+<section>
+  <p class="folio">Folio 4 · The stations</p>
+  <h2>Every town has one station, and one train fits in it</h2>
+  <p>Each town comes with its own station, already built: a one-way loop of track around the town with a single platform on the south side. Nobody owns it and nobody can build on it. Each side of town has two ports, a way in and a way out side by side. You join your line to any one of the eight and send your trains to the town by name.</p>
+  <div class="station">
+    <svg viewBox="0 0 560 380" role="img" aria-label="Diagram of a town station: a loop of track round the town, which trains go round counter-clockwise, two ports on each of its four sides, each a way in with a waiting bay and a way out beside it, and one platform on the south side">
+      <defs>
+        <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <path d="M0,0 L10,5 L0,10 z" fill="#fbf6e2"/>
+        </marker>
+      </defs>
+      <!-- waiting bays -->
+      <path class="bay" d="M458,120 L366,120"/>
+      <path class="bay" d="M337,12 L337,79"/>
+      <path class="bay" d="M350,368 L350,276"/>
+      <path class="bay" d="M458,247 L391,247"/>
+      <path class="bay" d="M102,260 L194,260"/>
+      <path class="bay" d="M223,368 L223,301"/>
+      <path class="bay" d="M210,12 L210,104"/>
+      <path class="bay" d="M102,133 L169,133"/>
+      <!-- the four lines -->
+      <path class="rail" d="M99,120 L461,120"/>
+      <path class="rail" d="M350,9 L350,371"/>
+      <path class="rail" d="M461,260 L99,260"/>
+      <path class="rail" d="M210,371 L210,9"/>
+      <!-- the corners of the loop -->
+      <path class="rail" d="M309,120 Q350,120 350,161"/>
+      <path class="rail" d="M350,219 Q350,260 309,260"/>
+      <path class="rail" d="M251,260 Q210,260 210,219"/>
+      <path class="rail" d="M210,161 Q210,120 251,120"/>
+      <!-- the second way in and way out of each side -->
+      <path class="rail" d="M296,120 Q337,120 337,79 L337,9"/>
+      <path class="rail" d="M223,9 L223,79 Q223,120 264,120"/>
+      <path class="rail" d="M350,206 Q350,247 391,247 L461,247"/>
+      <path class="rail" d="M461,133 L391,133 Q350,133 350,174"/>
+      <path class="rail" d="M264,260 Q223,260 223,301 L223,371"/>
+      <path class="rail" d="M337,371 L337,301 Q337,260 296,260"/>
+      <path class="rail" d="M210,174 Q210,133 169,133 L99,133"/>
+      <path class="rail" d="M99,247 L169,247 Q210,247 210,206"/>
+      <!-- the town and its platform -->
+      <rect x="240" y="146" width="80" height="68" fill="#8a8660" stroke="#1d1d12" stroke-width="2"/>
+      <text x="280" y="185" text-anchor="middle">town</text>
+      <rect x="256" y="246" width="48" height="8" fill="#fbf6e2" stroke="#1d1d12" stroke-width="1.5"/>
+      <text x="280" y="238" text-anchor="middle">platform</text>
+      <!-- signals: where each way in meets the loop, and where each way out leaves it -->
+      <circle class="signal" cx="185" cy="110" r="4"/><circle class="signal" cx="372" cy="110" r="4"/><circle class="signal" cx="242" cy="98" r="4"/><circle class="signal" cx="318" cy="98" r="4"/>
+      <circle class="signal" cx="360" cy="95" r="4"/><circle class="signal" cx="360" cy="282" r="4"/><circle class="signal" cx="372" cy="152" r="4"/><circle class="signal" cx="372" cy="228" r="4"/>
+      <circle class="signal" cx="375" cy="270" r="4"/><circle class="signal" cx="188" cy="270" r="4"/><circle class="signal" cx="318" cy="282" r="4"/><circle class="signal" cx="242" cy="282" r="4"/>
+      <circle class="signal" cx="200" cy="285" r="4"/><circle class="signal" cx="200" cy="98" r="4"/><circle class="signal" cx="188" cy="228" r="4"/><circle class="signal" cx="188" cy="152" r="4"/>
+      <!-- one port: a way in and a way out side by side, the way in on the right -->
+      <path class="way" d="M88,120 L52,120" marker-end="url(#arrow)"/>
+      <text x="8" y="112">way out</text>
+      <path class="way" d="M52,133 L88,133" marker-end="url(#arrow)"/>
+      <text x="8" y="152">way in</text>
+      <text x="372" y="108">waiting bay</text>
+      <path class="way" d="M472,260 L508,260" marker-end="url(#arrow)"/>
+      <text x="552" y="278" text-anchor="end">way out</text>
+      <path class="way" d="M508,247 L472,247" marker-end="url(#arrow)"/>
+      <text x="552" y="238" text-anchor="end">way in</text>
+    </svg>
+    <ul class="plain">
+      <li>Trains keep to the right and run counter-clockwise round the loop. Every side of town has two ports, and one port is all you need: your train goes in by its right-hand track, round to the platform, and out again by the track beside the one it came in by.</li>
+      <li>Only one train is let into the loop at a time. Everyone else's trains wait in the bays until it leaves.</li>
+      <li>While your train is inside you pay station dues, by the second. It trades on your standing orders ("buy up to 200 coal at $4 or less"), and once it has no more business it is sent on its way.</li>
+      <li>So a slow train at a busy town costs its owner money and costs everybody else time.</li>
+    </ul>
+  </div>
+</section>
+
+<section>
+  <p class="folio">Folio 5 · The engines</p>
+  <h2>Four engines and three cars, each good at one thing</h2>
+  <p>Engines are bought, not built. Each class is its own machine with its own speed, pull, weight, water tank and appetite for coal. A train runs at the average top speed of its engines, so what you couple together matters. Every engine, tender and car can be painted any colour from its own window.</p>
+  <div class="table-scroll">
+  <table class="figures roster">
+    <thead><tr><th>Engine</th><th></th><th class="num">Top speed</th><th class="num">Power</th><th class="num">Water</th><th class="num">Price</th><th>Built in</th></tr></thead>
+    <tbody>
+      <tr>
+        <td><img src="img/e-switcher.png" alt="A small green saddle-tank engine with six driving wheels" width="370" height="161"></td>
+        <td><span class="name">Switcher</span><span class="role">0-6-0. Cheap and small: a first engine for short hauls.</span></td>
+        <td class="num">140 km/h</td><td class="num">320 kW</td><td class="num">300 km</td><td class="num"><strong>$300</strong></td>
+        <td class="where">Any town that sells rail supplies</td>
+      </tr>
+      <tr>
+        <td><img src="img/e-steam-locomotive.png" alt="A red and black engine with a diamond smokestack and four tall driving wheels" width="370" height="161"></td>
+        <td><span class="name">American</span><span class="role">4-4-0. The express: fast and light, for gold and whiskey.</span></td>
+        <td class="num">259 km/h</td><td class="num">600 kW</td><td class="num">600 km</td><td class="num"><strong>$600</strong></td>
+        <td class="where">Any town that sells rail supplies</td>
+      </tr>
+      <tr>
+        <td><img src="img/e-consolidation.png" alt="A blue and black engine with a fat boiler and eight small driving wheels" width="370" height="161"></td>
+        <td><span class="name">Consolidation</span><span class="role">2-8-0. The freight engine: slow, but it drags a long train of coal or ore. Thirsty.</span></td>
+        <td class="num">173 km/h</td><td class="num">1,100 kW</td><td class="num">530 km</td><td class="num"><strong>$1,100</strong></td>
+        <td class="where">Railroad towns and forge towns</td>
+      </tr>
+      <tr>
+        <td><img src="img/e-mastodon.png" alt="A large brown and black engine with a balloon smokestack and eight driving wheels" width="370" height="161"></td>
+        <td><span class="name">Mastodon</span><span class="role">4-8-0. The mountain engine: strong and nearly as fast as the express. Eats coal.</span></td>
+        <td class="num">227 km/h</td><td class="num">1,500 kW</td><td class="num">710 km</td><td class="num"><strong>$1,800</strong></td>
+        <td class="where">Forge towns only: Pittsburgh, Chicago and the like, a long way from the gold field</td>
+      </tr>
+    </tbody>
+  </table>
+  </div>
+  <p style="margin-top:18px">Prices are base prices; like everything else they move with the town's stock. Each tender coupled behind adds 1,800 km of water for an express, less for the thirstier engines, and carries the coal. The tender is fuel, not freight: a train never sells coal out of it, and an order to buy coal fills the tender before the boxcars.</p>
+  <p>Water is the thing to plan for. An engine that runs dry stops where it stands until someone waters it, and picking it up and putting it down again does not refill it. Every town sells water by the barrel for a few dollars: throw one at a dry engine and it has enough to limp to a tower. It works on a rival's engine too, where that engine is stuck on your track or in a town.</p>
+
+  <h3 class="sub">The cars behind it</h3>
+  <div class="table-scroll">
+  <table class="figures roster">
+    <thead><tr><th>Car</th><th></th><th class="num">Holds</th><th class="num">Weight</th><th class="num">Price</th></tr></thead>
+    <tbody>
+      <tr>
+        <td><img src="img/c-boxcar.png" alt="A dark red boxcar with a sliding door" width="350" height="141"></td>
+        <td><span class="name">Boxcar</span><span class="role">Takes anything. The car you start with.</span></td>
+        <td class="num">40 stacks</td><td class="num">1,000</td><td class="num"><strong>$300</strong></td>
+      </tr>
+      <tr>
+        <td><img src="img/c-ore-car.png" alt="An open grey gondola heaped with ore" width="350" height="141"></td>
+        <td><span class="name">Ore car</span><span class="role">Nearly twice the load, and heavy with it. For coal and ore behind a freight engine.</span></td>
+        <td class="num">70 stacks</td><td class="num">2,400</td><td class="num"><strong>$350</strong></td>
+      </tr>
+      <tr>
+        <td><img src="img/c-express-car.png" alt="A yellow express car with windows and a baggage door" width="350" height="141"></td>
+        <td><span class="name">Express car</span><span class="role">Small and light. For gold bars, tools and whiskey, where being first is the profit.</span></td>
+        <td class="num">16 stacks</td><td class="num">450</td><td class="num"><strong>$250</strong></td>
+      </tr>
+    </tbody>
+  </table>
+  </div>
+  <p style="margin-top:18px">From a standing start behind the same engine, a train of three express cars covers 218 tiles in ten seconds. Three ore cars cover 121.</p>
+</section>
+
+<section>
+  <p class="folio">Folio 6 · The works</p>
+  <h2>A little industry, on land you own</h2>
+  <p>Three works turn what your land gives into what your railroad uses. There is still no research, and nothing is made by hand: each is a building you buy, set down on your own deed and feed.</p>
+  <div class="table-scroll">
+  <table class="figures roster works">
+    <thead><tr><th>Works</th><th></th><th>Runs on</th><th>Makes</th><th class="num">Price</th></tr></thead>
+    <tbody>
+      <tr>
+        <td><img src="img/logging-camp.png" alt="A small log cabin with a chopping block and a stack of logs" width="138" height="170"></td>
+        <td><span class="name">Logging camp</span><span class="role">Stands on your timber and fells it, a tree at a time.</span></td>
+        <td>Tools. One set lasts five minutes</td><td>20 wood every half minute</td><td class="num"><strong>$200</strong></td>
+      </tr>
+      <tr>
+        <td><img src="img/sawmill.png" alt="An open-fronted timber shed with a big circular saw" width="208" height="264"></td>
+        <td><span class="name">Sawmill</span><span class="role">One mill keeps up with one camp.</span></td>
+        <td>Coal</td><td>2 wood into 1 lumber</td><td class="num"><strong>$250</strong></td>
+      </tr>
+      <tr>
+        <td><img src="img/smithy.png" alt="A stone forge with a brick chimney, a glowing hearth and an anvil" width="208" height="284"></td>
+        <td><span class="name">Smithy</span><span class="role">Makes the two things a railroad never has enough of.</span></td>
+        <td>Coal</td><td>Iron plate and lumber into tools, or into rails</td><td class="num"><strong>$400</strong></td>
+      </tr>
+    </tbody>
+  </table>
+  </div>
+  <p style="margin-top:18px">The chain closes on itself. Iron, timber and coal make the tools that fell the timber and the rails your line is laid with, so a company with the right three parcels can stop buying track. A timber parcel holds 220, 540 or 1,107 trees. When the last one is down the camp stops, and the land can be cleared and handed back.</p>
+  <p>Standing timber belongs to the deed. A tree that anyone but the owner chops down is put straight back. Whiskey is still only traded: nobody has built a still.</p>
+</section>
+
+<section>
+  <p class="folio">Folio 7 · The books</p>
+  <h2>The numbers you will argue about</h2>
+  <p>Nothing in the game is random. No droughts, no strikes, no bandits. If a price moved, one of us moved it.</p>
+  <div class="table-scroll">
+  <table class="figures books">
+    <thead><tr><th>Item</th><th>How it works</th><th class="num">Figure</th></tr></thead>
+    <tbody>
+      <tr><td>Gold bar</td><td>Every bank buys and sells bars at one fixed price</td><td class="num"><strong>$50.00</strong></td></tr>
+      <tr><td>Smelting</td><td>Ore to a bar, in a coal furnace on your claim</td><td class="num">5 ore, 16 s</td></tr>
+      <tr><td>Town prices</td><td>Swing with stock, between these multiples of the base price</td><td class="num">0.4× to 3×</td></tr>
+      <tr><td>Spread</td><td>Gap between what a town pays and what it charges</td><td class="num">10%</td></tr>
+      <tr><td>Land tax</td><td>On every deed you hold, each 10 minutes</td><td class="num">1% of price</td></tr>
+      <tr><td>Bank loan</td><td>Credit limit, plus 75% of your land and railroad property</td><td class="num">$1,000 +</td></tr>
+      <tr><td>Loan interest</td><td>On what you owe, each 10 minutes. Miss it and it is added to the loan</td><td class="num">1.5%</td></tr>
+      <tr><td>Toll</td><td>Per tile on someone else's track. Owner sets it, up to a cap</td><td class="num">$0.05 to $0.25</td></tr>
+      <tr><td>Station dues</td><td>For every second your train is inside a town's loop, by kind of town</td><td class="num">$0.20 to $0.40</td></tr>
+      <tr><td>Demurrage</td><td>For every second a train is left standing on a rival's track, or across it, after the first 30. Per engine and car, paid to the rival</td><td class="num">$0.25</td></tr>
+      <tr><td>Towing</td><td>How long a train must stand in the way before it can be towed to the nearest town's yard</td><td class="num">10 minutes</td></tr>
+      <tr><td>Water barrel</td><td>Sold in every town. Range it gives a dry engine</td><td class="num">$3, 100 km</td></tr>
+      <tr><td>Store prices</td><td>A player's store sets its own. A sliding price moves with the store's stock between these multiples of the listed price</td><td class="num">0.4× to 3×</td></tr>
+      <tr><td>Growth purse</td><td>Paid when a town gains a level, split by share of supplies. Bigger towns pay up to double</td><td class="num">$400 to $2,500</td></tr>
+      <tr><td>Engine water</td><td>Range on a full tank, by class of engine. A tender adds up to 1,800 km</td><td class="num">300 to 710 km</td></tr>
+    </tbody>
+  </table>
+  </div>
+</section>
+
+<section>
+  <p class="folio">Folio 8 · Playing together</p>
+  <h2>Partners in the country, rivals on the scoreboard</h2>
+  <p>The economy is one shared thing. Every town one of us grows buys and sells more for all of us, and every mile of track is a mile anyone can use. The scoreboard is still one company per player.</p>
+  <div class="two">
+    <div>
+      <h3>Your own company</h3>
+      <p>Each player has their own claim, money, track and trains. Nobody can build on your land or pull up your rails.</p>
+      <h3>Tolls, but no blockades</h3>
+      <p>Anyone's train can run on anyone's track. The owner can't refuse it, only charge for it. A toll you can't pay becomes a debt that comes out of your next income. Leave a train standing on someone else's line and it pays them by the second until it moves. After ten minutes they can have it towed to the nearest town, where it waits for you with its cargo.</p>
+      <h3>Open range</h3>
+      <p>Land between deeds belongs to no one. Anyone can lay track and water towers there, and cross another line. Signals, stations, engines and cars go on your own track only, so nobody can put a signal on your main line.</p>
+      <h3>Deeds change hands</h3>
+      <p>Buy a parcel at the land office, or buy one off another player at whatever price they ask, drills and all. Mine it out and clear it, and it becomes open range again.</p>
+    </div>
+    <div>
+      <h3>Your own store</h3>
+      <p>Build a freight depot beside a station on your land, fill it, and write your own price list: what you sell, what you buy, and how much of it you want. Other companies' trains call there as they would at a town. Prices can be fixed, or set to slide with your stock the way a town's do. A visiting train only trades if its order names a price limit, so the price can't be changed under it.</p>
+      <h3>Growing towns pays</h3>
+      <p>When a town gains a level, its purse is split by how much each company supplied. The ledger lists every town's shortages, every price on the map, and every store.</p>
+      <h3>One scoreboard</h3>
+      <p>The ledger ranks every company by net worth: cash, land and railroad property, less debts and loans. It also shows who has supplied the most and won the most purses.</p>
+      <h3>Join late, catch up</h3>
+      <p>A latecomer gets a fresh claim, staked clear of track that others have already laid. The ledger's last page is the rules, in one place.</p>
+    </div>
+  </div>
+</section>
+
+<section>
+  <p class="folio">Folio 9 · Fair play</p>
+  <h2>Ten ways to cheat that have already been closed</h2>
+  <p>You compete with money, not sabotage. The code has been read through three times by a reviewer whose only job was to find cheats and ways to grief, and each of these is now covered by a test.</p>
+  <dl class="tricks">
+    <div><dt>Buy a town's last engine and sell it straight back for more</dt><dd>A town prices a unit as if it were already on its shelf, so a round trip always loses the spread</dd></div>
+    <div><dt>Raise your store's price as a visitor reaches for the button</dt><dd>A trade is only made at a price the visitor's window has shown, and not within two seconds of it getting worse</dd></div>
+    <div><dt>Re-list a deed dearer while someone is looking at it</dt><dd>A deed is sold only at the price, and by the seller, the buyer's window showed</dd></div>
+    <div><dt>Couple your engine to someone's train and trade with their cargo</dt><dd>Cars of two companies are parted again at once. The train keeps its own schedule and goes on running</dd></div>
+    <div><dt>Park a train on a rival's main line, or across it</dt><dd>It pays them demurrage by the second. Where lines cross, the one laid first has the right of way</dd></div>
+    <div><dt>Leave it there anyway, or leave one in a town's station</dt><dd>After ten minutes the line's owner can have it towed, and anyone can tow one off a town's track. It goes to the nearest town's yard with everything in it. Uncoupling a car or rolling a few yards doesn't restart the clock</dd></div>
+    <div><dt>Chop down a rival's timber, or a parcel's before it is sold</dt><dd>Trees belong to the land. One felled by anyone but the holder is put back, and they get no wood</dd></div>
+    <div><dt>Put a signal on someone's track, or leave one where they will build</dt><dd>Signals and stations go on your own track only. A stray one is taken down, and paid for, when track arrives</dd></div>
+    <div><dt>Name your station "Denver" to draw other people's trains</dt><dd>A station can't take the name of a town or of another company's station</dd></div>
+    <div><dt>Scatter track over the gold field to keep newcomers out</dt><dd>A claim avoids what companies have built, but if nowhere else is left it is cleared for the newcomer</dd></div>
+  </dl>
+  <p style="margin-top:18px">If you find another, that is what the first sessions are for.</p>
+</section>
+
+<section>
+  <p class="folio">Folio 10 · Where it stands</p>
+  <h2>An early build that already plays</h2>
+  <p>The mod loads and has been played through the opening: mining, smelting and selling bars. An automated test of 298 rule checks passes, with the base game alone and with Space Age switched on, and it drives every window too. Most of what is on this page has still not been tried by a person in the real game, so expect rough edges, above all in how the windows look.</p>
+  <div class="two">
+    <div>
+      <h3>In the game now</h3>
+      <ul class="plain done">
+        <li>The map, the towns, the ore parcels and the timber</li>
+        <li>Gold, bars and the bank</li>
+        <li>Moving prices, town treasuries, town growth</li>
+        <li>Steam engines, tenders, water towers, running dry, water barrels</li>
+        <li>Companies, land rules, tolls</li>
+        <li>Land tax, selling deeds, bank loans</li>
+        <li>A ready-made station at every town, with dues and waiting bays</li>
+        <li>28 towns, no two laid out alike, each with the buildings of its trade</li>
+        <li>Freight depots: player stores with their own price lists</li>
+        <li>Four classes of engine, three of car, and paint for all of them</li>
+        <li>Logging camps, sawmills and smithies</li>
+        <li>Growth purses, and a ledger of markets, towns and stores</li>
+        <li>Demurrage, towing and the other fair-play rules above</li>
+        <li>A "How to play" page in the ledger</li>
+        <li>Hand-drawn buildings, engines, cars and icons, and a railroad baron to play as</li>
+      </ul>
+    </div>
+    <div>
+      <h3>Not built yet</h3>
+      <ul class="plain">
+        <li>Store prices driven by circuit signals</li>
+        <li>A telegraph for far-off prices</li>
+        <li>A still, and grain to feed it</li>
+        <li>An ending: a last spike, or a date the books close</li>
+        <li>Shared companies</li>
+        <li>Western rails, drills and furnaces</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<div class="sign">
+  <h2>Wanted: three or four railroad barons</h2>
+  <p>A first session would be a couple of hours: stake claims, race to Sacramento, and see who gets a line over the Sierra first. Bring opinions. The numbers above are all easy to change, and the game will be better for people trying to break it.</p>
+  <p>All you need is Factorio 2.1. The beta is on the mod portal: search the in-game mod list for "Gold Rush", or see <a href="https://mods.factorio.com/mod/GoldRush">mods.factorio.com/mod/GoldRush</a>. Start a new game for it.</p>
+</div>
+
+<footer>Map data: Natural Earth (public domain). Gold Rush is a fan-made mod and is not affiliated with the makers of Factorio.</footer>
+
+</main>
+</body>
+</html>

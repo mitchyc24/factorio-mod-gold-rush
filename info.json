@@ -1,0 +1,12 @@
+{
+  "name": "GoldRush",
+  "version": "0.7.0",
+  "title": "Gold Rush",
+  "author": "neo2488",
+  "homepage": "https://goldrush-factorio.netlify.app",
+  "factorio_version": "2.1",
+  "dependencies": [
+    "base >= 2.1.0"
+  ],
+  "description": "Beta. A Wild West rail-and-trade game on a map of North America, for one player or for rival railroad companies. Start on a small gold claim, buy a steam engine, lay track between real frontier towns and trade at prices that move with supply and demand. No research, no electricity, no biters. Start a new game for it: Gold Rush replaces the map, the recipes and the research."
+}
