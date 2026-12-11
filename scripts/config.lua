@@ -104,6 +104,15 @@ C.GROWTH = {
   purse = {[2] = 400, [3] = 800, [4] = 1500, [5] = 2500},
 }
 
+-- How many people live in a town, for show only: on its map label and in its windows. Nothing in
+-- the economy reads it. It goes up with the town's size and its level, and only when the town
+-- grows, so the labels that show it are only redrawn then.
+C.POPULATION = {
+  base = 400,                        -- a level 1 town of size 1
+  levels = {1, 1.8, 3, 4.5, 6.5},    -- times the base, by level
+  round = 50,
+}
+
 C.NETWORTH_INTERVAL = 600
 
 -- The ending: what a game is played for, if the map settings give it a goal (scripts/goal.lua).

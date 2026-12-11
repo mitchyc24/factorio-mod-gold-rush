@@ -602,6 +602,16 @@ Per-force data and deterministic scripting are in place from step 1.
   own depot; the water gauge, "Send this train to" list and couplings beside a train's window
   (the couplings beside a car's too); and the
   ledger (leaderboard, railroad and toll rate, markets, towns, stores, standing orders, how to play).
+  A town's trading window opens on a card of the town (level, a bar to the next, population,
+  treasury, what it is short of, chief supplier, your share and the next purse), and the
+  leaderboard on a card of your own company. Help text is grey and the figures are only written
+  when they change. The trading window and the ledger open where they were left, and the ledger
+  on the tab last looked at (`storage.gui_where`, `storage.gui_ledger_tab`).
+- **Town labels** — under a town's name is a badge with its level and its population, and its
+  map tag has the level as its icon (a number signal) and the kind and population in its text.
+  Both are drawn again only when the town grows (`W.town_grew`), and once for every town when a
+  game from an older version loads (`W.relabel_towns`). Population is for show only
+  (`C.POPULATION`, `E.population`): nothing in trade, growth or net worth reads it.
 - **Art** — drawn from scratch by scripts in `art/`: `make_art.py` (general store, bank, saloon,
   land office, cabin, water tower, freight depot, logging camp, sawmill, smithy, gold ore, icons,
   thumbnail), `make_towns.py` (the towns' other buildings and their plans) and `train3d.py` (four engines, the tender, the boxcar, the ore car and the express
@@ -673,7 +683,7 @@ Per-force data and deterministic scripting are in place from step 1.
   sends the homepage, the summary and the long description (`tools/portal-description.md`),
   `python3 tools/portal.py pictures` makes and uploads the gallery pictures, and
   `python3 tools/portal.py show` says what differs. After a release, deploy `site/` again too.
-- **Tests** — `tests/core/run.sh 78100` runs 423 headless checks over about 22 game minutes.
+- **Tests** — `tests/core/run.sh 78100` runs 427 headless checks over about 22 game minutes.
   That includes a stand-in player that opens every window and uses every control, checked against
   the game's own API description, plus static checks of the locale file, the picture sizes and the documentation
   (see `tests/core/README.md`).
@@ -719,7 +729,7 @@ kept. A train that shuttles more than 40 tiles back and forth along a rival's li
 Not verified, because the headless game has no player and draws nothing: how any window looks,
 the panels that sit beside the train and depot windows, opening a rival's depot with the open
 key, whether the train window's own station list shows other companies' stops, the `/gr-money`
-command, the map tags, mining another company's entities, throwing a water barrel (the pouring
+command, the map tags and the towns' level badges, mining another company's entities, throwing a water barrel (the pouring
 is tested, the throw is not), and how the sprites and paint look in the game. That goes for all
 of section 11's scenery too: the colour of the light, the lit windows and lamps, the smoke, the
 animals' gaits, the hawk and the tumbleweed have only been seen as pictures put together

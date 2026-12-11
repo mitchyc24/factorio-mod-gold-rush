@@ -361,3 +361,30 @@ Implemented since your first test (for reference):
     - Please check in the menu, since I can't see a window: all three scenes (Virginia City,
       the prairie, the desert water stop) show a train running along the track and calling at
       its stop, and the train is in view for most of the clip. Restart Factorio first.
+
+
+    VERSION 0.8.3 — town and company panels, window polish, town level badges (Dec 12)
+    - This is the "0.7.3 panel polish" work, written on 0.7.2 and brought on to 0.8.2. Nothing
+      in trade, growth or the leaderboard's sums has changed; it is all in what is shown.
+    - A town's trading window opens on a card: level, a bar to the next level, population,
+      treasury and your cash, what it is short of, chief supplier, your share, the next purse.
+      A good the town is short of has its stock in red.
+    - The leaderboard opens on a card of your own company's figures.
+    - Every town has a badge under its name (level, and population beneath), and its map tag
+      has the level as its icon. Population is for show only.
+    - Help text is grey, windows have headings, the trading window and the ledger open where
+      you left them, and the ledger opens on the tab you last looked at.
+    - Checked without a window: both test runs pass with and without Space Age, the 0.8.x
+      conveyor, sell-and-buy and menu checks among them, and the speed test is within budget.
+    - Please check, since I can't see a window:
+      - the town card: does it fit the window's width, is the bar gold, does the red stock
+        figure read well, and does the "short of" line wrap rather than widen the window;
+      - the company card on the leaderboard: eight figures in two rows of four;
+      - the badge under each town's name: the disc should sit clear of the name above it and
+        of the buildings, with the population line under the disc;
+      - the map: each town's tag should show a number (its level), and bank towns say "bank"
+        in the text. In your existing save the old tags should be rewritten, not doubled;
+      - drag the ledger and a trading window somewhere, shut them and open them again: they
+        should come back where you left them, and the ledger on the same tab;
+      - the water tower's fee panel still sits beside the tower's window (0.7.2), and an order
+        that sells and buys still reads as both in the Everywhere column (0.8.1).
