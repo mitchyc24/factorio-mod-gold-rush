@@ -32,12 +32,25 @@ of a second.
 
 | Budget | Default | Override |
 |---|---|---|
-| the slowest tick's script time | 5 ms | `WORST=8 tests/perf/run.sh 9000` |
-| the script time 99 ticks in 100 stay under | 1 ms | `P99=` |
-| ticks whose whole update took longer than 1/60 s | none | `LATE=` |
+| the slowest tick's script time | 6 ms | `WORST=8 tests/perf/run.sh 9000` |
+| the script time 99 ticks in 100 stay under | 2 ms | `P99=` |
+| ticks whose update, apart from the game's map generator, took longer than 1/60 s | none | `LATE=` |
 
-It also fails if the busy game was never built or a script error stopped it. A slow machine
-may need a looser `WORST`; the 99th percentile and the late ticks are what matter most.
+It also fails if the busy game was never built or a script error stopped it.
+
+The defaults are about half as much again as 0.7.2 measures on the laptop it is developed on
+(below). They can't be much closer: the same tick of the same game takes a millisecond or two
+more in one run than in the next, so 0.7.1 and 0.7.2 as first written each showed a slowest tick
+anywhere from 3.5 to 6.5 ms over a dozen runs. Compare builds on several runs, not on one. A
+slower machine may need looser budgets.
+
+Two things were tried as budgets and dropped. A 99th percentile of 1 ms can't be met with two
+hundred trains: the engines' job and the demurrage job each take a little over 1 ms once a
+second, and two ticks in sixty is more than one in a hundred. And every tick that runs over a
+sixtieth of a second in this game does so in the game's own map generator, 20 to 50 ms over a
+chunk as the rider makes new map (17 to 32 such ticks a run, with at most 0.4 ms of script in
+any of them), so those ticks are counted and printed but only the rest of the update is held
+to the budget.
 
 ```
 tests/perf/run.sh 9000                      # this folder's mod; 9000 ticks takes in the half-minute rechecks
@@ -47,7 +60,36 @@ MOD=/path/to/an/older/checkout tests/perf/run.sh 9000   # the same game on anoth
 The figures are for comparing one build with another on the same machine. Run it alone; another
 Factorio running beside it makes every tick look slower.
 
-## What changed in 0.7.2 (not yet timed: there was no game to run it on)
+## What 0.7.2 showed (2026-12-11, `run.sh 9000`, three or four runs of each, taken in turn)
+
+| | script time, mean | 99th percentile | slowest tick | ticks late in the map generator |
+|---|---|---|---|---|
+| this game, 0.7.1 | 0.113 to 0.115 ms | 1.46 to 1.49 ms | 4.3, 4.6, 6.2 ms | 43, 57, 63 |
+| this game, 0.7.2 | 0.110 to 0.115 ms | 1.34 to 1.38 ms | 3.2, 3.2, 4.0 ms | 17, 18, 32 |
+| 0.7.1's game (208 parked trains), 0.7.1 | 0.071 to 0.072 ms | 1.35 to 1.44 ms | 3.5, 3.6, 4.6, 5.1 ms | none |
+| 0.7.1's game, 0.7.2 | 0.071 to 0.073 ms | 1.35 to 1.43 ms | 3.0, 3.0, 3.4, 3.9 ms | none |
+
+(0.7.1's game is `tests/perf` as it was in 0.7.1, run on both versions with `MOD=`.) The mean
+is where it was: the towns' jams and the herds were never a large part of it. What 0.7.2 buys
+is in the slow ticks and in new map, where about half as many ticks run late.
+
+The slowest ticks of 0.7.1 were all in two once-a-second jobs, and came from things done for
+many standing trains on the same tick:
+
+- **Reading the track again under standing trains** (`way_of` in `scripts/trains.lua`). What is
+  kept about a standing train was read afresh after half a minute and more, as each train came
+  due: none in most seconds, six to sixteen in others. They now take turns at the end of the
+  demurrage job, four a second (more in a bigger game), and fewer in a second in which trains
+  that had just stopped were read anyway. Demurrage ticks over 3 ms: 14 and 16 in four runs
+  before, 5 after.
+- **Looking again for a town's track and for water towers** (`find_in_town`, `towers_near` in
+  `scripts/steam.lua`). Both were done again ten seconds after the first look, so trains that
+  stopped in the same second did it on the same tick for as long as they stood: here a tick of
+  2.7 ms every ten seconds, with one of 5.9. The second look now comes up to nine seconds
+  later, by the train's or engine's number. That tick takes 1.25 ms, the same as the seconds
+  around it.
+
+## What else changed in 0.7.2
 
 - **Town jams** are looked for one town a tick, on two fixed ticks of each second, instead of
   all 28 towns on the ten-second tick (`station_jams` in `control.lua`, `W.find_jams_at`). Each

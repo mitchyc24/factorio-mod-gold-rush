@@ -1165,10 +1165,18 @@ local function train_rule_checks()
   -- The same with Alice's engine in a train group that one more of her engines is in: the
   -- group's schedule is not rewritten with Bob's, and Bob's train keeps his and no group
   engine.train.group = "GR Test Alice Line"
-  -- (written again, so that the mod hears of the change and the group is in its record)
-  engine.train.schedule = {current = 1, records = {{station = "Rule Nowhere", wait_conditions = {{type = "time", ticks = 120}}}}}
+  -- (Stopped and started, as any running train is before long. The mod writes down what a
+  -- train is when the game says its state or its schedule has changed, and the game says
+  -- nothing when a train joins a group. Writing the schedule again, as this test once did,
+  -- takes the train out of its group in Factorio 2.1, so nothing of a group was tested.)
+  engine.train.manual_mode = true
+  engine.train.manual_mode = false
   local other = surf.create_entity{name = "locomotive", position = {90, y}, direction = east, force = a}
   other.train.group = "GR Test Alice Line"
+  local grouped = engine.train.group == "GR Test Alice Line" and other.train.group == "GR Test Alice Line"
+    and other.train.schedule ~= nil and other.train.schedule.records[1].station == "Rule Nowhere"
+  check("two trains of a train group share its schedule", grouped,
+    "the engine in '" .. tostring(engine.train.group) .. "', the other in '" .. tostring(other.train.group) .. "'")
   theirs = surf.create_entity{name = "locomotive", position = {46, y}, direction = east, force = b}
   theirs.train.schedule = {current = 1, records = {{station = "Toll East", wait_conditions = {{type = "time", ticks = 120}}}}}
   link = surf.create_entity{name = "cargo-wagon", position = {53, y}, direction = east, force = b}
@@ -1228,6 +1236,44 @@ local function train_rule_checks()
     and warned and free and near(b0 - call("get_balance", storage.b), 0.25) and #notices == 2,
     "warned " .. tostring(warned) .. ", free " .. tostring(free) .. ", paid " .. f(b0 - call("get_balance", storage.b)) .. ", state " .. lost.train.state)
   lost.destroy()
+  call("demurrage")
+  reset_balance(storage.a, a0); reset_balance(storage.b, b0)
+
+  -- What is found out about a standing train is kept, and read again every so often in case a
+  -- script has changed the track without saying so: a few trains a second, not all at once.
+  -- Six of Bob's cars stand on Alice's line, and the track under them is made Carol's.
+  local row, row_ids = {}, {}
+  for i, x in ipairs({-30, -20, -10, 0, 10, 20}) do
+    row[i] = surf.create_entity{name = "cargo-wagon", position = {x, y}, direction = east, force = b}
+    row_ids[i] = row[i].train.id
+  end
+  local function on_line_of(owner)
+    local n = 0
+    for _, tid in ipairs(row_ids) do
+      local s = call("standing", tid)
+      if s and s.owner == owner then n = n + 1 end
+    end
+    return n
+  end
+  local reads, owners = {}, {}
+  local function second()
+    local _, _, read = call("demurrage")
+    reads[#reads + 1] = tostring(read)
+    owners[#owners + 1] = on_line_of(storage.a) .. "/" .. on_line_of(storage.c)
+  end
+  second()                                   -- all six read: on Alice's line
+  local under = {}
+  for _, car in ipairs(row) do
+    for _, r in pairs(car.train.get_rails()) do under[#under + 1] = r; r.force = c end
+  end
+  second()                                   -- nothing read: what was kept is used
+  call("age_ways", row_ids)                  -- half a minute and more goes by
+  second(); second(); second(); second()     -- four take their turn, then two, then nobody
+  check("what is kept about standing trains is read again a few trains a second",
+    table.concat(reads, " ") == "6 0 4 2 0 0" and table.concat(owners, " ") == "6/0 6/0 6/0 2/4 0/6 0/6",
+    "read " .. table.concat(reads, " ") .. "; on Alice's/Carol's line " .. table.concat(owners, " "))
+  for _, r in ipairs(under) do r.force = a end
+  for _, car in ipairs(row) do car.destroy() end
   call("demurrage")
   reset_balance(storage.a, a0); reset_balance(storage.b, b0)
 

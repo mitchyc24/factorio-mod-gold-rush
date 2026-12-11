@@ -393,14 +393,18 @@ end
 -- The water towers within reach of a standing engine. They are looked for once when it stops,
 -- and again when a tower is built anywhere, not every second it stands there: most engines
 -- that stand short of water stand nowhere near a tower. (S.sample forgets them when it moves.)
--- A tower a script puts up without raising an event is found when the list is next made afresh.
+-- A tower a script puts up without raising an event is found when the list is next made
+-- afresh: every ten seconds and up to nine more, by the engine's number. Engines that stopped
+-- in the same second, or that all looked again because a tower was built, would otherwise
+-- search on the same tick every ten seconds for as long as they stood: in a yard of a hundred
+-- dry engines that was a tick of twice the usual length.
 local SPOT_KEPT = 600
 local function towers_near(rec)
   local spot, tick = rec.spot, game.tick
   if spot and spot.epoch == storage.tower_epoch and tick < spot.stale then return spot.towers end
   local e = rec.entity
   local towers = e.surface.find_entities_filtered{name = "gr-water-tower", position = e.position, radius = C.WATER.tower_radius}
-  rec.spot = {towers = towers, epoch = storage.tower_epoch, stale = tick + SPOT_KEPT}
+  rec.spot = {towers = towers, epoch = storage.tower_epoch, stale = tick + SPOT_KEPT + 60 * (e.unit_number % 10)}
   return towers
 end
 
@@ -503,7 +507,10 @@ end
 -- A train standing inside a town's station loop pays dues like one that drove in (S.sample
 -- keeps the list). One that was never seen arriving, because it was set down or coupled
 -- together there, is found here. Looked at once for each place a train stands, and again every
--- ten seconds in case the track under it has changed hands.
+-- ten seconds in case the track under it has changed hands. The second look comes up to nine
+-- seconds late, by the train's number: trains that stopped in the same second (a yard set down
+-- by a blueprint, a game just loaded) would otherwise all be looked at again on one tick, every
+-- ten seconds for as long as they stood.
 local TOWN_KEPT = 600
 local function find_in_town(train, id)
   if storage.in_town[id] then return end
@@ -513,7 +520,7 @@ local function find_in_town(train, id)
     p = {}
     storage.parked[id] = p
   end
-  p.town_stale = tick + TOWN_KEPT
+  p.town_stale = tick + TOWN_KEPT + (p.town_stale and 0 or 60 * (id % 10))
   if not F.is_company(train.front_stock.force.index) then return end
   if train.front_end.rail.force.name == "neutral" or train.back_end.rail.force.name == "neutral" then
     if W.town_holding(train) then storage.in_town[id] = train end

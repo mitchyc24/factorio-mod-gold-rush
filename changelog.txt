@@ -11,14 +11,14 @@ Date: 2026-12-11
   Changes:
     - A cut in a tower's fee is immediate and a raise waits five minutes, as with tolls. A new map setting caps every tower's fee (default $0.10).
     - The Railroad tab shows what a company has earned and paid for water, and the leaderboard and the guide say what the game's goal is.
-    - The speed benchmark (tests/perf) now has budgets and fails when a tick is too slow. Its game now includes town trade, herds, logging camps, the telegraph and new map being made as a rider travels.
+    - The speed benchmark (tests/perf) now has budgets and fails when a tick is too slow: 6 thousandths of a second of script in the slowest tick, 2 in 99 ticks of 100, and no tick over a sixtieth of a second apart from the game's own map generator. Its game now includes town trade, herds, logging camps, the telegraph and new map being made as a rider travels.
   Graphics:
     - Rail signals are semaphores: the blade stands level for stop, raised halfway for caution and straight up for clear, and a lamp beside it shows the same colour, lit at night.
     - Chain signals carry a yellow fishtail blade, held at caution with a blue lamp when only some ways on are clear.
     - Train stops are a water-and-mail halt: a plank platform, a shelter roofed in the stop's colour, a water barrel, a mail crane and two lanterns.
     - Signals on elevated rails keep the base game's pictures.
   Bugfixes:
-    - A train of a train group that a rival's car is coupled on to no longer has its group's schedule rewritten, and a train in no group no longer leaves another train's group with its own schedule.
+    - A train of a train group that a rival's car is coupled on to stays in its group and keeps the group's schedule once it is parted again, and a train in no group is not left in another train's group. A group set in the train's window is noted when the window is shut.
     - A player standing on their own parcel no longer stops it being handed back to the land office, or a worked-out parcel becoming open range.
     - At a store, a batch of ten or a hundred bought or sold by hand waits two seconds after the owner sets a price sliding, stops it, or changes the amount it slides from, as it does after a price gets worse. Such a change alters what a batch costs while the price of one stays the same.
     - Telegraph poles are no longer put up beside track on other surfaces, such as a planet or a space platform. Any already there are taken down when the game is loaded.
@@ -26,6 +26,7 @@ Date: 2026-12-11
     - With several players the herds could go past the most a map allows; now they can't.
   Optimizations:
     - The towns' stations are looked over for jams one town a tick, on two ticks of each second, instead of all 28 on one tick. Each town is still looked at every 30 seconds.
+    - The track under standing trains is read again a few trains a second, and trains that stopped together no longer look again for a town's track or a water tower on the same tick every ten seconds. In the test game of 208 trains the slowest tick goes from between 3.5 and 5 thousandths of a second to between 3 and 4.
     - Herds are looked after one at a time, a herd nobody is near enough to see stands still, and the game no longer keeps the animals apart every tick.
     - New map is cheaper to make. Nauvis's own map settings leave out ore, lakes and biters, so they are never made only to be taken away, and the sea and the coast are laid with less work.
     - The trains' paint masks are kept at half the size, saving about 330 MB of sprite memory.

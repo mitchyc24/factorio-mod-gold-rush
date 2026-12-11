@@ -654,7 +654,7 @@ Per-force data and deterministic scripting are in place from step 1.
   sends the homepage, the summary and the long description (`tools/portal-description.md`),
   `python3 tools/portal.py pictures` makes and uploads the gallery pictures, and
   `python3 tools/portal.py show` says what differs. After a release, deploy `site/` again too.
-- **Tests** — `tests/core/run.sh 78100` runs 358 headless checks over about 22 game minutes.
+- **Tests** — `tests/core/run.sh 78100` runs 392 headless checks over about 22 game minutes.
   That includes a stand-in player that opens every window and uses every control, checked against
   the game's own API description, plus static checks of the locale file, the picture sizes and the documentation
   (see `tests/core/README.md`).
@@ -666,7 +666,10 @@ Per-force data and deterministic scripting are in place from step 1.
   towers beside a standing engine, which store a station serves) is found once and kept until
   the train moves or something of that kind is built, taken away or changes hands; each is
   looked for afresh every so often all the same, for the sake of scripts that build without
-  raising an event, and the things kept take turns at that. And each once-a-second job has a
+  raising an event, and the things kept take turns at that: the track under standing trains is
+  read again four trains a second (more in a bigger game), and the second look for a town's
+  track or a water tower comes up to nine seconds late, by the train's number, so that trains
+  which stopped together never all look again on one tick. And each once-a-second job has a
   tick of the second to itself, with the players' windows taking turns, so no tick does a
   second's work at once; work over many things of one kind is shared out the same way, a few to
   a tick: the towns' stations are looked over for jams one town a tick, on two ticks of each
@@ -680,8 +683,8 @@ Per-force data and deterministic scripting are in place from step 1.
   a window corrects the cells that have changed; it is put up again only when its rows change.
   `tests/perf/run.sh` times a busy game tick by tick (about 212 trains, towns trading, herds,
   camps, telegraph and a rider making new map) and fails when the slowest tick, the 99th
-  percentile or the ticks over a sixtieth of a second go past their budgets (see
-  `tests/perf/README.md`).
+  percentile or the ticks over a sixtieth of a second go past their budgets; the time the
+  game's own map generator takes is left out of the last (see `tests/perf/README.md`).
 
 Not built yet: circuit-driven store prices, the telegraph as a rule (section 11), a still
 (whiskey is only traded), shared companies, townsfolk, and western pumps and pipes.

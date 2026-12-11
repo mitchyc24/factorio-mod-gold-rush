@@ -115,6 +115,11 @@ function methods.add(el, params)
     end
   end
   if params.anchor and s.root ~= "relative" then fail("add: only elements of gui.relative take an anchor") end
+  -- A window the game no longer has reads as nil from defines.relative_gui_type, and the game
+  -- raises an error for an anchor with no gui (Factorio 2.1 took storage_tank_gui away).
+  if params.anchor and (type(params.anchor) ~= "table" or params.anchor.gui == nil or params.anchor.position == nil) then
+    fail("add: an anchor needs a gui and a position that the game has (defines.relative_gui_type, defines.relative_gui_position)")
+  end
   local child = new_element(params.type, el)
   local cs = rawget(child, "_")
   for k, v in pairs(params) do

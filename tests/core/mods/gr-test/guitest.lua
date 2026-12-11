@@ -481,6 +481,27 @@ return function(m)
       return listed and has_store and refused and added, #list.items .. " places; store listed " .. tostring(has_store) .. ", refused " .. tostring(refused) .. ", added " .. tostring(added)
     end)
 
+    test("windows: a train put in a group in its window is on record when the window shuts", function()
+      local east = defines.direction.east
+      for x = ox + 22, ox + 30, 2 do surf.create_entity{name = "straight-rail", position = {x, oy}, direction = east, force = force} end
+      local engine = surf.create_entity{name = "locomotive", position = {ox + 25, oy}, direction = east, force = force, raise_built = true}
+      if not engine then return false, "no room for the engine" end
+      local train = engine.train
+      player.opened, player.opened_gui_type = engine, defines.gui_type.entity
+      G.on_gui_opened({gui_type = defines.gui_type.entity, entity = engine, player_index = player.index})
+      -- the game says nothing when a train joins a group, so the record is behind until then
+      train.group = "GR Test Window Line"
+      local was = storage.train_was[train.id]
+      local before = was and was.group or "no record"
+      player.opened, player.opened_gui_type = nil, nil
+      G.on_gui_closed({entity = engine, player_index = player.index})
+      was = storage.train_was[train.id]
+      local after = was and was.group or "no record"
+      train.group = ""
+      engine.destroy()
+      return before ~= "GR Test Window Line" and after == "GR Test Window Line", "before '" .. tostring(before) .. "', after '" .. tostring(after) .. "'"
+    end)
+
     test("windows: a switch at every coupling parts the train and couples it again", function()
       local east = defines.direction.east
       for x = ox + 10, ox + 38, 2 do surf.create_entity{name = "straight-rail", position = {x, oy}, direction = east, force = force} end
@@ -738,7 +759,6 @@ return function(m)
     local their_tower = surf.create_entity{name = "gr-water-tower", position = {ox + 6.5, oy - 4.5}, force = other_force, raise_built = true}
 
     test("windows: the fee panel beside your own water tower", function()
-      local anchor = defines.relative_gui_type.storage_tank_gui ~= nil
       if not (tower and their_tower) then return false, "a tower could not be put down" end
       player.opened, player.opened_gui_type = their_tower, defines.gui_type.entity
       G.on_gui_opened({gui_type = defines.gui_type.entity, entity = their_tower, player_index = player.index})
@@ -747,6 +767,10 @@ return function(m)
       G.on_gui_opened({gui_type = defines.gui_type.entity, entity = tower, player_index = player.index})
       local panel = player.gui.relative.gr_tower
       if not panel then return false, "no panel" end
+      -- beside the window a storage tank opens: the pipe's, since Factorio 2.1
+      local at = panel.anchor
+      local anchor = at ~= nil and at.gui ~= nil and at.gui == defines.relative_gui_type.pipe_gui and at.name == "gr-water-tower"
+        and tower.type == "storage-tank"
       local st = storage.gui_tower[player.index]
       local shown = st.fee.caption[1] == "gold-rush.tower-fee" and st.pending.caption == ""
       local function set_to(text)

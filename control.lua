@@ -636,6 +636,7 @@ remote.add_interface("GoldRush", {
   name_taken = function(stop) return W.name_taken(stop) end,
   fix_stop_name = function(stop, old_name) return W.fix_stop_name(stop, old_name) end,
   demurrage = function() return T.demurrage() end,
+  age_ways = function(train_ids) T.age_ways(train_ids) end,
   standing = function(train_id) return storage.standing[train_id] end,
   on_built = function(entity) return Land.on_built({entity = entity}) end,
   train_trade = function(train, force_index, key) return D.trade(train, force_index, key) end,

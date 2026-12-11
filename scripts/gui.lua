@@ -844,11 +844,13 @@ local function refresh_tower_panel(player)
 end
 
 -- The owner has opened one of their water towers: the fee it charges, beside the tank's window.
+-- (Factorio 2.1 has no window of its own for a storage tank: it took
+-- defines.relative_gui_type.storage_tank_gui away and shows a tank in the pipe's window.)
 function G.open_tower_panel(player, tower)
   G.close_tower_panel(player)
   if not S.tower(tower) then return end
   local panel = player.gui.relative.add{type = "frame", name = "gr_tower", direction = "vertical", caption = {"gold-rush.tower-title"},
-    anchor = {gui = defines.relative_gui_type.storage_tank_gui, position = defines.relative_gui_position.right, name = "gr-water-tower"}}
+    anchor = {gui = defines.relative_gui_type.pipe_gui, position = defines.relative_gui_position.right, name = "gr-water-tower"}}
   panel.style.width = 300
   local inner = panel.add{type = "frame", direction = "vertical", style = "inside_shallow_frame_with_padding"}
   wrapped(inner, {"gold-rush.tower-help", tostring(C.WATER.notice / 3600)}, 260)
@@ -1702,6 +1704,9 @@ function G.on_gui_closed(e)
   end
   if e.entity and e.entity.valid and e.entity.name == C.DEPOT.name then G.close_depot_panel(player) end
   if e.entity and e.entity.valid and e.entity.name == "gr-water-tower" then G.close_tower_panel(player) end
+  -- A train's window is where it is put in a train group or taken out of one, and the game
+  -- reports neither. What the mod keeps of the train is brought up to date as the window shuts.
+  if e.entity and e.entity.valid and e.entity.train then T.remember(e.entity.train) end
   local el = e.element
   if not (el and el.valid) then return end
   if el.name == "gr_post" then G.close_post(player) elseif el.name == "gr_ledger" then G.close_ledger(player)
