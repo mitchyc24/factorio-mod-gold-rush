@@ -19,7 +19,7 @@ towns whose prices move with what is on their shelves.
 | `site/` | The generated public homepage, as deployed to Netlify: the same pages for players. It is static; there is no build step on Netlify. |
 | `pitch/` | A one-page pitch for the mod. |
 | `tools/package.py`, `tools/publish.py`, `tools/portal.py` | Build a release zip into `dist/`, upload it to the mod portal, and keep the portal page's text and pictures in step. |
-| `tests/` | Headless tests. See `tests/core/README.md`. |
+| `tests/` | Headless tests (`tests/core/README.md`) and a speed benchmark (`tests/perf/README.md`). |
 | `local/`, `player_testing_notes.txt` | A brief for new players and notes from play tests. |
 
 ## Working on it
@@ -30,6 +30,7 @@ install on Linux; set `FACTORIO` to point somewhere else.
 ```
 tests/core/run.sh 78100          # the full test run, base game only (about two minutes)
 DLC=1 tests/core/run.sh 78100    # the same with Space Age and the other expansion mods enabled
+tests/perf/run.sh 9000           # time a busy game tick by tick (the game must hold 60 updates a second)
 python3 tools/make_docs.py       # write docs/ and site/ again
 python3 tools/package.py         # build dist/GoldRush_<version>.zip
 ```

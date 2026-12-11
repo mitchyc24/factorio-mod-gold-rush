@@ -13,16 +13,29 @@ function I.init()
   end
 end
 
-function I.register(entity)
-  if entity and entity.valid and entity.name == C.TIMBER.camp and not storage.camps[entity.unit_number] then
-    storage.camps[entity.unit_number] = {entity = entity, done = entity.products_finished}
-  end
-end
-
 -- The land a camp works: the claim or parcel it stands on, while its own company holds it.
 local function stand(entity)
   local area, owner = Land.holding_at(entity.position)
   if area and owner == entity.force.index then return area end
+end
+
+local function set_idle(rec, idle)
+  if idle == (rec.idle == true) then return end
+  local e = rec.entity
+  rec.idle = idle or nil
+  e.disabled_by_script = idle
+  e.custom_status = idle and {diode = defines.entity_status_diode.red, label = {"gold-rush.no-timber"}} or nil
+end
+
+function I.register(entity)
+  if entity and entity.valid and entity.name == C.TIMBER.camp and not storage.camps[entity.unit_number] then
+    local rec = {entity = entity, done = entity.products_finished}
+    storage.camps[entity.unit_number] = rec
+    -- A camp set down where no timber stands is idle from the first: left until the camps are
+    -- next looked over, it would have started on its tools.
+    local area = stand(entity)
+    if not area or entity.surface.count_entities_filtered{area = area, type = "tree", limit = 1} == 0 then set_idle(rec, true) end
+  end
 end
 
 -- The tree on a stand nearest a camp. A stand holds a thousand trees and a camp fells the one
@@ -72,14 +85,6 @@ function I.removed(entity)
     settle(rec)
     storage.camps[entity.unit_number] = nil
   end
-end
-
-local function set_idle(rec, idle)
-  if idle == (rec.idle == true) then return end
-  local e = rec.entity
-  rec.idle = idle or nil
-  e.disabled_by_script = idle
-  e.custom_status = idle and {diode = defines.entity_status_diode.red, label = {"gold-rush.no-timber"}} or nil
 end
 
 -- Once a second. No more camps work a stand than it has trees left, the oldest first, so the

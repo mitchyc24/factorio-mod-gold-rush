@@ -520,6 +520,7 @@ end
 function W.refit_stations(again)
   if not storage.station_hand then storage.station_hand = "left" end
   if storage.station_plan == C.STATION_PLAN and not again then return 0, 0 end
+  storage.rail_epoch = (storage.rail_epoch or 0) + 1   -- what is remembered about standing trains is stale
   local laid, left = lay_ports()
   place_platforms()
   storage.station_plan = C.STATION_PLAN
@@ -531,6 +532,7 @@ end
 -- Every way in becomes a way out and the other way about. Returns whether anything changed.
 function W.turn_stations(hand)
   if (hand ~= "left" and hand ~= "right") or storage.station_hand == hand then return false end
+  storage.rail_epoch = (storage.rail_epoch or 0) + 1
   storage.station_hand = hand
   for _, town in pairs(storage.towns) do
     if town.position then

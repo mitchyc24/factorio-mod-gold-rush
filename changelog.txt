@@ -7,7 +7,14 @@ Date: 2026-12-11
     - A game with no room for another company (Factorio allows 61) no longer raises an error when one more player joins: the player watches as a spectator and is told why.
     - Trains and players trading at towns and stores count, take and put goods of normal quality only, so a sale is always paid for goods that leave the train.
     - A parcel's map tag now names its holder once it is sold, and goes when the parcel becomes open range. The tags of a game begun with an older version are put right when it is loaded.
+    - A logging camp set down with tools in it on land with no timber left is idle from the moment it is built. It could start on its tools before the camps were next looked over.
   Optimizations:
+    - A big game no longer stutters once a second. Whose way each standing train was in used to be worked out afresh every second from the track under every one of its cars, and a yard full of parked trains cost as much as a line full of running ones. In a test game of eight companies and 208 trains, one tick in every sixty took 20 to 45 thousandths of a second, where a tick has 16.7 to spare. What is found out about a standing train is now kept until the train moves, or until track or a signal is laid, taken up or changes hands. The slowest tick of the same game now takes under 4.
+    - Water, tolls and station dues are metered only for trains that are moving or inside a town's station, not for every engine every five ticks.
+    - An engine standing short of water looks for a water tower when it stops and when a tower is built, not every second it stands there.
+    - Which station serves a store, and which store a station serves, is looked up when a station or a store is built, taken away or sold, not every second by every window that names one.
+    - The ledger's Markets, Towns, Stores and Railroad pages correct the figures that have changed where they stand. They used to be taken down and put up whole, a couple of hundred labels at a time, with every step taken by a player who had one open.
+    - The jobs done once a second each have a tick of the second to themselves, the ten-second jobs another, and the players' windows are brought up to date in turns, so no tick does a second's work at once.
     - The ledger's Railroad tab is put up again only when the trains standing in the way have changed, not every second, so a Tow button no longer loses a click.
 ---------------------------------------------------------------------------------------------------
 Version: 0.7.0

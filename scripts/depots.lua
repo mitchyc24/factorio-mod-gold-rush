@@ -11,6 +11,30 @@ local Depot = {}
 
 function Depot.init()
   storage.depots = storage.depots or {}   -- unit number -> {entity, prices = {item -> {sell, buy, want, slide}}, sold, bought}
+  -- Which store a station serves, and which station serves a store, are found by searching
+  -- round about. What is found is kept until a station or a store is built, taken away or
+  -- changes hands anywhere (the count below goes up), and looked for afresh every so often
+  -- all the same, in case a script has built one without saying so.
+  storage.store_epoch = storage.store_epoch or 0
+  storage.stop_depot = {}                 -- a station's unit number -> {epoch, stale, depot = unit number or false}
+  for _, d in pairs(storage.depots) do d.station = nil end
+end
+
+local LOOKUP_KEPT = 600
+local function fresh(cache)
+  return cache and cache.epoch == storage.store_epoch and game.tick < cache.stale
+end
+local function stamp(cache, unit_number)
+  cache.epoch, cache.stale = storage.store_epoch, game.tick + LOOKUP_KEPT + 60 * (unit_number % 7)
+  return cache
+end
+
+-- A station or a store has been built or taken away.
+function Depot.changed(entity)
+  if entity and entity.valid and (entity.type == "train-stop" or entity.name == C.DEPOT.name) then
+    storage.store_epoch = storage.store_epoch + 1
+    if entity.type == "train-stop" then storage.stop_depot[entity.unit_number] = nil end
+  end
 end
 
 -- A depot that changes hands (its land was sold) starts again with an empty price list: the
@@ -30,6 +54,7 @@ function Depot.register(entity)
   if not d then
     d = {entity = entity, owner = entity.force.index, prices = {}, sold = 0, bought = 0}
     storage.depots[entity.unit_number] = d
+    storage.store_epoch = storage.store_epoch + 1
   end
   return current(d)
 end
@@ -67,19 +92,28 @@ end
 
 -- The depot a station serves: the nearest one of the same company within reach.
 function Depot.of_stop(stop)
+  local un = stop.unit_number
+  local cache = storage.stop_depot[un]
+  if fresh(cache) then
+    if not cache.depot then return nil end
+    local d = Depot.get(cache.depot)
+    if d then return d end
+  end
   local best, bd
   for _, e in pairs(stop.surface.find_entities_filtered{name = C.DEPOT.name, force = stop.force, position = stop.position, radius = C.DEPOT.reach}) do
     local d2 = dist2(e.position, stop.position)
     if not bd or d2 < bd or (d2 == bd and e.unit_number < best.unit_number) then best, bd = e, d2 end
   end
-  return best and Depot.register(best) or nil
+  local d = best and Depot.register(best) or nil
+  -- (stamped after the depot is registered: a store first seen here moves the count on)
+  storage.stop_depot[un] = stamp({depot = best and best.unit_number or false}, un)
+  return d
 end
 
--- A depot's station: the nearest of its company's stops that serves it. Once found it is
--- looked up again at most once a second.
+-- A depot's station: the nearest of its company's stops that serves it.
 function Depot.station(d)
   local cache = d.station
-  if cache and cache.tick + 60 > game.tick and cache.stop.valid then return cache.stop end
+  if fresh(cache) and (cache.stop == false or cache.stop.valid) then return cache.stop or nil end
   local e = d.entity
   local stops = e.surface.find_entities_filtered{type = "train-stop", force = e.force, position = e.position, radius = C.DEPOT.reach}
   table.sort(stops, function(a, b)
@@ -91,7 +125,7 @@ function Depot.station(d)
   for _, stop in ipairs(stops) do
     if Depot.of_stop(stop) == d then found = stop break end
   end
-  d.station = found and {tick = game.tick, stop = found} or nil
+  d.station = stamp({stop = found or false}, e.unit_number)
   return found
 end
 

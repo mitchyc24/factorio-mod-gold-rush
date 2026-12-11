@@ -194,6 +194,9 @@ function Land.buy_parcel(force_index, parcel_id, expected, expected_owner)
         W.fix_stop_name(e)   -- a station that changes hands can't keep a name its old company still uses
       end
     end
+    -- Track, stations and stores have changed hands: whatever was remembered about them is stale.
+    storage.rail_epoch = (storage.rail_epoch or 0) + 1
+    storage.store_epoch = (storage.store_epoch or 0) + 1
   else
     if a.balance < def.price then return false, "no-money" end
     a.balance = E.round2(a.balance - def.price)

@@ -55,7 +55,7 @@ function F.join(player)
   if not F.room() then
     if player.character then player.character.destroy() end
     player.set_controller{type = defines.controllers.spectator}
-    player.print({"gold-rush.no-room", tostring(F.MAX_FORCES - 3)})
+    player.print({"gold-rush.no-company-room", tostring(F.MAX_FORCES - 3)})
     return nil
   end
   local force = F.create(player.name)

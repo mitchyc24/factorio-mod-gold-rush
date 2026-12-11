@@ -549,6 +549,35 @@
  ],
  "changelog": [
   {
+   "date": "2026-12-11",
+   "sections": [
+    {
+     "items": [
+      "A signal or station left beside none of its owner's track, and taken down when another company lays track past it, now goes back to its owner at the trading post of the nearest town. Its owner used to be paid its full price, which was more than towns sell it for, so money could be made from nothing.",
+      "A train standing on its own company's track that holds another company's older line at red pays that company demurrage, as a train across the line does. A spur joined to a line with no signal between let a parked train block the line for nothing.",
+      "A game with no room for another company (Factorio allows 61) no longer raises an error when one more player joins: the player watches as a spectator and is told why.",
+      "Trains and players trading at towns and stores count, take and put goods of normal quality only, so a sale is always paid for goods that leave the train.",
+      "A parcel's map tag now names its holder once it is sold, and goes when the parcel becomes open range. The tags of a game begun with an older version are put right when it is loaded.",
+      "A logging camp set down with tools in it on land with no timber left is idle from the moment it is built. It could start on its tools before the camps were next looked over."
+     ],
+     "title": "Bugfixes"
+    },
+    {
+     "items": [
+      "A big game no longer stutters once a second. Whose way each standing train was in used to be worked out afresh every second from the track under every one of its cars, and a yard full of parked trains cost as much as a line full of running ones. In a test game of eight companies and 208 trains, one tick in every sixty took 20 to 45 thousandths of a second, where a tick has 16.7 to spare. What is found out about a standing train is now kept until the train moves, or until track or a signal is laid, taken up or changes hands. The slowest tick of the same game now takes under 4.",
+      "Water, tolls and station dues are metered only for trains that are moving or inside a town's station, not for every engine every five ticks.",
+      "An engine standing short of water looks for a water tower when it stops and when a tower is built, not every second it stands there.",
+      "Which station serves a store, and which store a station serves, is looked up when a station or a store is built, taken away or sold, not every second by every window that names one.",
+      "The ledger's Markets, Towns, Stores and Railroad pages correct the figures that have changed where they stand. They used to be taken down and put up whole, a couple of hundred labels at a time, with every step taken by a player who had one open.",
+      "The jobs done once a second each have a tick of the second to themselves, the ten-second jobs another, and the players' windows are brought up to date in turns, so no tick does a second's work at once.",
+      "The ledger's Railroad tab is put up again only when the trains standing in the way have changed, not every second, so a Tow button no longer loses a click."
+     ],
+     "title": "Optimizations"
+    }
+   ],
+   "version": "0.7.1"
+  },
+  {
    "date": "2026-12-10",
    "sections": [
     {
@@ -6319,8 +6348,8 @@
   "goods": 37,
   "icons": 31,
   "kinds": 8,
-  "locale_keys": 392,
-  "messages": 290,
+  "locale_keys": 393,
+  "messages": 291,
   "ore_parcels": 62,
   "parcels": 76,
   "parcels_by_kind": {
@@ -6330,7 +6359,7 @@
    "iron": 13,
    "timber": 14
   },
-  "pictures": 263,
+  "pictures": 235,
   "remote_functions": 100,
   "sacramento_km": 91.00549434,
   "sf_ny_km": 3858.36442,
@@ -7878,20 +7907,17 @@
    "boxcar-shadow": {
     "direction_count": 64,
     "filenames": [
-     "__GoldRush__/graphics/entity/boxcar-shadow-1.png",
-     "__GoldRush__/graphics/entity/boxcar-shadow-2.png",
-     "__GoldRush__/graphics/entity/boxcar-shadow-3.png",
-     "__GoldRush__/graphics/entity/boxcar-shadow-4.png"
+     "__GoldRush__/graphics/entity/boxcar-shadow-1.png"
     ],
-    "height": 384,
-    "line_length": 4,
-    "lines_per_file": 4,
-    "scale": 0.5,
+    "height": 192,
+    "line_length": 8,
+    "lines_per_file": 8,
+    "scale": 1,
     "shift": [
      1,
      0
     ],
-    "width": 608
+    "width": 304
    },
    "consolidation": {
     "direction_count": 64,
@@ -7934,20 +7960,17 @@
    "consolidation-shadow": {
     "direction_count": 64,
     "filenames": [
-     "__GoldRush__/graphics/entity/consolidation-shadow-1.png",
-     "__GoldRush__/graphics/entity/consolidation-shadow-2.png",
-     "__GoldRush__/graphics/entity/consolidation-shadow-3.png",
-     "__GoldRush__/graphics/entity/consolidation-shadow-4.png"
+     "__GoldRush__/graphics/entity/consolidation-shadow-1.png"
     ],
-    "height": 384,
-    "line_length": 4,
-    "lines_per_file": 4,
-    "scale": 0.5,
+    "height": 192,
+    "line_length": 8,
+    "lines_per_file": 8,
+    "scale": 1,
     "shift": [
      1,
      0
     ],
-    "width": 608
+    "width": 304
    },
    "express-car": {
     "direction_count": 64,
@@ -7990,20 +8013,17 @@
    "express-car-shadow": {
     "direction_count": 64,
     "filenames": [
-     "__GoldRush__/graphics/entity/express-car-shadow-1.png",
-     "__GoldRush__/graphics/entity/express-car-shadow-2.png",
-     "__GoldRush__/graphics/entity/express-car-shadow-3.png",
-     "__GoldRush__/graphics/entity/express-car-shadow-4.png"
+     "__GoldRush__/graphics/entity/express-car-shadow-1.png"
     ],
-    "height": 384,
-    "line_length": 4,
-    "lines_per_file": 4,
-    "scale": 0.5,
+    "height": 192,
+    "line_length": 8,
+    "lines_per_file": 8,
+    "scale": 1,
     "shift": [
      1,
      0
     ],
-    "width": 608
+    "width": 304
    },
    "mastodon": {
     "direction_count": 64,
@@ -8046,20 +8066,17 @@
    "mastodon-shadow": {
     "direction_count": 64,
     "filenames": [
-     "__GoldRush__/graphics/entity/mastodon-shadow-1.png",
-     "__GoldRush__/graphics/entity/mastodon-shadow-2.png",
-     "__GoldRush__/graphics/entity/mastodon-shadow-3.png",
-     "__GoldRush__/graphics/entity/mastodon-shadow-4.png"
+     "__GoldRush__/graphics/entity/mastodon-shadow-1.png"
     ],
-    "height": 384,
-    "line_length": 4,
-    "lines_per_file": 4,
-    "scale": 0.5,
+    "height": 192,
+    "line_length": 8,
+    "lines_per_file": 8,
+    "scale": 1,
     "shift": [
      1,
      0
     ],
-    "width": 608
+    "width": 304
    },
    "ore-car": {
     "direction_count": 64,
@@ -8102,20 +8119,17 @@
    "ore-car-shadow": {
     "direction_count": 64,
     "filenames": [
-     "__GoldRush__/graphics/entity/ore-car-shadow-1.png",
-     "__GoldRush__/graphics/entity/ore-car-shadow-2.png",
-     "__GoldRush__/graphics/entity/ore-car-shadow-3.png",
-     "__GoldRush__/graphics/entity/ore-car-shadow-4.png"
+     "__GoldRush__/graphics/entity/ore-car-shadow-1.png"
     ],
-    "height": 384,
-    "line_length": 4,
-    "lines_per_file": 4,
-    "scale": 0.5,
+    "height": 192,
+    "line_length": 8,
+    "lines_per_file": 8,
+    "scale": 1,
     "shift": [
      1,
      0
     ],
-    "width": 608
+    "width": 304
    },
    "steam-locomotive": {
     "direction_count": 64,
@@ -8158,20 +8172,17 @@
    "steam-locomotive-shadow": {
     "direction_count": 64,
     "filenames": [
-     "__GoldRush__/graphics/entity/steam-locomotive-shadow-1.png",
-     "__GoldRush__/graphics/entity/steam-locomotive-shadow-2.png",
-     "__GoldRush__/graphics/entity/steam-locomotive-shadow-3.png",
-     "__GoldRush__/graphics/entity/steam-locomotive-shadow-4.png"
+     "__GoldRush__/graphics/entity/steam-locomotive-shadow-1.png"
     ],
-    "height": 384,
-    "line_length": 4,
-    "lines_per_file": 4,
-    "scale": 0.5,
+    "height": 192,
+    "line_length": 8,
+    "lines_per_file": 8,
+    "scale": 1,
     "shift": [
      1,
      0
     ],
-    "width": 608
+    "width": 304
    },
    "switcher": {
     "direction_count": 64,
@@ -8214,20 +8225,17 @@
    "switcher-shadow": {
     "direction_count": 64,
     "filenames": [
-     "__GoldRush__/graphics/entity/switcher-shadow-1.png",
-     "__GoldRush__/graphics/entity/switcher-shadow-2.png",
-     "__GoldRush__/graphics/entity/switcher-shadow-3.png",
-     "__GoldRush__/graphics/entity/switcher-shadow-4.png"
+     "__GoldRush__/graphics/entity/switcher-shadow-1.png"
     ],
-    "height": 384,
-    "line_length": 4,
-    "lines_per_file": 4,
-    "scale": 0.5,
+    "height": 192,
+    "line_length": 8,
+    "lines_per_file": 8,
+    "scale": 1,
     "shift": [
      1,
      0
     ],
-    "width": 608
+    "width": 304
    },
    "tender": {
     "direction_count": 64,
@@ -8270,20 +8278,17 @@
    "tender-shadow": {
     "direction_count": 64,
     "filenames": [
-     "__GoldRush__/graphics/entity/tender-shadow-1.png",
-     "__GoldRush__/graphics/entity/tender-shadow-2.png",
-     "__GoldRush__/graphics/entity/tender-shadow-3.png",
-     "__GoldRush__/graphics/entity/tender-shadow-4.png"
+     "__GoldRush__/graphics/entity/tender-shadow-1.png"
     ],
-    "height": 384,
-    "line_length": 4,
-    "lines_per_file": 4,
-    "scale": 0.5,
+    "height": 192,
+    "line_length": 8,
+    "lines_per_file": 8,
+    "scale": 1,
     "shift": [
      1,
      0
     ],
-    "width": 608
+    "width": 304
    }
   },
   "scenery": {
@@ -8721,13 +8726,13 @@
    },
    "bank-glow": {
     "filename": "__GoldRush__/graphics/entity/bank-glow.png",
-    "height": 322,
+    "height": 30,
     "scale": 0.5,
     "shift": [
      0,
-     -0.9531
+     0.7344
     ],
-    "width": 208
+    "width": 128
    },
    "bank-shadow": {
     "filename": "__GoldRush__/graphics/entity/bank-shadow.png",
@@ -8761,13 +8766,13 @@
    },
    "cabin-glow": {
     "filename": "__GoldRush__/graphics/entity/cabin-glow.png",
-    "height": 176,
+    "height": 20,
     "scale": 0.5,
     "shift": [
-     0,
-     -0.375
+     -0.5,
+     0.4688
     ],
-    "width": 138
+    "width": 22
    },
    "cabin-shadow": {
     "filename": "__GoldRush__/graphics/entity/cabin-shadow.png",
@@ -8821,13 +8826,13 @@
    },
    "general-store-glow": {
     "filename": "__GoldRush__/graphics/entity/general-store-glow.png",
-    "height": 322,
+    "height": 30,
     "scale": 0.5,
     "shift": [
      0,
-     -0.9531
+     0.7344
     ],
-    "width": 208
+    "width": 128
    },
    "general-store-shadow": {
     "filename": "__GoldRush__/graphics/entity/general-store-shadow.png",
@@ -8871,13 +8876,13 @@
    },
    "land-office-glow": {
     "filename": "__GoldRush__/graphics/entity/land-office-glow.png",
-    "height": 244,
+    "height": 30,
     "scale": 0.5,
     "shift": [
      0,
-     -0.8438
+     0.2343
     ],
-    "width": 208
+    "width": 128
    },
    "land-office-shadow": {
     "filename": "__GoldRush__/graphics/entity/land-office-shadow.png",
@@ -8931,13 +8936,13 @@
    },
    "saloon-glow": {
     "filename": "__GoldRush__/graphics/entity/saloon-glow.png",
-    "height": 322,
+    "height": 30,
     "scale": 0.5,
     "shift": [
      0,
-     -0.9531
+     0.7344
     ],
-    "width": 272
+    "width": 204
    },
    "saloon-shadow": {
     "filename": "__GoldRush__/graphics/entity/saloon-shadow.png",
@@ -8985,13 +8990,13 @@
    },
    "smithy-glow": {
     "filename": "__GoldRush__/graphics/entity/smithy-glow.png",
-    "height": 284,
+    "height": 22,
     "scale": 0.5,
     "shift": [
-     0,
-     -0.6875
+     -1.0938,
+     0.5469
     ],
-    "width": 208
+    "width": 20
    },
    "smithy-shadow": {
     "filename": "__GoldRush__/graphics/entity/smithy-shadow.png",
@@ -9054,13 +9059,13 @@
     "d": 2,
     "glow": {
      "filename": "__GoldRush__/graphics/entity/assay-office-glow.png",
-     "height": 244,
+     "height": 30,
      "scale": 0.5,
      "shift": [
       0,
-      -0.8438
+      0.2343
      ],
-     "width": 208
+     "width": 128
     },
     "light": [
      0,
@@ -9099,13 +9104,13 @@
     "d": 2,
     "glow": {
      "filename": "__GoldRush__/graphics/entity/bakery-glow.png",
-     "height": 244,
+     "height": 30,
      "scale": 0.5,
      "shift": [
       0,
-      -0.8438
+      0.2343
      ],
-     "width": 208
+     "width": 128
     },
     "light": [
      0,
@@ -9144,13 +9149,13 @@
     "d": 2,
     "glow": {
      "filename": "__GoldRush__/graphics/entity/barber-glow.png",
-     "height": 244,
+     "height": 30,
      "scale": 0.5,
      "shift": [
       0,
-      -0.8438
+      0.2343
      ],
-     "width": 208
+     "width": 128
     },
     "light": [
      0,
@@ -9214,13 +9219,13 @@
     "d": 2,
     "glow": {
      "filename": "__GoldRush__/graphics/entity/boarding-house-glow.png",
-     "height": 244,
+     "height": 30,
      "scale": 0.5,
      "shift": [
       0,
-      -0.8438
+      0.2343
      ],
-     "width": 272
+     "width": 204
     },
     "light": [
      0,
@@ -9259,13 +9264,13 @@
     "d": 2,
     "glow": {
      "filename": "__GoldRush__/graphics/entity/bunkhouse-glow.png",
-     "height": 188,
+     "height": 20,
      "scale": 0.5,
      "shift": [
-      0,
-      -0.4062
+      0.0938,
+      0.5
      ],
-     "width": 336
+     "width": 232
     },
     "light": [
      0.062,
@@ -9304,13 +9309,13 @@
     "d": 2,
     "glow": {
      "filename": "__GoldRush__/graphics/entity/chandler-glow.png",
-     "height": 244,
+     "height": 30,
      "scale": 0.5,
      "shift": [
       0,
-      -0.8438
+      0.2343
      ],
-     "width": 208
+     "width": 128
     },
     "light": [
      0,
@@ -9399,13 +9404,13 @@
     "d": 3,
     "glow": {
      "filename": "__GoldRush__/graphics/entity/company-store-glow.png",
-     "height": 322,
+     "height": 30,
      "scale": 0.5,
      "shift": [
       0,
-      -0.9531
+      0.7344
      ],
-     "width": 272
+     "width": 204
     },
     "light": [
      0,
@@ -9444,13 +9449,13 @@
     "d": 2,
     "glow": {
      "filename": "__GoldRush__/graphics/entity/cooper-glow.png",
-     "height": 244,
+     "height": 30,
      "scale": 0.5,
      "shift": [
       0,
-      -0.8438
+      0.2343
      ],
-     "width": 208
+     "width": 128
     },
     "light": [
      0,
@@ -9514,13 +9519,13 @@
     "d": 2,
     "glow": {
      "filename": "__GoldRush__/graphics/entity/doctor-glow.png",
-     "height": 244,
+     "height": 30,
      "scale": 0.5,
      "shift": [
       0,
-      -0.8438
+      0.2343
      ],
-     "width": 208
+     "width": 128
     },
     "light": [
      0,
@@ -9559,13 +9564,13 @@
     "d": 3,
     "glow": {
      "filename": "__GoldRush__/graphics/entity/dry-goods-glow.png",
-     "height": 322,
+     "height": 30,
      "scale": 0.5,
      "shift": [
       0,
-      -0.9531
+      0.7344
      ],
-     "width": 208
+     "width": 128
     },
     "light": [
      0,
@@ -9629,13 +9634,13 @@
     "d": 4,
     "glow": {
      "filename": "__GoldRush__/graphics/entity/foundry-glow.png",
-     "height": 464,
+     "height": 62,
      "scale": 0.5,
      "shift": [
       0,
-      -1.5625
+      1.0781
      ],
-     "width": 336
+     "width": 238
     },
     "light": [
      0,
@@ -9678,13 +9683,13 @@
     "d": 2,
     "glow": {
      "filename": "__GoldRush__/graphics/entity/gazette-glow.png",
-     "height": 244,
+     "height": 30,
      "scale": 0.5,
      "shift": [
       0,
-      -0.8438
+      0.2343
      ],
-     "width": 208
+     "width": 128
     },
     "light": [
      0,
@@ -9723,13 +9728,13 @@
     "d": 3,
     "glow": {
      "filename": "__GoldRush__/graphics/entity/grand-hotel-glow.png",
-     "height": 330,
+     "height": 84,
      "scale": 0.5,
      "shift": [
       0,
-      -1.0156
+      0.4375
      ],
-     "width": 336
+     "width": 280
     },
     "light": [
      0,
@@ -9768,13 +9773,13 @@
     "d": 3,
     "glow": {
      "filename": "__GoldRush__/graphics/entity/headframe-glow.png",
-     "height": 324,
+     "height": 18,
      "scale": 0.5,
      "shift": [
-      0,
-      -0.9688
+      1.0625,
+      0.3593
      ],
-     "width": 208
+     "width": 20
     },
     "light": [
      1.062,
@@ -9807,13 +9812,13 @@
     "d": 3,
     "glow": {
      "filename": "__GoldRush__/graphics/entity/hotel-glow.png",
-     "height": 330,
+     "height": 84,
      "scale": 0.5,
      "shift": [
       0,
-      -1.0156
+      0.4375
      ],
-     "width": 272
+     "width": 216
     },
     "light": [
      0,
@@ -9852,13 +9857,13 @@
     "d": 2,
     "glow": {
      "filename": "__GoldRush__/graphics/entity/lighthouse-glow.png",
-     "height": 318,
+     "height": 31,
      "scale": 0.5,
      "shift": [
       0,
-      -1.4219
+      -2.7891
      ],
-     "width": 144
+     "width": 32
     },
     "light": [
      0,
@@ -9916,13 +9921,13 @@
     "d": 3,
     "glow": {
      "filename": "__GoldRush__/graphics/entity/miners-supply-glow.png",
-     "height": 322,
+     "height": 30,
      "scale": 0.5,
      "shift": [
       0,
-      -0.9531
+      0.7344
      ],
-     "width": 208
+     "width": 128
     },
     "light": [
      0,
@@ -9986,13 +9991,13 @@
     "d": 2,
     "glow": {
      "filename": "__GoldRush__/graphics/entity/row-house-glow.png",
-     "height": 204,
+     "height": 26,
      "scale": 0.5,
      "shift": [
-      0,
-      -0.5312
+      0.375,
+      0.4219
      ],
-     "width": 272
+     "width": 176
     },
     "light": [
      0.383,
@@ -10035,13 +10040,13 @@
     "d": 2,
     "glow": {
      "filename": "__GoldRush__/graphics/entity/shack-glow.png",
-     "height": 182,
+     "height": 18,
      "scale": 0.5,
      "shift": [
-      0,
-      -0.3594
+      0.4375,
+      0.5469
      ],
-     "width": 144
+     "width": 20
     },
     "light": [
      0.438,
@@ -10080,13 +10085,13 @@
     "d": 2,
     "glow": {
      "filename": "__GoldRush__/graphics/entity/sheriff-glow.png",
-     "height": 202,
+     "height": 28,
      "scale": 0.5,
      "shift": [
-      0,
-      -0.5156
+      0.9219,
+      0.4063
      ],
-     "width": 208
+     "width": 26
     },
     "light": [
      0.922,
@@ -10144,13 +10149,13 @@
     "d": 2,
     "glow": {
      "filename": "__GoldRush__/graphics/entity/station-house-glow.png",
-     "height": 196,
+     "height": 26,
      "scale": 0.5,
      "shift": [
       0,
-      -0.4688
+      0.0781
      ],
-     "width": 336
+     "width": 180
     },
     "light": [
      0,
@@ -10189,13 +10194,13 @@
     "d": 3,
     "glow": {
      "filename": "__GoldRush__/graphics/entity/still-house-glow.png",
-     "height": 318,
+     "height": 12,
      "scale": 0.5,
      "shift": [
-      0,
-      -0.9219
+      -0.0938,
+      1.0312
      ],
-     "width": 272
+     "width": 48
     },
     "light": [
      -0.094,
@@ -10234,13 +10239,13 @@
     "d": 2,
     "glow": {
      "filename": "__GoldRush__/graphics/entity/telegraph-glow.png",
-     "height": 244,
+     "height": 30,
      "scale": 0.5,
      "shift": [
       0,
-      -0.8438
+      0.2343
      ],
-     "width": 208
+     "width": 128
     },
     "light": [
      0,
@@ -10444,14 +10449,14 @@
     "direction_count": 16,
     "filename": "__GoldRush__/graphics/entity/wildlife/buffalo-grazing-shadow.png",
     "frame_count": 8,
-    "height": 190,
+    "height": 95,
     "line_length": 8,
-    "scale": 0.5,
+    "scale": 1,
     "shift": [
      0.5312,
      0.0312
     ],
-    "width": 242
+    "width": 121
    },
    "buffalo-grazing-step": 0.1042,
    "buffalo-running": {
@@ -10471,14 +10476,14 @@
     "direction_count": 16,
     "filename": "__GoldRush__/graphics/entity/wildlife/buffalo-running-shadow.png",
     "frame_count": 8,
-    "height": 206,
+    "height": 103,
     "line_length": 8,
-    "scale": 0.5,
+    "scale": 1,
     "shift": [
      0.7031,
      -0.0938
     ],
-    "width": 264
+    "width": 132
    },
    "buffalo-running-step": 0.386,
    "hawk": {
@@ -10495,9 +10500,21 @@
     "scale": 0.5,
     "width": 128
    },
-   "horse-bay-grazing": {
+   "horse-bay-tint": {
+    "a": 1,
+    "b": 0.1753,
+    "g": 0.3183,
+    "r": 0.5629
+   },
+   "horse-dun-tint": {
+    "a": 1,
+    "b": 0.4337,
+    "g": 0.7105,
+    "r": 0.895
+   },
+   "horse-grazing": {
     "direction_count": 16,
-    "filename": "__GoldRush__/graphics/entity/wildlife/horse-bay-grazing.png",
+    "filename": "__GoldRush__/graphics/entity/wildlife/horse-grazing.png",
     "frame_count": 8,
     "height": 236,
     "line_length": 8,
@@ -10508,23 +10525,23 @@
     ],
     "width": 194
    },
-   "horse-bay-grazing-shadow": {
+   "horse-grazing-shadow": {
     "direction_count": 16,
-    "filename": "__GoldRush__/graphics/entity/wildlife/horse-bay-grazing-shadow.png",
+    "filename": "__GoldRush__/graphics/entity/wildlife/horse-grazing-shadow.png",
     "frame_count": 8,
-    "height": 192,
+    "height": 96,
     "line_length": 8,
-    "scale": 0.5,
+    "scale": 1,
     "shift": [
      0.3906,
      0.0156
     ],
-    "width": 232
+    "width": 116
    },
-   "horse-bay-grazing-step": 0.1174,
-   "horse-bay-running": {
+   "horse-grazing-step": 0.1174,
+   "horse-running": {
     "direction_count": 16,
-    "filename": "__GoldRush__/graphics/entity/wildlife/horse-bay-running.png",
+    "filename": "__GoldRush__/graphics/entity/wildlife/horse-running.png",
     "frame_count": 8,
     "height": 298,
     "line_length": 8,
@@ -10535,74 +10552,20 @@
     ],
     "width": 234
    },
-   "horse-bay-running-shadow": {
+   "horse-running-shadow": {
     "direction_count": 16,
-    "filename": "__GoldRush__/graphics/entity/wildlife/horse-bay-running-shadow.png",
+    "filename": "__GoldRush__/graphics/entity/wildlife/horse-running-shadow.png",
     "frame_count": 8,
-    "height": 186,
+    "height": 93,
     "line_length": 8,
-    "scale": 0.5,
+    "scale": 1,
     "shift": [
      1.0312,
      0.0469
     ],
-    "width": 290
+    "width": 145
    },
-   "horse-bay-running-step": 0.4596,
-   "horse-dun-grazing": {
-    "direction_count": 16,
-    "filename": "__GoldRush__/graphics/entity/wildlife/horse-dun-grazing.png",
-    "frame_count": 8,
-    "height": 236,
-    "line_length": 8,
-    "scale": 0.5,
-    "shift": [
-     0,
-     -0.4219
-    ],
-    "width": 194
-   },
-   "horse-dun-grazing-shadow": {
-    "direction_count": 16,
-    "filename": "__GoldRush__/graphics/entity/wildlife/horse-dun-grazing-shadow.png",
-    "frame_count": 8,
-    "height": 192,
-    "line_length": 8,
-    "scale": 0.5,
-    "shift": [
-     0.3906,
-     0.0156
-    ],
-    "width": 232
-   },
-   "horse-dun-grazing-step": 0.1174,
-   "horse-dun-running": {
-    "direction_count": 16,
-    "filename": "__GoldRush__/graphics/entity/wildlife/horse-dun-running.png",
-    "frame_count": 8,
-    "height": 298,
-    "line_length": 8,
-    "scale": 0.5,
-    "shift": [
-     0,
-     -1.0781
-    ],
-    "width": 234
-   },
-   "horse-dun-running-shadow": {
-    "direction_count": 16,
-    "filename": "__GoldRush__/graphics/entity/wildlife/horse-dun-running-shadow.png",
-    "frame_count": 8,
-    "height": 186,
-    "line_length": 8,
-    "scale": 0.5,
-    "shift": [
-     1.0312,
-     0.0469
-    ],
-    "width": 290
-   },
-   "horse-dun-running-step": 0.4596
+   "horse-running-step": 0.4596
   }
  },
  "info": {
@@ -10615,7 +10578,7 @@
   "homepage": "https://goldrush-factorio.netlify.app",
   "name": "GoldRush",
   "title": "Gold Rush",
-  "version": "0.7.0"
+  "version": "0.7.1"
  },
  "kinds": {
   "boomtown": {
@@ -18285,7 +18248,7 @@
    "note": "Trade by hand as a player, exactly as the window's buttons do. n = 0 sells everything carried."
   },
   {
-   "args": "player_index",
+   "args": "player_index, tab",
    "group": "Money, towns and trading",
    "name": "open_ledger",
    "note": ""
@@ -19003,6 +18966,10 @@
   {
    "file": "tests/tools/make_guispec.py",
    "summary": "Writes tests/core/mods/gr-test/guispec.lua from Factorio's runtime API description."
+  },
+  {
+   "file": "tests/tools/perf_stats.py",
+   "summary": "Read the output of `factorio --benchmark ... --benchmark-verbose all` and say how long a tick took: the whole update, and the part spent in mod scripts."
   },
   {
    "file": "tests/core/mods/gr-test/control.lua",

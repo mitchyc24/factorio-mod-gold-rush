@@ -20,8 +20,8 @@ debts (set-off between two companies, a ring of debts), land rules, parcel sales
 shown), land tax, resale and abandonment, tolls, running dry and watering, the tender (never
 sold as cargo, filled by a coal order), engine classes (weight, tank, thirst, top speed, paint,
 water kept when an engine is picked up), where rolling stock, signals and stations may be put,
-a rival's car or engine coupled on (parted, schedule kept), demurrage (on a line, across a
-line, right of way), stray signals, station names and name boards (one in every town, beside no track), towns
+a rival's car or engine coupled on (parted, schedule kept), demurrage (on a
+line, across a line, on a spur joined to a line with no signal, right of way), stray signals, station names and name boards (one in every town, beside no track), towns
 (a landmark of its kind in each, nothing standing on anything else, an older game's towns
 rebuilt), claims keeping clear of
 built land but not of ghosts, town stations (track, signals, one train at

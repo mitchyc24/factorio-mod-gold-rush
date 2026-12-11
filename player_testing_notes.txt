@@ -298,3 +298,20 @@ Implemented since your first test (for reference):
     [x] /gr-money <amount> [player] for testing.
     > None of the windows for these (Bank tab, Land office tab) have been seen in the real game
     > yet. If one errors or looks wrong, note it here.
+
+
+    VERSION 0.7.1 — speed, and the fixes from the code review (Dec 11)
+    - Nothing here changes the rules, apart from the review's fixes listed in the changelog.
+      What to look for is smoothness: in a big game the once-a-second hitch should be gone.
+    - Measured without a window, on a test game of 8 companies and 208 trains: the slowest
+      tick went from 46 thousandths of a second to under 4 (a tick has 16.7). Your own
+      six-company save was never slow (a third of a thousandth a tick), so you may see no
+      difference in it; the gain is in how big a game can get before it stutters.
+    - Please check, since I can't see a window:
+      - the ledger's Markets, Towns and Stores pages while you walk or ride: the "where"
+        column should keep counting, and nothing should flicker or lose its scroll position;
+      - the Railroad page's "Trains in the way" list still shows distances and the Tow button;
+      - an engine that stops beside a water tower fills as before, and one that stops just
+        after a tower is built next to it starts filling at once;
+      - a train left on a rival's track is still charged after 30 seconds.
+    - tests/perf/run.sh times that test game again, for comparing builds.

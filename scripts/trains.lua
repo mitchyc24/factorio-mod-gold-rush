@@ -397,6 +397,35 @@ local function in_the_way(train, fi)
   end
 end
 
+-- in_the_way, remembered. Working it out means reading the track under every car, so for a
+-- train that stands where it stood it is done once and kept: until the train moves (S.sample
+-- drops what is kept), until any track or signal is laid, taken up or changes hands, or until
+-- the train starts or stops waiting at a signal or doing business at a store. It is worked out
+-- afresh every so often all the same, in case a script has changed the track without saying so;
+-- the trains take turns at that, so a full yard is never all read on one tick.
+-- Returns the two answers and the train's company (nil if it is no company's).
+local WAY_KEPT = 1800
+local function way_of(train, id)
+  local docked = storage.docked[id] ~= nil
+  local waiting = train.state == defines.train_state.wait_signal
+  local tick = game.tick
+  local p = storage.parked[id]
+  local w = p and p.way
+  if w and w.epoch == storage.rail_epoch and w.docked == docked and w.waiting == waiting and tick < w.stale then
+    return w.owner, w.town, w.fi
+  end
+  local fi = train.front_stock.force.index
+  local owner, town
+  if F.is_company(fi) then owner, town = in_the_way(train, fi) else fi = nil end
+  if not p then
+    p = {}
+    storage.parked[id] = p
+  end
+  p.way = {epoch = storage.rail_epoch, docked = docked, waiting = waiting, stale = tick + WAY_KEPT + 60 * (id % 29),
+    owner = owner, town = town, fi = fi}
+  return owner, town, fi
+end
+
 local function near(train, at, reach)
   local cars = train.carriages
   for _, c in pairs({cars[1], cars[#cars]}) do
@@ -411,10 +440,9 @@ function T.demurrage()
   local D = C.DEMURRAGE
   local changed, notices, seen = {}, {}, {}
   for _, train in pairs(game.train_manager.get_trains{surface = game.surfaces[1], is_moving = false}) do
-    local front = train.carriages[1]
-    local fi = front and front.force.index
-    if fi and F.is_company(fi) then
-      local owner, town = in_the_way(train, fi)
+    local owner, town, fi = way_of(train, train.id)
+    if owner or town then
+      local front = train.carriages[1]
       if town then
         local st = storage.standing[train.id]
         if not st or st.town ~= town then
@@ -474,8 +502,8 @@ function T.demurrage()
     end
   end
   -- Forget trains that no longer exist.
-  if game.tick % 3600 == 0 then
-    for _, list in pairs({storage.train_was, storage.train_merged}) do
+  if math.floor(game.tick / 60) % 60 == 0 then   -- (this runs once a second, on a tick of its own)
+    for _, list in pairs({storage.train_was, storage.train_merged, storage.parked}) do
       for id in pairs(list) do
         if not game.train_manager.get_train_by_id(id) then list[id] = nil end
       end

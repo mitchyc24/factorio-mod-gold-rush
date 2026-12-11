@@ -95,7 +95,17 @@ script.on_event(defines.events.on_entity_renamed, function(e)
   if player then player.print({wrong == "board" and "gold-rush.name-board" or "gold-rush.name-taken"}) end
 end)
 
+-- Track or a signal laid or taken up: what was worked out about the trains standing near it
+-- (whose way each is in, scripts/trains.lua) has to be worked out again.
+local TRACK = {["rail-signal"] = true, ["rail-chain-signal"] = true}
+for _, type in ipairs(C.RAIL_TYPES) do TRACK[type] = true end
+local function track_changed(entity)
+  if entity and entity.valid and TRACK[entity.type] then storage.rail_epoch = storage.rail_epoch + 1 end
+end
+
 local function built(e)
+  track_changed(e.entity)
+  Depot.changed(e.entity)
   -- Track laid past a signal or station another company left standing there takes it down.
   for _, gone in ipairs(Land.on_built(e)) do
     local force = game.forces[gone.owner]
@@ -117,6 +127,8 @@ end
 script.on_event(defines.events.on_built_entity, built)
 script.on_event(defines.events.on_robot_built_entity, built)
 script.on_event(defines.events.script_raised_built, function(e)
+  track_changed(e.entity)
+  Depot.changed(e.entity)
   S.register(e.entity)
   Depot.register(e.entity)
   I.register(e.entity)
@@ -124,11 +136,15 @@ script.on_event(defines.events.script_raised_built, function(e)
   Sc.rail_built(e.entity)
 end)
 local function removed(e)
+  track_changed(e.entity)
+  Depot.changed(e.entity)
   Depot.remove(e.entity)
   I.removed(e.entity)
   Sc.rail_removed(e.entity)
 end
 local function mined(e)
+  track_changed(e.entity)
+  Depot.changed(e.entity)
   Depot.remove(e.entity)
   I.removed(e.entity)
   S.on_mined(e.entity, e.buffer)
@@ -195,16 +211,8 @@ script.on_event(defines.events.on_script_trigger_effect, function(e)
   end
 end)
 
-script.on_event(defines.events.on_tick, function()
-  if next(storage.braking) then S.brake() end
-end)
-
-script.on_nth_tick(C.SAMPLE, function()
-  local dry, stuck, slow = S.sample()
-  for _, train in ipairs(slow) do
-    local a, b = T.bump(train)
-    if a then G.announce_coupling(a, b, true) end
-  end
+-- Engines that have just run dry: their company is told where.
+local function announce_dry(dry)
   for _, loco in ipairs(dry) do
     local force = loco.force
     force.print({"gold-rush.ran-dry", string.format("[gps=%d,%d]", loco.position.x, loco.position.y)})
@@ -212,6 +220,15 @@ script.on_nth_tick(C.SAMPLE, function()
       player.add_custom_alert(loco, {type = "item", name = "gr-water-tower"}, {"gold-rush.ran-dry-alert"}, true)
     end
   end
+end
+
+script.on_nth_tick(C.SAMPLE, function()
+  local dry, stuck, slow = S.sample()
+  for _, train in ipairs(slow) do
+    local a, b = T.bump(train)
+    if a then G.announce_coupling(a, b, true) end
+  end
+  announce_dry(dry)
   for _, s in ipairs(stuck) do
     game.print({"gold-rush.station-stuck", F.name(s.force_index), C.TOWN_BY_ID[s.town_id].name})
   end
@@ -234,15 +251,33 @@ script.on_event(defines.events.on_runtime_mod_setting_changed, function(e)
   if e.setting == "gr-telegraph-poles" then Sc.string_all() end
 end)
 
-script.on_nth_tick(60, function(e)
-  S.service()
-  I.update()
-  -- Things to look at and listen to: none of it changes the game.
+-- Once a second, and once every ten -----------------------------------------------------------
+-- These jobs used all to be done on the same tick: every sixtieth tick did a second's worth of
+-- work at once, and every six-hundredth did the ten-second jobs on top of it. A long tick is a
+-- dropped frame however short the ticks around it are, so each job now has a tick of the second
+-- to itself. They are odd ticks that are no multiple of five, which keeps them clear of the
+-- water and toll meter (every 5 ticks), the platforms (every 20) and the hawks (every 2).
+
+-- Stoke and water the engines.
+local function second_engines() announce_dry(S.service()) end
+
+local function second_industry() I.update() end
+
+-- Things to look at and listen to: none of it changes the game.
+local function second_scenery()
   Sc.work()
   Sc.bells()
+end
+
+local function second_wildlife(tick, phase)
   Wl.ambience()
-  if e.tick % C.WILDLIFE.check == 0 then Wl.tick() end
-  -- Trains standing on, or across, another company's track.
+  if (tick - phase) % C.WILDLIFE.check == 0 then Wl.tick() end
+end
+
+local function second_tags() W.place_pending_tags() end
+
+-- Trains standing on, or across, another company's track.
+local function second_demurrage()
   local changed, notices = T.demurrage()
   for _, n in ipairs(notices) do
     local payer, owner = game.forces[n.payer], n.owner and game.forces[n.owner] or nil
@@ -283,12 +318,11 @@ script.on_nth_tick(60, function(e)
     local force = game.forces[fi]
     if force then G.update_balance(force) end
   end
-  G.refresh_all()
-  W.place_pending_tags()
-end)
+end
 
-script.on_nth_tick(C.ECONOMY_INTERVAL, function()
-  if game.tick % C.STATION.check == 0 then
+-- Every ten seconds: the towns' trade, growth, land tax, loan interest and net worth.
+local function ten_seconds()
+  if math.floor(game.tick / C.ECONOMY_INTERVAL) % (C.STATION.check / C.ECONOMY_INTERVAL) == 0 then
     for town_id, forces in pairs(W.find_jams()) do
       for fi in pairs(forces) do
         local force = game.forces[fi]
@@ -334,6 +368,31 @@ script.on_nth_tick(C.ECONOMY_INTERVAL, function()
     local force = game.forces[fi]
     if force then G.update_balance(force) end
   end
+end
+
+-- Which tick of the second each job has.
+local EACH_SECOND = {[1] = second_engines, [7] = second_industry, [13] = second_scenery, [19] = second_wildlife,
+  [23] = second_tags, [31] = second_demurrage}
+local TEN_SECONDS_AT = 29
+-- The players' windows are put right once a second each, and the players take turns: a table
+-- in the ledger is the dearest thing there is to redraw, and six players with the ledger open
+-- would otherwise have theirs redrawn on the same tick.
+local WINDOW_TICKS = {37, 41, 43, 47, 49, 53, 59, 3, 9, 11, 17, 27}
+local WINDOW_TURN = {}
+for turn, phase in ipairs(WINDOW_TICKS) do WINDOW_TURN[phase] = turn - 1 end
+
+script.on_event(defines.events.on_tick, function(e)
+  if next(storage.braking) then S.brake() end
+  local tick = e.tick
+  local phase = tick % 60
+  local job = EACH_SECOND[phase]
+  if job then
+    job(tick, phase)
+  else
+    local turn = WINDOW_TURN[phase]
+    if turn then G.refresh_turn(turn, #WINDOW_TICKS) end
+  end
+  if tick % C.ECONOMY_INTERVAL == TEN_SECONDS_AT then ten_seconds() end
 end)
 
 -- GUI ----------------------------------------------------------------------------------------
@@ -454,9 +513,9 @@ remote.add_interface("GoldRush", {
     local player = game.get_player(player_index)
     if player then G.hand_trade(player, {gr = action, market = town_id, item = item, n = n}) end
   end,
-  open_ledger = function(player_index)
+  open_ledger = function(player_index, tab)
     local player = game.get_player(player_index)
-    if player then G.open_ledger(player) end
+    if player then G.open_ledger(player, tab) end
   end,
   -- Companies and land
   create_company = function(name) return F.create(name).index end,

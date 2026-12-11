@@ -817,6 +817,45 @@ local function same_as_shown(st, page, parts)
   return false
 end
 
+-- A table of labels that is put up once and after that put right cell by cell. Most of what
+-- these pages show changes a figure at a time: how far away each place is changes with every
+-- step the player takes, and taking down and putting up a couple of hundred labels for that,
+-- every second, for every player with the page open, is the slowest thing a window can do.
+-- rows: {key, cells = {{caption, what the caption says as a string}, ...}} in the order shown.
+-- The table is only rebuilt when the rows themselves or their order change (`ident` stands for
+-- whatever else the whole table depends on). Returns true if it was rebuilt.
+local function grid(st, name, tbl, heads, ident, rows)
+  local keys = {ident}
+  for i, r in ipairs(rows) do keys[i + 1] = r.key end
+  local sig = table.concat(keys, "|")
+  local shown = st[name]
+  if not (shown and shown.sig == sig) then
+    tbl.clear()
+    header(tbl, heads)
+    shown = {sig = sig, labels = {}, said = {}}
+    for i, r in ipairs(rows) do
+      local labels, said = {}, {}
+      for j, cell in ipairs(r.cells) do
+        labels[j] = tbl.add{type = "label", caption = cell[1]}
+        said[j] = cell[2]
+      end
+      shown.labels[i], shown.said[i] = labels, said
+    end
+    st[name] = shown
+    return true
+  end
+  for i, r in ipairs(rows) do
+    local labels, said = shown.labels[i], shown.said[i]
+    for j, cell in ipairs(r.cells) do
+      if said[j] ~= cell[2] then
+        labels[j].caption = cell[1]
+        said[j] = cell[2]
+      end
+    end
+  end
+  return false
+end
+
 local function refresh_board(player, st)
   local fi = player.force.index
   local ranking = F.ranking()
@@ -866,20 +905,10 @@ local function refresh_railroad(player, st)
   st.standing_none.visible = #list == 0
   -- Rebuilt only when what it shows has changed, like the other tables: a Tow button that is
   -- taken down and put up again every second can lose a click in a multiplayer game.
-  local sig = {fi}
-  for _, s in ipairs(list) do
+  local sig, places = {fi}, {}
+  for i, s in ipairs(list) do
     local front = s.train.carriages[1]
-    local _, km = where_from(player.position, front.position)
-    for _, v in ipairs({s.id, s.town or "", s.owner or "", s.payer, math.floor(s.stood / 3600),
-      s.wait and math.ceil(s.wait / 3600) or "-", s.wait == 0 and "tow" or "", km}) do
-      sig[#sig + 1] = v
-    end
-  end
-  if same_as_shown(st, "standing_sig", sig) then return end
-  st.standing.clear()
-  if #list > 0 then header(st.standing, {"col-train", "col-standing-where", "col-stood", "col-tow"}) end
-  for _, s in ipairs(list) do
-    local front = s.train.carriages[1]
+    local where, km = where_from(player.position, front.position)
     local place
     if s.town then
       place = {"gold-rush.standing-town", C.TOWN_BY_ID[s.town].name}
@@ -888,8 +917,29 @@ local function refresh_railroad(player, st)
     else
       place = {"gold-rush.standing-theirs", F.name(s.owner)}
     end
+    places[i] = {caption = {"", place, ", ", where}, said = km .. where[3]}
+    for _, v in ipairs({s.id, s.town or "", s.owner or "", s.payer, math.floor(s.stood / 3600),
+      s.wait and math.ceil(s.wait / 3600) or "-", s.wait == 0 and "tow" or ""}) do
+      sig[#sig + 1] = v
+    end
+  end
+  if same_as_shown(st, "standing_sig", sig) and st.standing_where then
+    -- Only how far away each train is can have changed: as the player walks, it does.
+    for i, place in ipairs(places) do
+      local shown = st.standing_where[i]
+      if shown and shown.label.valid and shown.said ~= place.said then
+        shown.label.caption = place.caption
+        shown.said = place.said
+      end
+    end
+    return
+  end
+  st.standing.clear()
+  st.standing_where = {}
+  if #list > 0 then header(st.standing, {"col-train", "col-standing-where", "col-stood", "col-tow"}) end
+  for i, s in ipairs(list) do
     st.standing.add{type = "label", caption = s.mine and {"gold-rush.your-train"} or F.name(s.payer)}
-    st.standing.add{type = "label", caption = {"", place, ", ", (where_from(player.position, front.position))}}
+    st.standing_where[i] = {label = st.standing.add{type = "label", caption = places[i].caption}, said = places[i].said}
     st.standing.add{type = "label", caption = {"gold-rush.minutes", tostring(math.floor(s.stood / 3600))}}
     if s.wait == 0 then
       small_button(st.standing, {"gold-rush.tow"}, {gr = "tow", train = s.id}, 110)
@@ -929,25 +979,13 @@ local function refresh_markets(player, st)
     end
   end
   table.sort(rows, function(a, b) return a.km < b.km end)
-  local sig = {item}
   for _, r in ipairs(rows) do
-    for _, v in ipairs({r.key, r.where[2], r.where[3], r.stock and math.floor(r.stock) or "", r.ask or "", r.bid or ""}) do
-      sig[#sig + 1] = v
-    end
+    local stock, ask, bid = r.stock and tostring(math.floor(r.stock)) or "—", price_text(r.ask), price_text(r.bid)
+    r.cells = {{r.name, r.key}, {r.role, r.role[1]}, {r.where, r.where[2] .. r.where[3]}, {stock, stock}, {ask, ask}, {bid, bid}}
   end
-  if same_as_shown(st, "markets_sig", sig) then return end
-  for name, button in pairs(st.chooser) do button.toggled = (name == item) end
-  st.good_label.caption = {"gold-rush.market-good", prototypes.item[item].localised_name, money(C.GOODS[item] or C.GOLD_PEG)}
-  local tbl = st.market_table
-  tbl.clear()
-  header(tbl, {"col-place", "col-role", "col-where", "col-stock", "col-ask", "col-bid"})
-  for _, r in ipairs(rows) do
-    tbl.add{type = "label", caption = r.name}
-    tbl.add{type = "label", caption = r.role}
-    tbl.add{type = "label", caption = r.where}
-    tbl.add{type = "label", caption = r.stock and tostring(math.floor(r.stock)) or "—"}
-    tbl.add{type = "label", caption = price_text(r.ask)}
-    tbl.add{type = "label", caption = price_text(r.bid)}
+  if grid(st, "markets_grid", st.market_table, {"col-place", "col-role", "col-where", "col-stock", "col-ask", "col-bid"}, item, rows) then
+    for name, button in pairs(st.chooser) do button.toggled = (name == item) end
+    st.good_label.caption = {"gold-rush.market-good", prototypes.item[item].localised_name, money(C.GOODS[item] or C.GOLD_PEG)}
   end
 end
 
@@ -977,28 +1015,19 @@ local function refresh_towns(player, st)
     end
   end
   table.sort(rows, function(a, b) return a.km < b.km end)
-  local sig = {grown, levels}
   for _, r in ipairs(rows) do
-    for _, v in ipairs({r.def.id, r.town.level, r.growing, r.short, r.treasury, r.chief or "", r.share, r.where[2], r.where[3]}) do
-      sig[#sig + 1] = v
-    end
+    local def, level = r.def, tostring(r.town.level)
+    local chief = r.chief and F.name(r.chief) or ""
+    r.key = def.id
+    r.cells = {{def.name, def.name}, {def.kind_label, def.kind_label}, {level, level}, {r.growing, r.growing}, {r.short, r.short},
+      {r.treasury, r.treasury}, {r.chief and {"gold-rush.chief", chief, r.share} or "", chief .. ":" .. r.share},
+      {r.where, r.where[2] .. r.where[3]}}
   end
-  if same_as_shown(st, "towns_sig", sig) then return end
-  local tbl = st.towns_table
-  tbl.clear()
-  header(tbl, {"col-town", "col-town-kind", "col-level", "col-growing", "col-short", "col-treasury", "col-chief", "col-where"})
-  for _, r in ipairs(rows) do
-    local def = r.def
-    tbl.add{type = "label", caption = def.name}
-    tbl.add{type = "label", caption = def.kind_label}
-    tbl.add{type = "label", caption = tostring(r.town.level)}
-    tbl.add{type = "label", caption = r.growing}
-    tbl.add{type = "label", caption = r.short}
-    tbl.add{type = "label", caption = r.treasury}
-    tbl.add{type = "label", caption = r.chief and {"gold-rush.chief", F.name(r.chief), r.share} or ""}
-    tbl.add{type = "label", caption = r.where}
+  grid(st, "towns_grid", st.towns_table,
+    {"col-town", "col-town-kind", "col-level", "col-growing", "col-short", "col-treasury", "col-chief", "col-where"}, "towns", rows)
+  if not same_as_shown(st, "nation_sig", {grown, levels}) then
+    st.nation.caption = {"gold-rush.nation", tostring(#C.TOWNS), tostring(grown), tostring(levels - #C.TOWNS)}
   end
-  st.nation.caption = {"gold-rush.nation", tostring(#C.TOWNS), tostring(grown), tostring(levels - #C.TOWNS)}
 end
 
 -- Every company's freight depots and what they deal in.
@@ -1016,16 +1045,29 @@ local function refresh_stores(player, st)
     local row = {id = d.entity.unit_number, owner = Depot.owner(d), station = Depot.station_name(d), where = where, km = km,
       sells = table.concat(sells, "   "), buys = table.concat(buys, "   ")}
     rows[#rows + 1] = row
-    sig[#sig + 1] = table.concat({row.id, row.owner, row.station or "", km, row.sells, row.buys}, "|")
+    sig[#sig + 1] = table.concat({row.id, row.owner, row.station or "", row.sells, row.buys}, "|")
   end
-  -- The table holds buttons, so it is only rebuilt when something in it has changed.
-  sig = table.concat(sig, "\n")
-  if sig == st.stores_sig then return end
-  st.stores_sig = sig
   table.sort(rows, function(a, b)
     if a.km ~= b.km then return a.km < b.km end
     return a.id < b.id
   end)
+  -- The table holds buttons, so it is only rebuilt when something in it has changed, or the
+  -- order of its rows. How far away each store is changes as the player walks: that is put
+  -- right where it stands.
+  for i, r in ipairs(rows) do sig[#sig + 1] = r.id end
+  sig = table.concat(sig, "\n")
+  if sig == st.stores_sig and st.stores_where then
+    for i, r in ipairs(rows) do
+      local shown, said = st.stores_where[i], r.km .. r.where[3]
+      if shown and shown.label.valid and shown.said ~= said then
+        shown.label.caption = r.where
+        shown.said = said
+      end
+    end
+    return
+  end
+  st.stores_sig = sig
+  st.stores_where = {}
   local tbl = st.stores_table
   tbl.clear()
   if #rows == 0 then
@@ -1034,10 +1076,10 @@ local function refresh_stores(player, st)
   end
   st.stores_none.visible = false
   header(tbl, {"col-company", "col-station", "col-where", "col-sells", "col-buys", "col-deed"})
-  for _, r in ipairs(rows) do
+  for i, r in ipairs(rows) do
     tbl.add{type = "label", caption = F.name(r.owner)}
     tbl.add{type = "label", caption = r.station or {"gold-rush.no-station"}}
-    tbl.add{type = "label", caption = r.where}
+    st.stores_where[i] = {label = tbl.add{type = "label", caption = r.where}, said = r.km .. r.where[3]}
     local sells = tbl.add{type = "label", caption = r.sells}
     sells.style.single_line = false
     sells.style.maximal_width = 260
@@ -1266,6 +1308,16 @@ end
 function G.refresh_all()
   for _, player in pairs(game.connected_players) do G.refresh_player(player) end
   for _, player in pairs(G.stand_ins) do G.refresh_player(player) end
+end
+
+-- The same for the players whose turn it is: one of `turns` ticks in every second (control.lua).
+function G.refresh_turn(turn, turns)
+  for _, player in pairs(game.connected_players) do
+    if player.index % turns == turn then G.refresh_player(player) end
+  end
+  for _, player in pairs(G.stand_ins) do
+    if player.index % turns == turn then G.refresh_player(player) end
+  end
 end
 
 -- Actions -----------------------------------------------------------------------------------
