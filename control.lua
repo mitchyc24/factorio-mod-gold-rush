@@ -14,6 +14,7 @@ local I = require("scripts.industry")
 local Sc = require("scripts.scenery")
 local Wl = require("scripts.wildlife")
 local St = require("scripts.station")
+local Goal = require("scripts.goal")
 
 script.on_init(function()
   Sc.init(true)
@@ -27,6 +28,7 @@ script.on_init(function()
   S.init()
   T.init()
   I.init()
+  Goal.init()
   -- Added to a game that already has players: they never get on_player_created.
   for _, player in pairs(game.players) do
     if F.join(player) then G.create_hud(player) end
@@ -42,6 +44,7 @@ script.on_configuration_changed(function()
   S.init()
   T.init()
   I.init()
+  Goal.init()
   Sc.init()
   Wl.init()
   G.reset_windows()
@@ -139,6 +142,7 @@ local function removed(e)
   track_changed(e.entity)
   Depot.changed(e.entity)
   Depot.remove(e.entity)
+  S.removed(e.entity)
   I.removed(e.entity)
   Sc.rail_removed(e.entity)
 end
@@ -148,6 +152,7 @@ local function mined(e)
   Depot.remove(e.entity)
   I.removed(e.entity)
   S.on_mined(e.entity, e.buffer)
+  S.removed(e.entity)
   Sc.rail_removed(e.entity)
 end
 
@@ -179,6 +184,7 @@ script.on_event(defines.events.on_train_changed_state, function(e)
   D.on_train_changed_state(e)
   T.on_train_changed_state(e)
   Wl.on_train_changed_state(e)
+  Goal.on_train_changed_state(e)
 end)
 script.on_event(defines.events.on_train_created, T.on_train_created)
 script.on_event(defines.events.on_train_schedule_changed, T.on_train_schedule_changed)
@@ -249,6 +255,11 @@ script.on_nth_tick(2, Wl.fly)
 script.on_event(defines.events.on_runtime_mod_setting_changed, function(e)
   if e.setting == "gr-wildlife" then Wl.setting_changed() end
   if e.setting == "gr-telegraph-poles" then Sc.string_all() end
+  if e.setting == "gr-water-fee-cap" then S.redraw_signs() end
+  -- A new goal is news to everyone.
+  if e.setting == "gr-goal" or e.setting == "gr-goal-fortune" or e.setting == "gr-goal-hours" then
+    game.print({"gold-rush.goal-now", G.goal_text()})
+  end
 end)
 
 -- Once a second, and once every ten -----------------------------------------------------------
@@ -258,8 +269,13 @@ end)
 -- to itself. They are odd ticks that are no multiple of five, which keeps them clear of the
 -- water and toll meter (every 5 ticks), the platforms (every 20) and the hawks (every 2).
 
--- Stoke and water the engines.
-local function second_engines() announce_dry(S.service()) end
+-- Stoke and water the engines. What was paid for water at another company's tower is shown
+-- above the engine.
+local function second_engines()
+  local dry, paid = S.service()
+  announce_dry(dry)
+  if #paid > 0 then G.announce_water(paid) end
+end
 
 local function second_industry() I.update() end
 
@@ -363,7 +379,11 @@ local function ten_seconds()
       end
     end
   end
+  S.settle_fees()
   F.update_net_worth()
+  -- The goal, if the game has one, is looked at once net worth has been counted.
+  local won = Goal.check()
+  if won then G.announce_winner(won) end
   for fi in pairs(storage.companies) do
     local force = game.forces[fi]
     if force then G.update_balance(force) end
@@ -469,7 +489,7 @@ remote.add_interface("GoldRush", {
       toll_pending = a.toll_pending, tolls_paid = a.tolls_paid, tolls_earned = a.tolls_earned, deeds = a.deeds,
       loan = a.loan, arrears = a.arrears == true, loan_limit = E.loan_limit(force_index), can_borrow = E.can_borrow(force_index),
       interest_paid = a.interest_paid, tax_paid = a.tax_paid, dues_paid = a.dues_paid,
-      supplied = a.supplied, bonus_earned = a.bonus_earned}
+      supplied = a.supplied, bonus_earned = a.bonus_earned, water_paid = a.water_paid, water_earned = a.water_earned}
   end,
   pay = function(from, to, amount) return E.pay(from, to, amount) end,
   refit_towns = function(again)
@@ -590,6 +610,19 @@ remote.add_interface("GoldRush", {
   ranking = function() F.update_net_worth(); return F.ranking() end,
   -- Tolls and steam
   set_toll_rate = function(force_index, rate) E.set_toll_rate(force_index, rate) end,
+  -- A water tower's fee: what it charges now, and a raise waiting out its notice.
+  tower_fee = function(tower) return S.tower_fee(tower) end,
+  set_tower_fee = function(tower, by, fee) return S.set_tower_fee(tower, by, fee) end,
+  top_up_water = function(loco) return S.top_up(loco) end,
+  -- The ending
+  goal_check = function()
+    local won = Goal.check()
+    if won then G.announce_winner(won) end
+    return won
+  end,
+  goal_arrived = function(train, town_id) Goal.arrived(train, town_id) end,
+  goal_won = function() return Goal.won() end,
+  goal_reset = function() Goal.reset() end,
   get_water = function(loco)
     local rec = storage.locos[loco.unit_number]
     return rec and rec.water, rec and rec.dry, S.capacity(loco)

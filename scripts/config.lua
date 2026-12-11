@@ -81,7 +81,8 @@ C.WATER = {
   per_tile = 1,            -- water used per tile travelled
   tower_radius = 8,        -- how close an engine must stop to a water tower
   fill = 200,              -- water taken on per second while stopped at a tower
-  fee = 0.02,              -- dollars per unit of water taken from someone else's tower
+  fee = 0.02,              -- dollars per unit of water taken from someone else's tower, until its owner sets another
+  notice = 5 * 3600,       -- a tower's fee is raised only after this many ticks; a cut is immediate
   relight = 0.5,           -- a dry engine relights once its tank is this full
   barrel = 100,            -- water in one barrel poured in by hand
   barrel_reach = 3,        -- how close to an engine a barrel must land
@@ -104,6 +105,15 @@ C.GROWTH = {
 }
 
 C.NETWORTH_INTERVAL = 600
+
+-- The ending: what a game is played for, if the map settings give it a goal (scripts/goal.lua).
+-- For the last spike, a train has to call at a port on one ocean and then at a port on the
+-- other, by any track.
+C.GOAL = {
+  pacific = {"vancouver", "seattle", "portland", "san-francisco", "los-angeles"},
+  atlantic = {"montreal", "new-york"},
+  standings = 10,          -- companies listed in the announcement in the chat (the window lists them all)
+}
 
 -- Parcels ------------------------------------------------------------------------------------
 -- Deposits sit where they really are. Small, cheap ones lie within reach of the gold field; the

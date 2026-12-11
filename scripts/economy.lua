@@ -55,6 +55,8 @@ function E.account(force_index)
   a.dues_paid = a.dues_paid or 0
   a.supplied = a.supplied or 0            -- value of goods delivered to towns that use them
   a.bonus_earned = a.bonus_earned or 0    -- growth purses won
+  a.water_paid = a.water_paid or 0        -- paid for water at other companies' towers
+  a.water_earned = a.water_earned or 0    -- taken for water at this company's towers
   return a
 end
 
@@ -473,6 +475,18 @@ function E.charge_toll(payer, owner, tiles)
     b.tolls_earned = round2(b.tolls_earned + cents)
   end
   return cents
+end
+
+-- Water taken at another company's tower, at the fee its owner has set. Paid like a toll:
+-- what can't be paid becomes a debt.
+function E.charge_water(payer, owner, amount)
+  amount = round2(amount)
+  if amount <= 0 or payer == owner then return 0 end
+  E.pay(payer, owner, amount)
+  local a, b = E.account(payer), E.account(owner)
+  a.water_paid = round2(a.water_paid + amount)
+  b.water_earned = round2(b.water_earned + amount)
+  return amount
 end
 
 -- Town life ---------------------------------------------------------------------------------

@@ -17,7 +17,10 @@ In the game (`mods/gr-test/control.lua`): the map (coastline, sea, mountains, to
 parcels and their ore or timber, no stray ore, lakes or biters), companies and claims, the price model
 (including that buying and selling straight back never pays), the bank, loans and interest,
 debts (set-off between two companies, a ring of debts), land rules, parcel sales (at the price
-shown), land tax, resale and abandonment, tolls, running dry and watering, the tender (never
+shown), land tax, resale and abandonment, tolls, running dry and watering, a water tower's fee
+(the usual fee, set only by the owner, a cut at once and a raise after notice, the map setting's
+cap, the owner's own engines drinking free), the ending (no goal, a fortune won once and again
+when set afresh, the books closing, the last spike from ocean to ocean), the tender (never
 sold as cargo, filled by a coal order), engine classes (weight, tank, thirst, top speed, paint,
 water kept when an engine is picked up), where rolling stock, signals and stations may be put,
 a rival's car or engine coupled on (parted, schedule kept), demurrage (on a
@@ -50,7 +53,7 @@ game state. The stand-in accepts only what the Factorio API description says a G
 accepts (element types, `add` parameters, attributes for that type of element, style attributes,
 sprite paths) and raises an error for anything else, as the game would. The test opens every
 town's trading window on every tab, trades by hand, sets orders, uses the bank and land office,
-the depot price list, a rival's depot, the train panel and every ledger tab, collects a towed
+the depot price list, a rival's depot, the fee beside a water tower, the final standings, the train panel and every ledger tab, collects a towed
 train from a town's yard, tows one from the ledger, and presses every control once. It also checks that a typed number waits until the typing stops, that an absurd
 number is ignored, that a store's price which has got worse can't be traded on until it has
 been shown a while, and that a deed is never sold at a price or by a seller the window didn't

@@ -15,9 +15,21 @@ function S.init()
   storage.parked = {}
   storage.in_town = storage.in_town or {}   -- train id -> train, for trains inside a town's station loop
   storage.tower_epoch = storage.tower_epoch or 0   -- goes up when a water tower is built
+  -- Water towers and the fee each charges other companies: unit number -> {entity, fee, pending,
+  -- sign}. fee is nil until the owner sets one; pending is a raise waiting out its notice.
+  storage.towers = storage.towers or {}
+  storage.tower_raises = storage.tower_raises or {}   -- unit number -> true, for towers with a raise pending
+  for un, t in pairs(storage.towers) do
+    if not t.entity.valid then
+      storage.towers[un] = nil
+      storage.tower_raises[un] = nil
+    end
+  end
   storage.rail_epoch = storage.rail_epoch or 0     -- goes up when track or a signal is laid or taken up, or changes hands
   for _, surf in pairs(game.surfaces) do
     for _, e in pairs(surf.find_entities_filtered{type = "locomotive"}) do S.register(e) end
+    -- Towers built before they had a fee of their own get one now (the one every tower had).
+    for _, e in pairs(surf.find_entities_filtered{name = "gr-water-tower"}) do S.tower(e) end
   end
 end
 
@@ -51,10 +63,113 @@ local function take_least(list)
   return best and table.remove(list, best) or nil
 end
 
+-- Water towers' fees ------------------------------------------------------------------------
+-- A tower's owner sets what other companies pay for each unit of water their engines take there;
+-- their own engines pay nothing. As with tolls, a cut is immediate and a raise waits out a
+-- notice, so a train that set off for a tower at one price isn't charged another. The map
+-- setting caps every fee, whatever its owner asked for. The fee goes with the tower if its land
+-- changes hands: it only ever earns its owner money, so the new owner loses nothing by it.
+
+local function fee_cap()
+  local s = settings.global["gr-water-fee-cap"]
+  return s and s.value or C.WATER.fee
+end
+
+local function dollars(x) return string.format("%.2f", x) end
+
+-- The fee written above the tower, for anyone who looks with Alt held down.
+local function draw_sign(t)
+  local e = t.entity
+  local fee = math.min(t.fee or C.WATER.fee, fee_cap())
+  local text = {"gold-rush.tower-sign", dollars(fee)}
+  if t.pending then text = {"gold-rush.tower-sign-rising", dollars(fee), dollars(math.min(t.pending.fee, fee_cap()))} end
+  if t.sign and t.sign.valid then
+    t.sign.text = text
+  else
+    t.sign = rendering.draw_text{text = text, surface = e.surface, target = {entity = e, offset = {0, -4.2}},
+      color = {r = 0.65, g = 0.85, b = 1}, scale = 1.1, alignment = "center", only_in_alt_mode = true}
+  end
+end
+
+-- A tower's record, made the first time it is asked for (a script may build a tower without
+-- saying so).
+function S.tower(entity)
+  if not (entity and entity.valid and entity.name == "gr-water-tower") then return nil end
+  local un = entity.unit_number
+  local t = storage.towers[un]
+  if not t then
+    t = {entity = entity}
+    storage.towers[un] = t
+    draw_sign(t)
+  end
+  return t
+end
+
+-- What the tower charges other companies for a unit of water now, and the raise waiting, if any.
+function S.tower_fee(entity)
+  local t = S.tower(entity)
+  if not t then return 0 end
+  local p = t.pending
+  if p and game.tick >= p.tick then
+    t.fee, t.pending = p.fee, nil
+    storage.tower_raises[entity.unit_number] = nil
+    draw_sign(t)
+    p = nil
+  end
+  local cap = fee_cap()
+  return math.min(t.fee or C.WATER.fee, cap), p and math.min(p.fee, cap) or nil, p and p.tick or nil
+end
+
+-- The owner sets a new fee. Returns true, or false and why not.
+function S.set_tower_fee(entity, by, fee)
+  local t = S.tower(entity)
+  if not t then return false, "gone" end
+  if entity.force.index ~= by then return false, "not-your-tower" end
+  fee = math.max(0, math.min(fee_cap(), E.round2(fee)))
+  local now = S.tower_fee(entity)
+  if fee <= now then
+    t.fee, t.pending = fee, nil
+    storage.tower_raises[entity.unit_number] = nil
+  else
+    t.pending = {fee = fee, tick = game.tick + C.WATER.notice}
+    storage.tower_raises[entity.unit_number] = true
+  end
+  draw_sign(t)
+  return true
+end
+
+-- Every ten seconds: raises whose notice is up take effect, so the signs above the towers say
+-- what is charged. Only the towers with a raise pending are looked at.
+function S.settle_fees()
+  for un in pairs(storage.tower_raises) do
+    local t = storage.towers[un]
+    if t and t.entity.valid then S.tower_fee(t.entity) else storage.tower_raises[un] = nil end
+  end
+end
+
+-- The map setting that caps every fee has changed: the signs say what is charged now. Only
+-- ever done when an admin changes the setting.
+function S.redraw_signs()
+  for _, t in pairs(storage.towers) do
+    if t.entity.valid then draw_sign(t) end
+  end
+end
+
+-- A tower taken down.
+function S.removed(entity)
+  if entity and entity.valid and entity.name == "gr-water-tower" then
+    storage.towers[entity.unit_number] = nil
+    storage.tower_raises[entity.unit_number] = nil
+  end
+end
+
 function S.register(entity)
   if not (entity and entity.valid) then return end
   -- A new tower: engines standing by that found none to drink from look again.
-  if entity.name == "gr-water-tower" then storage.tower_epoch = storage.tower_epoch + 1 end
+  if entity.name == "gr-water-tower" then
+    storage.tower_epoch = storage.tower_epoch + 1
+    S.tower(entity)
+  end
   if entity.type == "locomotive" and not storage.locos[entity.unit_number] then
     local water = tank(entity)
     local remembered = take_least(shelf(entity.force.index, entity.name))
@@ -289,7 +404,9 @@ local function towers_near(rec)
   return towers
 end
 
-local function take_water(rec, cap)
+-- Water an engine from the towers beside it. What is paid for it at other companies' towers is
+-- added to `paid` as {engine, owner, cost, fee}, for the company to be told.
+local function take_water(rec, cap, paid)
   local e = rec.entity
   for _, tower in pairs(towers_near(rec)) do
     local want = math.min(cap - rec.water, C.WATER.fill)
@@ -300,10 +417,40 @@ local function take_water(rec, cap)
       rec.water = rec.water + got
       local payer, owner = e.force.index, tower.force.index
       if payer ~= owner and F.is_company(owner) and F.is_company(payer) then
-        E.pay(payer, owner, E.round2(got * C.WATER.fee))
+        local fee = S.tower_fee(tower)
+        local cost = E.charge_water(payer, owner, got * fee)
+        if cost > 0 and paid then paid[#paid + 1] = {engine = e, owner = owner, cost = cost, fee = fee} end
       end
     end
   end
+end
+
+-- The towers an engine standing still has found beside it, if it has looked: nothing is
+-- searched for here. For the window beside the train's.
+function S.towers_by(train)
+  local seen, out = {}, {}
+  for _, c in pairs(train.carriages) do
+    local rec = c.type == "locomotive" and storage.locos[c.unit_number]
+    local spot = rec and rec.spot
+    if spot then
+      for _, tower in pairs(spot.towers) do
+        if tower.valid and not seen[tower.unit_number] then
+          seen[tower.unit_number] = true
+          out[#out + 1] = tower
+        end
+      end
+    end
+  end
+  return out
+end
+
+-- One engine watered as if a second had passed (for the tests).
+function S.top_up(entity)
+  local rec = entity and entity.valid and storage.locos[entity.unit_number]
+  if not rec then return {} end
+  local paid = {}
+  take_water(rec, capacity(entity), paid)
+  return paid
 end
 
 -- Water carried to an engine by hand. A dry engine is relit at once: whoever brought the
@@ -384,9 +531,9 @@ end
 
 -- Once a second: stoke fireboxes from tenders, water engines standing by a tower, and see to
 -- the engines that are standing still (S.sample sees only to those that move). Returns the
--- engines found dry.
+-- engines found dry, and what was paid for water at other companies' towers.
 function S.service()
-  local newly_dry, stopped = {}, {}
+  local newly_dry, stopped, paid = {}, {}, {}
   for un, rec in pairs(storage.locos) do
     local e = rec.entity
     if not e.valid then
@@ -407,14 +554,14 @@ function S.service()
         end
         if rec.dry then draw_fire(rec) end
         local cap = capacity_of(rec, e, id)
-        if rec.water < cap then take_water(rec, cap) end
+        if rec.water < cap then take_water(rec, cap, paid) end
         -- A rescued engine waits until its tank is half full before it sets off again.
         if rec.dry and rec.water >= cap * C.WATER.relight then relight(rec) end
       end
       if not rec.dry then feed_from_tender(rec) end
     end
   end
-  return newly_dry
+  return newly_dry, paid
 end
 
 return S

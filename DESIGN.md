@@ -287,7 +287,12 @@ Nothing is seeded or random: every game has the same map.
   class's thirst, and refills when the train stops beside a water tower. Each tender adds 1,800
   to the train's tanks, shared between its engines.
 - **Water towers** — player-built along the line, fed by a pump on a lake or a well. Other players'
-  trains can use them for a fee set by the owner.
+  trains can use them for a fee set by the owner, per unit of water taken; the owner's own engines
+  drink free. The fee is set in a small panel beside the tower's own window. Like a toll, a cut
+  is immediate and a raise waits five minutes, so a train that set off at one price isn't charged
+  another; a map setting caps every fee. A rival sees the fee before filling (above the tower
+  with Alt held, and in the panel beside a standing train's window) and is told what was paid as
+  the water goes in. The fee goes with the tower if its land changes hands.
 - **Running dry** — the script brakes the train to a stop where it is. It stays put, schedule
   intact, until watered. Picking an engine up and setting it down again doesn't fill it: the
   company's next engine of that class starts with the water the last one was picked up with. Coal
@@ -340,6 +345,12 @@ sidings and stockpiles. There is still no research and nothing is made by hand.
 - **Late joiners** get a fresh claim in the gold field; the field is sized for the server's player
   cap. A claim is not staked where a company has already built, unless every site left in the
   field has been built on; ghosts don't count.
+- **The ending** — a map setting, off by default, gives the game a goal: a net worth to reach
+  (a fortune), the first train to run from a Pacific port to an Atlantic one on anybody's track
+  (the last spike), or the richest company when the books close after a number of hours. The
+  first company to meet it is announced to everyone with the final standings, in the chat and in
+  a window, and the game goes on: the others can still play for second place. A goal set afresh
+  (another kind, sum or number of hours) is a new race.
 - **Other companies' goods are safe from inserters.** Measured headless: an inserter can't take
   from another company's wagon or chest. It can put things in.
 
@@ -389,6 +400,11 @@ map generator makes are not touched (wood is a trade good).
 - *The works.* The track, the burner mining drill (a churn drill under a timber derrick with a
   small upright boiler), the stone furnace (brick, with an arched mouth and a chimney) and the
   wooden chest (a strapped crate) are redrawn. What each does is unchanged.
+
+The main menu shows three Gold Rush scenes in place of the base game's factories: Virginia City at
+midday with a train calling at its station, a freight crossing the prairie towards evening past a
+herd of buffalo, and a short train at a water stop in the desert. Each is built by its own script
+on an empty map from the mod's own buildings, trains and animals, and leaves out anything missing.
 
 Two map settings switch the wildlife (with the hawks, tumbleweed and night sounds) and the
 telegraph poles off, for anyone who would rather not have them.
@@ -525,6 +541,19 @@ Per-force data and deterministic scripting are in place from step 1.
   and waits. Engines stopped within 8 tiles of a water tower take on water, paying a fee for someone
   else's tower, and relight at half a tank. The firebox holds one stack of coal and is fed from the
   tender.
+- **Water fees** — each tower has its own fee, set by its owner in a panel beside the tower's
+  window. Default $0.02 a unit until set, capped by a map setting (default $0.10); a cut is
+  immediate, a raise takes 5 minutes. Charged where the water is metered, once a second, through
+  the same accounts as tolls; the fee is written above the tower (Alt) and shown beside a standing
+  train's window. Raises waiting are settled on the ten-second job, which looks only at towers
+  with one pending (`scripts/steam.lua`, the panel in `gui.lua`).
+- **The ending** — section 10. A map setting (none, fortune, last spike, books close; none by
+  default) with a sum ($100,000) or a number of hours (6) of its own. Checked on the ten-second
+  job just after net worth is counted; the last spike is noticed as a train stops at a town,
+  which the game already reports. Announced once, with the standings, and play goes on
+  (`scripts/goal.lua`). The leaderboard and the guide say what the goal is.
+- **Main menu** — section 11 (`prototypes/menu.lua`). The scenes need no save: each one's init
+  script makes the chunks, lays the ground and puts everything down, looking up every name first.
 - **Tolls** — metered every 5 ticks from the owner of the rail under the front of the train.
   Default $0.05 a tile, capped at $0.25; a cut is immediate, a raise takes 5 minutes.
 - **Leaderboard** — cash less debts and loans, plus land at purchase price, plus track, rolling stock and
@@ -565,7 +594,7 @@ Per-force data and deterministic scripting are in place from step 1.
   `C.SCENERY` and `C.WILDLIFE`, and the two map settings in `settings.lua`.
 - **Code** — `scripts/config.lua` (all tuning numbers), `economy.lua`, `world.lua`, `station.lua`,
   `companies.lua`, `land.lua`, `geo.lua`, `mapdata.lua` (generated), `steam.lua`, `docks.lua`,
-  `depots.lua`, `market.lua`, `trains.lua`, `industry.lua`, `gui.lua`, `scenery.lua`, `wildlife.lua`; remote interface `GoldRush`.
+  `depots.lua`, `market.lua`, `trains.lua`, `industry.lua`, `gui.lua`, `scenery.lua`, `wildlife.lua`, `goal.lua`; remote interface `GoldRush`.
 - **Documentation** — `python3 tools/make_docs.py` writes `docs/` from the mod itself: pages for
   the map, towns, market, trains, industry, the rules' figures, the art, the code and the
   changelog, a picture of every building, vehicle, icon and town plan, and a tuning editor
@@ -614,8 +643,8 @@ Per-force data and deterministic scripting are in place from step 1.
   trains; see `tests/perf/README.md` for the figures).
 
 Not built yet: circuit-driven store prices, the telegraph as a rule (section 11), a still
-(whiskey is only traded), shared companies, a water fee setting per tower, an ending, a custom
-menu screen, townsfolk, and western signals, train stops, pumps and pipes.
+(whiskey is only traded), shared companies, townsfolk, and western signals, train stops, pumps
+and pipes.
 
 Known limits: a company can lay track
 right up against another's rail end and so stop it being extended that way; nothing prevents it.

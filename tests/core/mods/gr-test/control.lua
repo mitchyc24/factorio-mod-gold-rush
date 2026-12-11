@@ -2039,6 +2039,121 @@ end
 
 -- Driver --------------------------------------------------------------------------------------
 
+-- A water tower's fee: Bob owns a tower between Dave's track and his own. Run in one tick, with
+-- every balance put back, so the toll tests' sums are untouched.
+local function fee_test()
+  local surf = game.surfaces[1]
+  local b, d = game.forces[storage.b], game.forces[storage.d]
+  -- a corner of the train tests' cleared ground that nothing else uses
+  local y, x = FIELD.y - 10, 117
+  line(surf, y, x - 10, x + 10, function() return d end)
+  line(surf, y - 8, x - 10, x + 10, function() return b end)
+  local theirs = surf.create_entity{name = "locomotive", position = {x, y}, direction = defines.direction.east, force = d}
+  local own = surf.create_entity{name = "locomotive", position = {x, y - 8}, direction = defines.direction.east, force = b}
+  local tower = surf.create_entity{name = "gr-water-tower", position = {x + 0.5, y - 4.5}, force = b}
+  call("register_locomotive", theirs); call("register_locomotive", own)
+  tower.insert_fluid{name = "water", amount = 5000}
+  local b0, d0 = call("get_balance", storage.b), call("get_balance", storage.d)
+  local ab0, ad0 = call("get_account", storage.b), call("get_account", storage.d)
+
+  local fee = call("tower_fee", tower)
+  check("a water tower charges the usual fee until its owner sets another", near(fee, 0.02, 0.0001), f(fee))
+  local ok, why = call("set_tower_fee", tower, storage.d, 0)
+  check("only a tower's owner sets its fee", ok == false and why == "not-your-tower" and near(call("tower_fee", tower), 0.02, 0.0001), tostring(why))
+
+  -- a cut is in force at once, and a rival's engine pays it for what it takes
+  call("set_tower_fee", tower, storage.b, 0.01)
+  reset_balance(storage.d, 100)
+  call("set_water", theirs, 0)
+  local paid = call("top_up_water", theirs)
+  local water = call("get_water", theirs)
+  local ad1, ab1 = call("get_account", storage.d), call("get_account", storage.b)
+  check("a rival's engine pays the tower's own fee for its water", near(water, 200, 0.01) and #paid == 1 and near(paid[1].cost, 2)
+    and near(call("get_balance", storage.d), 98) and near(ad1.water_paid - ad0.water_paid, 2) and near(ab1.water_earned - ab0.water_earned, 2),
+    f(water) .. " water for " .. f(paid[1] and paid[1].cost or 0) .. "; Dave has " .. f(call("get_balance", storage.d)))
+
+  -- the owner's own engines drink free
+  call("set_water", own, 0)
+  local before = call("get_balance", storage.b)
+  paid = call("top_up_water", own)
+  check("the owner's own engines pay nothing at its tower", near(call("get_water", own), 200, 0.01) and #paid == 0 and near(call("get_balance", storage.b), before))
+
+  -- a raise waits out its notice; the map setting caps it
+  call("set_tower_fee", tower, storage.b, 0.05)
+  local now, pending, from = call("tower_fee", tower)
+  check("a raise in a tower's fee waits out its notice", near(now, 0.01, 0.0001) and near(pending or 0, 0.05, 0.0001) and from == game.tick + 5 * 3600,
+    f(now) .. " now, " .. f(pending) .. " from tick " .. tostring(from))
+  call("set_tower_fee", tower, storage.b, 5)
+  now, pending = call("tower_fee", tower)
+  call("set_setting", "gr-water-fee-cap", 0.005)
+  local capped = call("tower_fee", tower)
+  call("set_setting", "gr-water-fee-cap", 0.1)
+  check("no tower charges more than the map setting allows", near(pending or 0, 0.1, 0.0001) and near(capped, 0.005, 0.0001), f(pending) .. ", then " .. f(capped))
+  call("set_tower_fee", tower, storage.b, 0.03)
+  now, pending = call("tower_fee", tower)
+  check("a raise set again replaces the one waiting", near(now, 0.01, 0.0001) and near(pending or 0, 0.03, 0.0001), f(now) .. " now, " .. f(pending))
+
+  -- leave nothing standing at the tower to drink from it later
+  theirs.destroy(); own.destroy()
+  tower.clear_fluid_inside()
+  storage.fee_tower = tower
+  reset_balance(storage.b, b0); reset_balance(storage.d, d0)
+end
+
+-- The ending: each goal is won once, by the right company, and the game goes on. Run in one
+-- tick, long after the start, with the goal set back to none afterwards.
+local function goal_test()
+  local function set(name, value) call("set_setting", name, value) end
+  call("goal_reset")
+  set("gr-goal", "none")
+  check("with no goal, nobody wins", call("goal_check") == nil)
+
+  local rank = call("ranking")
+  set("gr-goal-fortune", 1000000000)
+  set("gr-goal", "fortune")
+  local early = call("goal_check")
+  set("gr-goal-fortune", 1000)
+  local won = call("goal_check")
+  local again = call("goal_check")
+  check("a fortune is won by the first company to make it, once", early == nil and won ~= nil and won.name == rank[1].name and won.goal.kind == "fortune"
+    and #won.standings == #rank and again == nil and call("goal_won") ~= nil, won and won.name or "nobody")
+  set("gr-goal-fortune", 2000)
+  local fresh = call("goal_won") == nil
+  won = call("goal_check")
+  check("a goal set afresh is a new race", fresh and won ~= nil and won.goal.target == 2000)
+
+  set("gr-goal-hours", 1000)
+  set("gr-goal", "books-close")
+  local open = call("goal_check")
+  set("gr-goal-hours", 0.25)
+  won = call("goal_check")
+  check("when the books close, the richest company wins", open == nil and won ~= nil and won.name == rank[1].name and won.goal.kind == "books-close",
+    won and won.name or "nobody")
+
+  call("goal_reset")
+  set("gr-goal", "last-spike")
+  local tr, other = storage.t.toll.la.train, storage.t.thirst.la.train
+  if not (tr and tr.valid and other and other.valid) then
+    check("the last spike: the first train to run from one ocean to the other", false, "the test trains are gone")
+    tr = nil
+  end
+  if tr then
+    call("goal_arrived", tr, "los-angeles")
+    call("goal_arrived", tr, "seattle")
+    call("goal_arrived", other, "new-york")
+    local same_coast = call("goal_check")
+    call("goal_arrived", tr, "new-york")
+    won = call("goal_check")
+    check("the last spike: the first train to run from one ocean to the other", same_coast == nil and won ~= nil and won.force_index == storage.d
+      and won.from == "seattle" and won.to == "new-york", won and (won.name .. " from " .. tostring(won.from) .. " to " .. tostring(won.to)) or "nobody")
+  end
+
+  set("gr-goal", "none")
+  set("gr-goal-fortune", 100000)
+  set("gr-goal-hours", 6)
+  call("goal_reset")
+end
+
 script.on_event(defines.events.on_tick, function(e)
   local tick = e.tick
   if storage.gui_player then gui_test(tick) end
@@ -2071,6 +2186,7 @@ script.on_event(defines.events.on_tick, function(e)
   if tick == 520 then train_rule_checks() end
   if tick == 540 then rescue_setup() end
   if tick == 560 then rescue_checks() end
+  if tick == 590 then fee_test() end
   if tick == 600 then car_setup() end
   if tick == 1200 then car_checks() end
   if tick == 1300 then couple_setup(tick) end
@@ -2138,6 +2254,10 @@ script.on_event(defines.events.on_tick, function(e)
     end
     check("five claims sit close together without overlapping", #cl == 6 and far < 150, "farthest " .. f(far) .. " km from the first")
   check("leaderboard counts land and railroad property", rank[1].name == "Alice" and rank[1].worth.land == 250 and rank[1].worth.property > 1000)
+  elseif tick == 60000 then
+    goal_test()
+    local fee, pending = call("tower_fee", storage.fee_tower)
+    check("a raise comes into force once its notice is up", near(fee, 0.03, 0.0001) and pending == nil, f(fee))
   elseif tick == 78000 then
     local t = call("get_town", "los-angeles")
     check("a supplied town grows", t.level == 2, "Los Angeles is level " .. tostring(t.level) .. " after " .. f(tick / 3600) .. " minutes")

@@ -88,3 +88,6 @@ for _, tile in pairs(data.raw.tile) do
     mask.layers.gr_wildlife = true
   end
 end
+
+-- The main menu shows Gold Rush scenes in place of the base game's (prototypes/menu.lua).
+require("prototypes.menu")
