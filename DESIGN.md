@@ -227,8 +227,10 @@ Nothing is seeded or random: every game has the same map.
   One is followed at every town and store that deals in the good, wherever the company has no
   order of its own for it: a town's own order always comes first, and "Not here" on a town's
   line leaves the good alone there. They are for what is the same at every stop (coal for the
-  tender, a floor price for selling), not for a route: freight is bought in one place and sold
-  in another, and a line either sells or buys. At another company's store an order for
+  tender, a floor price for selling), and for a good carried from where it is cheap to where it is dear: a
+  line with both boxes ticked sells where the price meets its minimum and buys where the price is
+  within its maximum ("buy dynamite at $30 or less, sell it at $45 or more"). At any one stop a
+  train does not buy back what it has sold there, nor sell what it has bought there. At another company's store an order for
   everywhere needs its price limit like any other. The same tab shows the orders for any one
   town or store, to be set without going there.
 - **The tender is fuel, not freight.** A train never sells out of its tender. A buy order for coal
@@ -670,7 +672,7 @@ Per-force data and deterministic scripting are in place from step 1.
   sends the homepage, the summary and the long description (`tools/portal-description.md`),
   `python3 tools/portal.py pictures` makes and uploads the gallery pictures, and
   `python3 tools/portal.py show` says what differs. After a release, deploy `site/` again too.
-- **Tests** — `tests/core/run.sh 78100` runs 403 headless checks over about 22 game minutes.
+- **Tests** — `tests/core/run.sh 78100` runs 410 headless checks over about 22 game minutes.
   That includes a stand-in player that opens every window and uses every control, checked against
   the game's own API description, plus static checks of the locale file, the picture sizes and the documentation
   (see `tests/core/README.md`).

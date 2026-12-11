@@ -69,9 +69,17 @@ local function put(invs, item, n)
 end
 
 -- Carry out one round of a train's orders at a market. Returns true if anything changed hands.
-local function trade(train, fi, key)
+-- An order may both sell and buy: the train sells where the price meets the order's minimum and
+-- buys where it is within its maximum, which is how one order for everywhere carries a good from
+-- the towns that make it to the towns that want it. visit is what the train has done at this
+-- stop, {sold = {item = true}, bought = {item = true}}: what it has sold here it doesn't buy
+-- back, and what it has bought here it doesn't sell, or an order with no limits, or with limits
+-- that overlap, would pass the same crates back and forth and lose the spread every round.
+local function trade(train, fi, key, visit)
   local orders = E.orders_at(fi, key)   -- the market's own, and the company's orders for everywhere
   if #orders == 0 then return false end
+  visit = visit or {}
+  visit.sold, visit.bought = visit.sold or {}, visit.bought or {}
   local cargo, tenders = inventories(train, fi)
   -- A town's prices keep within fixed bounds. A store's are whatever its owner writes, and can be
   -- rewritten at any moment, so at a store an order only runs if it names its price limit.
@@ -79,27 +87,35 @@ local function trade(train, fi, key)
   local traded = false
   for _, entry in ipairs(orders) do
     local item, o = entry.item, entry.order
-    if o.sell then
+    if o.sell and not visit.bought[item] and (o.sell_min or not store) then
       local n = math.min(count(cargo, item), C.DOCK_BATCH)
-      if n > 0 and (o.sell_min or not store) then
+      if n > 0 then
         local sold = M.sell(fi, key, item, n, o.sell_min)
         if sold > 0 then
           local short = take(cargo, item, sold)
           if short > 0 then log("GoldRush: a train sold " .. sold .. " " .. item .. " but only " .. (sold - short) .. " could be taken") end
           S.forget(fi, item, sold - short)
+          visit.sold[item] = true
           traded = true
         end
       end
-    elseif o.buy and (o.buy_max or not store) then
-      -- Coal goes to the tender first, then to the boxcars up to the quantity asked for.
+    end
+    if o.buy and (o.buy_max or not store) then
+      -- Coal goes to the tender first, then to the boxcars up to the quantity asked for. The
+      -- tender is never sold out of, so filling it is no buying back.
       local fuel = (item == "coal") and room(tenders, item) or 0
-      local freight = math.min(math.max(0, (o.buy_qty or 0) - count(cargo, item)), room(cargo, item))
+      local freight = visit.sold[item] and 0 or math.min(math.max(0, (o.buy_qty or 0) - count(cargo, item)), room(cargo, item))
       local n = math.min(C.DOCK_BATCH, fuel + freight)
       if n > 0 then
         local bought = M.buy(fi, key, item, n, o.buy_max)
         if bought > 0 then
-          local left = (fuel > 0) and put(tenders, item, math.min(bought, fuel)) or 0
-          put(cargo, item, bought - math.min(bought, fuel) + left)
+          local for_tender = math.min(bought, fuel)
+          local left = (for_tender > 0) and put(tenders, item, for_tender) or 0
+          local for_cargo = bought - for_tender + left
+          if for_cargo > 0 then
+            put(cargo, item, for_cargo)
+            visit.bought[item] = true
+          end
           traded = true
         end
       end
@@ -129,7 +145,8 @@ function D.process()
       storage.docked[id] = nil
     else
       local fi = train.front_stock.force.index
-      if trade(train, fi, key) then
+      d.visit = d.visit or {}   -- a record from before 0.8.1 has none
+      if trade(train, fi, key, d.visit) then
         d.last = game.tick
         changed[fi] = true
         local owner = M.owner(key)

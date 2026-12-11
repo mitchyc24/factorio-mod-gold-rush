@@ -165,14 +165,20 @@ local function price_text(p) return p and ("$" .. money(p)) or "—" end
 
 -- Standing orders -------------------------------------------------------------------------------
 
--- What an order says, in a few words: "Sell, $12.00 or more", "Buy up to 200, $4.00 or less".
+-- What an order says, in a few words: "Sell, $12.00 or more", "Buy up to 200, $4.00 or less",
+-- or both of them where the order does both.
 local function order_text(item, o)
   if not (o and (o.sell or o.buy)) then return "—" end
+  local sells, buys
   if o.sell then
-    return o.sell_min and {"", {"gold-rush.order-sells"}, {"gold-rush.order-at-least", money(o.sell_min)}} or {"gold-rush.order-sells"}
+    sells = o.sell_min and {"", {"gold-rush.order-sells"}, {"gold-rush.order-at-least", money(o.sell_min)}} or {"gold-rush.order-sells"}
   end
-  local what = ((o.buy_qty or 0) == 0 and item == "coal") and {"gold-rush.order-buys-fuel"} or {"gold-rush.order-buys", tostring(o.buy_qty or 0)}
-  return o.buy_max and {"", what, {"gold-rush.order-at-most", money(o.buy_max)}} or what
+  if o.buy then
+    local what = ((o.buy_qty or 0) == 0 and item == "coal") and {"gold-rush.order-buys-fuel"} or {"gold-rush.order-buys", tostring(o.buy_qty or 0)}
+    buys = o.buy_max and {"", what, {"gold-rush.order-at-most", money(o.buy_max)}} or what
+  end
+  if sells and buys then return {"gold-rush.order-both", sells, buys} end
+  return sells or buys
 end
 
 -- The orders for one market as a table, or the company's orders for everywhere (key =

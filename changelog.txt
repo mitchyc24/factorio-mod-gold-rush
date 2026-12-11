@@ -1,4 +1,14 @@
 ---------------------------------------------------------------------------------------------------
+Version: 0.8.1
+Date: 2026-12-11
+  Breaking changes:
+    - None. A game saved with 0.8.0 loads and plays as before, except that a standing order with both boxes ticked now buys as well as sells.
+  Bugfixes:
+    - A standing order with both Sell and Buy ticked only ever sold: the train never bought, whatever the price. A train now does both on such an order. It sells where the price meets the order's minimum and buys where the price is within its maximum, so one order for everywhere can carry a good from the towns that sell it cheap to the towns that pay well for it.
+  Changes:
+    - At any one stop a train does not buy back what it has sold there, nor sell what it has bought there, so an order with no price limits cannot pass the same goods back and forth. Coal for the tender is still bought where freight coal is sold.
+    - The Everywhere column beside a town's orders says both halves of an order that sells and buys.
+---------------------------------------------------------------------------------------------------
 Version: 0.8.0
 Date: 2026-12-11
   Breaking changes:
