@@ -20,7 +20,7 @@
 </head>
 <body class="public">
 <header class="bar"><div class="bar-inner">
-<a class="brand" href="index.html">Gold Rush<small>0.8.0</small></a>
+<a class="brand" href="index.html">Gold Rush<small>0.8.1</small></a>
 <nav aria-label="Pages"><a href="index.html" aria-current=page>Overview</a><a href="map.html">Map &amp; land</a><a href="towns.html">Towns</a><a href="market.html">Market</a><a href="trains.html">Trains</a><a href="industry.html">Industry</a><a href="books.html">The books</a><a href="art.html">Art</a><a href="code.html">Code</a><a href="changelog.html">Changelog</a><a href="config-editor.html">Tuning editor</a></nav>
 <a class="get" href="https://mods.factorio.com/mod/GoldRush">Get the mod</a>
 </div></header>
@@ -28,7 +28,7 @@
 
 <section class="hero">
   <div class="hero-text">
-    <p class="eyebrow">A mod for Factorio 2.1 · beta · version 0.8.0</p>
+    <p class="eyebrow">A mod for Factorio 2.1 · beta · version 0.8.1</p>
     <h1>Gold Rush</h1>
     <p class="hero-lede">Factorio with the factory taken out and the trains left in. Start on a small gold claim, buy a steam engine, lay track between real frontier towns, and trade at prices that move with supply and demand.</p>
     <p class="hero-go"><a class="button primary" href="https://mods.factorio.com/mod/GoldRush">Get it on the mod portal</a> <a class="button" href="#start">How to start</a></p>
@@ -68,8 +68,8 @@
 <h2>How it is made</h2>
 <p>Gold Rush is my design, and I want to be open about how it is built: the code, the scripts that draw every picture, the tests and these pages are written with Claude, an AI from Anthropic, working from that design. I decide what goes in, play it, and bring back what needs fixing. The <a href="changelog.html">changelog</a> lists every change in each version and says plainly when one breaks anything from an older version.</p>
 
-<h2>Latest changes: 0.8.0 <small class="note">2026-12-11</small></h2>
-<h3>Breaking changes</h3><ul><li>None. A game saved with 0.7.2 loads and plays as before.</li></ul><h3>Features</h3><ul><li>Conveyor belts. A conveyor carries goods about your own land: from the drills to the furnaces, and from the furnaces to the siding. It can be set down only on your own claim and parcels, like everything that is not railroad.</li><li>A length of conveyor costs $3 wherever mining supplies are sold, and a smithy makes four from one iron plate and one lumber.</li><li>There is one kind of conveyor. It carries 7.5 things a second, half what the base game&#x27;s belt does. Nothing goes underground and nothing splits.</li></ul><h3>Changes</h3><ul><li>What lies on a company&#x27;s land, and what rides on its conveyors, is the company&#x27;s. What a rival picks up while standing on another company&#x27;s claim or parcel, or within reach of its conveyor, is put back where they stand.</li><li>Conveyors count towards a company&#x27;s net worth at their usual price, as its other works do.</li></ul><h3>Graphics</h3><ul><li>The conveyor is a canvas belt with leather edges and laced joints, running between timber stringers on short posts, with a wooden drum and a sill where a run starts and stops.</li></ul>
+<h2>Latest changes: 0.8.1 <small class="note">2026-12-11</small></h2>
+<h3>Breaking changes</h3><ul><li>None. A game saved with 0.8.0 loads and plays as before, except that a standing order with both boxes ticked now buys as well as sells.</li></ul><h3>Bugfixes</h3><ul><li>A standing order with both Sell and Buy ticked only ever sold: the train never bought, whatever the price. A train now does both on such an order. It sells where the price meets the order&#x27;s minimum and buys where the price is within its maximum, so one order for everywhere can carry a good from the towns that sell it cheap to the towns that pay well for it.</li></ul><h3>Changes</h3><ul><li>At any one stop a train does not buy back what it has sold there, nor sell what it has bought there, so an order with no price limits cannot pass the same goods back and forth. Coal for the tender is still bought where freight coal is sold.</li><li>The Everywhere column beside a town&#x27;s orders says both halves of an order that sells and buys.</li></ul>
 <p><a href="changelog.html">All versions</a></p>
 
 <h2>Pictures and figures to use</h2>
@@ -77,7 +77,7 @@
 <div class="table-scroll"><table class=""><thead><tr><th>File</th><th>What it is</th></tr></thead><tbody><tr><td class=name><a href="img/map-labelled.png"><code>img/map-labelled.png</code></a></td><td>The map with every town and parcel named</td></tr><tr><td class=name><a href="img/map.png"><code>img/map.png</code></a></td><td>The bare map</td></tr><tr><td class=name><a href="img/buildings-sheet.png"><code>img/buildings-sheet.png</code></a></td><td>Every building on one sheet</td></tr><tr><td class=name><a href="img/rolling-sheet.png"><code>img/rolling-sheet.png</code></a></td><td>The engines and cars, side on</td></tr><tr><td class=name><a href="img/baron.png"><code>img/baron.png</code></a></td><td>The baron: standing, running, swinging a pick</td></tr><tr><td class=name><a href="img/wildlife.png"><code>img/wildlife.png</code></a></td><td>Buffalo, wild horses and a hawk</td></tr><tr><td class=name><a href="img/scenery.png"><code>img/scenery.png</code></a></td><td>What grows on the range</td></tr><tr><td class=name><a href="img/night.jpg"><code>img/night.jpg</code></a></td><td>A town after dark</td></tr><tr><td class=name><a href="img/thumbnail.png"><code>img/thumbnail.png</code></a></td><td>The mod&#x27;s thumbnail</td></tr><tr><td class=name><a href="data/facts.json"><code>data/facts.json</code></a></td><td>Every figure in these pages, for other tools to read</td></tr></tbody></table></div>
 
 </main>
-<footer>Gold Rush 0.8.0 for Factorio 2.1 · by neo2488 · MIT licence ·
+<footer>Gold Rush 0.8.1 for Factorio 2.1 · by neo2488 · MIT licence ·
 <a href="https://mods.factorio.com/mod/GoldRush">mod portal</a> · <a href="https://mods.factorio.com/mod/GoldRush/discussion">questions and reports</a><br>
 These pages are written by a script from the mod's own files, so the figures are the ones the game uses. Map data: Natural Earth (public domain).
 A fan-made mod: not made or endorsed by Wube Software, the makers of Factorio.</footer>

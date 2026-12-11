@@ -1009,6 +1009,50 @@ local function train_setup()
   call("set_order", storage.a, "scranton", "coal", {buy = false, buy_qty = 0, skip = false})
   call("set_order", storage.a, "everywhere", "coal", {sell = false})
   check("with no order anywhere a train has no business", call("order_at", storage.a, "scranton", "coal") == nil and call("train_trade", e1.train, storage.a, "scranton") == false)
+  -- one order that sells and buys: buy where the good is cheap, sell where it is dear
+  local dyn = "cliff-explosives"
+  local function dyn_on() return bx.get_item_count(dyn) end
+  reset_balance(storage.a, 5000)
+  call("add_treasury", "deadwood", 5000)
+  local cheap, dear = call("get_town", "denver").goods[dyn], call("get_town", "deadwood").goods[dyn]
+  local buy_max = cheap.ask + 4
+  local sell_min = buy_max + 5
+  call("set_order", storage.a, "everywhere", dyn, {sell = true, sell_min = sell_min, buy = true, buy_max = buy_max, buy_qty = 10})
+  bx.insert{name = dyn, count = 2}
+  local b1, v1 = call("train_trade", e1.train, storage.a, "denver", {})
+  check("an order that sells and buys buys where the price is within its maximum", dear.bid > sell_min + 5 and b1 == true and dyn_on() == 10
+    and v1.bought[dyn] == true and v1.sold[dyn] == nil,
+    "ask " .. f(cheap.ask) .. ", bid there " .. f(dear.bid) .. ", limits " .. f(buy_max) .. " and " .. f(sell_min) .. ", traded " .. tostring(b1) .. ", carries " .. dyn_on())
+  check("and has no more business there once it carries what was asked for", call("train_trade", e1.train, storage.a, "denver", v1) == false and dyn_on() == 10, "carries " .. dyn_on())
+  local b2, v2 = call("train_trade", e1.train, storage.a, "deadwood", {})
+  check("and sells where the price meets its minimum", b2 == true and dyn_on() == 0 and v2.sold[dyn] == true and v2.bought[dyn] == nil,
+    "traded " .. tostring(b2) .. ", carries " .. dyn_on() .. ", bid now " .. f(call("get_town", "deadwood").goods[dyn].bid))
+  check("and does not buy it back there", call("train_trade", e1.train, storage.a, "deadwood", v2) == false and dyn_on() == 0, "carries " .. dyn_on())
+  -- with no limits at all, the same crates must not go back and forth at one stop
+  call("set_order", storage.a, "everywhere", dyn, {sell_min = false, buy_max = false})
+  bx.insert{name = dyn, count = 6}
+  local c1, w1 = call("train_trade", e1.train, storage.a, "denver", {})
+  local sold_first = dyn_on()
+  local c2 = call("train_trade", e1.train, storage.a, "denver", w1)
+  check("an order with no limits sells what the train brought and does not buy it back at that stop", c1 == true and sold_first == 0 and c2 == false and dyn_on() == 0,
+    "after one round " .. sold_first .. ", after two " .. dyn_on() .. ", second round traded " .. tostring(c2))
+  local c3, w3 = call("train_trade", e1.train, storage.a, "denver", {})
+  local c4 = call("train_trade", e1.train, storage.a, "denver", w3)
+  check("and what it buys at a stop it does not sell there", c3 == true and c4 == false and dyn_on() == 10, "carries " .. dyn_on() .. ", second round traded " .. tostring(c4))
+  -- coal: selling freight doesn't stop the tender being filled, and filling it doesn't stop the selling
+  bx.remove_item{name = dyn, count = 10}
+  call("set_order", storage.a, "everywhere", dyn, {sell = false, buy = false, buy_qty = 0})
+  local coal_box, coal_tender = bx.get_item_count("coal"), tn.get_item_count("coal")
+  call("set_order", storage.a, "scranton", "coal", {sell = true, buy = true, buy_qty = 0})
+  local k1, x1 = call("train_trade", e1.train, storage.a, "scranton", {})
+  local box1, tender1 = bx.get_item_count("coal"), tn.get_item_count("coal")
+  bx.insert{name = "coal", count = 15}
+  call("train_trade", e1.train, storage.a, "scranton", x1)
+  check("a coal order that sells and buys sells the freight and fills the tender, round after round", k1 == true and coal_box == 20 and box1 == 0
+    and tender1 == coal_tender + 40 and x1.sold["coal"] == true and x1.bought["coal"] == nil
+    and bx.get_item_count("coal") == 0 and tn.get_item_count("coal") == coal_tender + 80,
+    "boxcar " .. coal_box .. ", " .. box1 .. ", " .. bx.get_item_count("coal") .. "; tender " .. coal_tender .. ", " .. tender1 .. ", " .. tn.get_item_count("coal"))
+  call("set_order", storage.a, "scranton", "coal", {sell = false, buy = false, buy_qty = 0})
   reset_balance(storage.a, bal0)
   -- picking an engine up doesn't fill its tank
   call("set_water", e1, 123)

@@ -553,6 +553,31 @@
    "sections": [
     {
      "items": [
+      "None. A game saved with 0.8.0 loads and plays as before, except that a standing order with both boxes ticked now buys as well as sells."
+     ],
+     "title": "Breaking changes"
+    },
+    {
+     "items": [
+      "A standing order with both Sell and Buy ticked only ever sold: the train never bought, whatever the price. A train now does both on such an order. It sells where the price meets the order's minimum and buys where the price is within its maximum, so one order for everywhere can carry a good from the towns that sell it cheap to the towns that pay well for it."
+     ],
+     "title": "Bugfixes"
+    },
+    {
+     "items": [
+      "At any one stop a train does not buy back what it has sold there, nor sell what it has bought there, so an order with no price limits cannot pass the same goods back and forth. Coal for the tender is still bought where freight coal is sold.",
+      "The Everywhere column beside a town's orders says both halves of an order that sells and buys."
+     ],
+     "title": "Changes"
+    }
+   ],
+   "version": "0.8.1"
+  },
+  {
+   "date": "2026-12-11",
+   "sections": [
+    {
+     "items": [
       "None. A game saved with 0.7.2 loads and plays as before."
      ],
      "title": "Breaking changes"
@@ -6508,8 +6533,8 @@
   "goods": 38,
   "icons": 35,
   "kinds": 8,
-  "locale_keys": 442,
-  "messages": 323,
+  "locale_keys": 443,
+  "messages": 324,
   "ore_parcels": 62,
   "parcels": 76,
   "parcels_by_kind": {
@@ -10756,7 +10781,7 @@
   "homepage": "https://goldrush-factorio.netlify.app",
   "name": "GoldRush",
   "title": "Gold Rush",
-  "version": "0.8.0"
+  "version": "0.8.1"
  },
  "kinds": {
   "boomtown": {
@@ -18702,26 +18727,26 @@
    "note": ""
   },
   {
-   "args": "train, force_index, key",
-   "group": "The bank",
+   "args": "train, force_index, key, visit",
+   "group": "visit is what the train has already sold and bought at this stop: it comes back filled in,",
    "name": "train_trade",
-   "note": ""
+   "note": "to be handed to the next round."
   },
   {
    "args": "entity",
-   "group": "The bank",
+   "group": "visit is what the train has already sold and bought at this stop: it comes back filled in,",
    "name": "engine_mined",
    "note": ""
   },
   {
    "args": "force_index",
-   "group": "The bank",
+   "group": "visit is what the train has already sold and bought at this stop: it comes back filled in,",
    "name": "net_worth",
    "note": ""
   },
   {
    "args": "",
-   "group": "The bank",
+   "group": "visit is what the train has already sold and bought at this stop: it comes back filled in,",
    "name": "ranking",
    "note": ""
   },

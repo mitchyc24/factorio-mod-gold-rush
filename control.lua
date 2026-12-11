@@ -663,7 +663,12 @@ remote.add_interface("GoldRush", {
   age_ways = function(train_ids) T.age_ways(train_ids) end,
   standing = function(train_id) return storage.standing[train_id] end,
   on_built = function(entity) return Land.on_built({entity = entity}) end,
-  train_trade = function(train, force_index, key) return D.trade(train, force_index, key) end,
+  -- visit is what the train has already sold and bought at this stop: it comes back filled in,
+  -- to be handed to the next round.
+  train_trade = function(train, force_index, key, visit)
+    visit = visit or {}
+    return D.trade(train, force_index, key, visit), visit
+  end,
   engine_mined = function(entity) S.on_mined(entity, nil) end,
   net_worth = function(force_index) return F.net_worth(force_index) end,
   ranking = function() F.update_net_worth(); return F.ranking() end,

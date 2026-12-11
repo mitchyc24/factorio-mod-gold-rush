@@ -334,3 +334,17 @@ Implemented since your first test (for reference):
         "Those goods are another company's" and see them put back. I could only test the rule
         itself, not the key press;
       - it still makes the base game's belt hum. Say if that should be another sound, or none.
+
+
+    VERSION 0.8.1 — standing orders that sell and buy (Dec 11)
+    - Reported: an order for everywhere to buy dynamite at $30 or less and sell it at $45 or
+      more never bought, at San Francisco or Sacramento where it cost about $21.
+    - Cause: with both boxes ticked the train only ever tried the sale. Coal and gold bars
+      looked right because only their selling half was wanted.
+    - Now a train does both: sells where the price meets the minimum, buys where it is within
+      the maximum. At one stop it never buys back what it sold there, nor sells what it bought.
+    - Checked without a window, on a train and two towns: it buys at Denver, has no more
+      business there, sells at Deadwood, and does not churn with no limits set.
+    - Please check in your game: load the save again, send the train to San Francisco on its
+      schedule (not driven by hand: a train trades only when it stops at the platform on
+      automatic), and it should take on dynamite up to the 100 you asked for.
