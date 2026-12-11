@@ -17,13 +17,13 @@ In the game (`mods/gr-test/control.lua`): the map (coastline, sea, mountains, to
 parcels and their ore or timber, no stray ore, lakes or biters), companies and claims, the price model
 (including that buying and selling straight back never pays), the bank, loans and interest,
 debts (set-off between two companies, a ring of debts), land rules, parcel sales (at the price
-shown), land tax, resale and abandonment, tolls, running dry and watering, the tender (never
+shown), land tax, resale and abandonment (the owner standing on the land), tolls, running dry and watering, the tender (never
 sold as cargo, filled by a coal order), engine classes (weight, tank, thirst, top speed, paint,
 water kept when an engine is picked up), where rolling stock, signals and stations may be put,
-a rival's car or engine coupled on (parted, schedule kept), demurrage (on a
+a rival's car or engine coupled on (parted, schedule kept, a train group's schedule left alone), demurrage (on a
 line, across a line, on a spur joined to a line with no signal, right of way), stray signals, station names and name boards (one in every town, beside no track), towns
 (a landmark of its kind in each, nothing standing on anything else, an older game's towns
-rebuilt), claims keeping clear of
+rebuilt, a town added to a running game, but not on top of a company's track), claims keeping clear of
 built land but not of ghosts, town stations (track, signals, one train at
 a time, dues, jams), trains trading at a town and at a rival's freight depot, depot price lists
 (sliding prices, no free goods, reset on change of owner, orders needing a limit), the
@@ -36,7 +36,7 @@ in parts, a train left on a town's track); and the scenery and wildlife (each pa
 country where it is on the map and growing its own plants, nothing scattered over a town, a
 claim or a parcel, nothing of it in the way of a building, cleared when built over; a telegraph
 pole every 16 tiles beside straight track, wired from end to end, shared by two tracks side by
-side, gone with its rail, none on a town's track, the map setting; street lamps in every town;
+side, gone with its rail, none on a town's track, none on another surface, the map setting; street lamps in every town;
 an older save dressed, strung and lit once; the redrawn drill, furnace, chest and track
 unchanged in what they do; a herd that blocks no building and no track, cannot be hurt, runs
 from what frightens it, settles again and is taken away when nobody is near; the hawk and the
@@ -53,7 +53,7 @@ town's trading window on every tab, trades by hand, sets orders, uses the bank a
 the depot price list, a rival's depot, the train panel and every ledger tab, collects a towed
 train from a town's yard, tows one from the ledger, and presses every control once. It also checks that a typed number waits until the typing stops, that an absurd
 number is ignored, that a store's price which has got worse can't be traded on until it has
-been shown a while, and that a deed is never sold at a price or by a seller the window didn't
+been shown a while, nor a batch while a change to how the price slides is new, and that a deed is never sold at a price or by a seller the window didn't
 show. It cannot tell how a window looks.
 
 - `mods/gr-test/guispec.lua` is generated from the game's `doc-html/runtime-api.json` by

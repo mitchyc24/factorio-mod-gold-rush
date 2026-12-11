@@ -54,6 +54,16 @@ script.on_configuration_changed(function()
     if storage.station_hand == "left" then game.print({"gold-rush.ports-turn"}) end
   end
   if left > 0 then game.print({"gold-rush.ports-left", tostring(left)}) end
+  -- Towns that this version of the mod adds to the map (after the stations, so that a new
+  -- town's trains run the way the game's other towns' do).
+  local towns, waiting = W.add_missing_towns()
+  local function names(ids)
+    local out = {}
+    for _, id in ipairs(ids) do out[#out + 1] = C.TOWN_BY_ID[id].name end
+    return table.concat(out, ", ")
+  end
+  if #towns > 0 then game.print({"gold-rush.towns-added", tostring(#towns), names(towns)}) end
+  if #waiting > 0 then game.print({"gold-rush.towns-waiting", names(waiting)}) end
   -- Land that this version of the mod adds to the map.
   local added = W.add_missing_parcels()
   if #added > 0 then game.print({"gold-rush.parcels-added", tostring(#added)}) end
@@ -617,6 +627,23 @@ remote.add_interface("GoldRush", {
   holding_at = function(position) return Land.holding_at(position) end,
   add_missing_parcels = function() return W.add_missing_parcels() end,
   forget_parcel = function(parcel_id) storage.parcels[parcel_id] = nil end,   -- for testing a save from an older version
+  add_missing_towns = function()
+    local added, waiting = W.add_missing_towns()
+    return {added = added, waiting = waiting}
+  end,
+  -- For testing a save from a version without this town: everything of it is taken off the
+  -- map, its companies' name boards with it, and only its prices and treasury are kept.
+  forget_town = function(town_id)
+    local town = storage.towns[town_id]
+    local surf, pos, r = game.surfaces[town.surface_index], town.position, St.reach()
+    for _, e in pairs(surf.find_entities_filtered{area = {{pos.x - r, pos.y - r}, {pos.x + r, pos.y + r}}}) do
+      if e.valid and e.type ~= "character" and e.type ~= "resource" and (e.force.name == "neutral" or e.name == "gr-name-board") then
+        if e.unit_number then storage.stop_town[e.unit_number] = nil; storage.post_town[e.unit_number] = nil end
+        e.destroy()
+      end
+    end
+    town.position, town.stop, town.post, town.ports, town.ends = nil, nil, nil, nil, nil
+  end,
   -- Towing
   standing_for = function(force_index)
     local out = {}
@@ -637,7 +664,7 @@ remote.add_interface("GoldRush", {
   region = function(x, y) return (Geo.region(x, y)) end,
   dress_chunk = function(cx, cy, careful) return Sc.dress(game.surfaces[1], cx, cy, careful) end,
   scenery_upgrade = function(forget)
-    if forget then storage.scenery.caught_up, storage.scenery.strung, storage.scenery.lit = nil, nil, nil end
+    if forget then storage.scenery.caught_up, storage.scenery.strung, storage.scenery.lit, storage.scenery.home_only = nil, nil, nil, nil end
     local chunks, poles, lamps = Sc.upgrade()
     return {chunks = chunks, poles = poles, lamps = lamps}
   end,

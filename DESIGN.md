@@ -74,6 +74,8 @@ Nothing is seeded or random: every game has the same map.
   either has changed since, nothing is sold.
 - **Abandonment** — a parcel whose ore is mined out (or whose timber is all felled) and which has
   been cleared of everything its owner built becomes open range for good, and its tax stops.
+  A person is not something built: the company's own players standing on a parcel don't stop
+  it being handed back or becoming open range.
 - **Trees belong to the land.** Trees on a claim or a parcel can be felled only by whoever holds
   it, and by nobody while a parcel is unsold: a tree anyone else fells by hand is put back and
   they get no wood. Trees on the open range are anyone's.
@@ -87,6 +89,9 @@ Nothing is seeded or random: every game has the same map.
   company lays track past it.
 - **A train is one company's.** Cars of two companies that get coupled together are parted
   again at once, and the train that was coupled on to keeps its schedule and goes on running.
+  A train of a train group goes back to its group; one that was in none leaves any group the
+  coupling put it in before its schedule is put back, so a group's schedule, shared by all its
+  trains, is never rewritten with another train's.
 - **Couplings.** A train driven by hand up to an engine or car of its own company at 32 km/h or
   less couples on to it. The game will couple two cars whose centres are 8 tiles apart or less
   and then draws them to 7, and a train that strikes a car stops with them 5 apart, so the
@@ -241,6 +246,9 @@ Nothing is seeded or random: every game has the same map.
   stock under a sliding price, so two rules protect the visitor. A standing order only runs at a
   store if it names its price limit. And a hand trade is only made at a price the window has
   shown: not one that has got worse since, nor one that got worse in the last two seconds. A
+  batch of ten or a hundred is priced one at a time as a sliding price moves, so it also waits
+  for two seconds after the owner sets a price sliding, stops it, or changes the "up to" amount
+  it slides from: that changes what a batch costs even where the price of one is the same. A
   price of nothing counts as no price, and a sliding price never slides below a cent. A depot
   sold with its land starts again with an empty price list.
 - **Sliding prices** (the owner's choice, per good): the two prices move with the depot's stock
@@ -376,7 +384,8 @@ map generator makes are not touched (wood is a trade good).
   street lamps come on in front of each row of buildings, and the lighthouse shows a light. A
   piano plays in the saloon, the sounder clicks in the telegraph office, and the church bell
   rings three strokes at noon.
-- *The line.* A telegraph pole stands every 16 tiles beside the straight track a company lays,
+- *The line.* A telegraph pole stands every 16 tiles beside the straight track a company lays
+  on the map (not on another planet or a space platform, where a game with the expansion has any),
   strung with wire to the next; take up the rail and its pole goes with it. Engines chuff in
   time with their work, simmer when standing, and whistle as they pull out of a station.
 - *Wildlife.* Herds of buffalo on the plains and wild horses in the West, with their young. A
@@ -489,6 +498,12 @@ Per-force data and deterministic scripting are in place from step 1.
   and Mexico City are built of adobe round a mission church. Boomtowns, ports, railroad and forge
   towns are paved all over; the rest stand on bare earth with paved streets. A game begun under
   an older version has its towns rebuilt when it is loaded (`W.refit_towns`, `C.TOWN_PLAN`).
+  A town that a later version adds to the map is built in such a game as it would have been at
+  the start, with its station turned the way the game's others run, a name board for every
+  company and a tag on every map (`W.add_missing_towns`). It is built only where nothing a
+  company has built stands and no claim or parcel lies, since a town clears its ground; until
+  then everyone is told it waits, and it is tried again whenever the game is loaded after a
+  change of mods.
 - **Companies** — every player gets their own force, a 48×48 claim in the gold field (the nearest free spot to
   the first claim) with a 3×10 gold vein and scattered rocks, and a spawn
   point there. Companies are at cease-fire with each other.
