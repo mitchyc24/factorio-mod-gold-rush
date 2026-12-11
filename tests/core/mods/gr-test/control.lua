@@ -462,7 +462,8 @@ local function store_checks()
   local d = call("get_depot", depot)
   check("a depot with no station can't be called at", d ~= nil and d.owner == e and d.station == nil)
   surf.create_entity{name = "straight-rail", position = {rx, ry}, direction = defines.direction.east, force = game.forces[e]}
-  local stop = surf.create_entity{name = "train-stop", position = {rx, ry + 2}, direction = defines.direction.east, force = game.forces[e]}
+  -- (built as a player builds it, with the event: the mod looks for a store's station again when one is built)
+  local stop = surf.create_entity{name = "train-stop", position = {rx, ry + 2}, direction = defines.direction.east, force = game.forces[e], raise_built = true}
   stop.backer_name = "Erin's Store"
   d = call("get_depot", depot)
   check("its company's nearest station serves it", d.station_name == "Erin's Store" and call("market_of_stop", stop) == d.key, tostring(d.station_name))
@@ -1227,6 +1228,34 @@ local function train_rule_checks()
   if first and first.valid then first.destroy() end
   call("demurrage")
 
+  -- Carol joins a spur of her own to Alice's line with no signal between, and leaves a car on
+  -- it: no rail of Alice's is under the car or beside it, but it holds her line at red
+  local main = surf.find_entities_filtered{type = "straight-rail", position = {-81, y}}[1]
+  local re = rail_end(main, east)
+  local spur = {extend(surf, re, 1, c)}
+  for i = 2, 9 do spur[i] = spur[i - 1] and extend(surf, re, 0, c) end
+  local parked = spur[9] and surf.create_entity{name = "cargo-wagon", position = spur[7].position, force = c, raise_built = true}
+  local clear = parked ~= nil and parked.valid
+  if clear then
+    for _, r in pairs(parked.train.get_rails()) do clear = clear and r.force == c end
+    for _, r in pairs(surf.find_entities_filtered{type = "straight-rail", force = a, area = parked.bounding_box}) do clear = false end
+  end
+  call("demurrage")
+  st = parked and parked.valid and call("standing", parked.train.id)
+  check("a car on a spur joined to an older line with no signal is in that line's way", clear and st ~= nil and st.owner == storage.a,
+    (spur[9] and "spur laid" or "no spur") .. ", on its own rails " .. tostring(clear) .. ", " .. (st and ("owner " .. tostring(st.owner)) or "not standing"))
+  -- with a signal where the spur leaves the line, the car is in a block of its own
+  local spot = spur[3] and spur[3].get_rail_end(defines.rail_direction.front).out_signal_location
+  local lamp = spot and surf.create_entity{name = "rail-signal", position = spot.position, direction = spot.direction, force = c, raise_built = true}
+  call("demurrage")
+  st = parked and parked.valid and call("standing", parked.train.id)
+  check("and behind a signal it is in nobody's way", lamp ~= nil and lamp.valid and clear and not st,
+    (lamp and "signalled" or "no signal") .. ", " .. (st and ("owner " .. tostring(st.owner)) or "not standing"))
+  if parked and parked.valid then parked.destroy() end
+  if lamp and lamp.valid then lamp.destroy{raise_destroy = true} end
+  for _, r in pairs(spur) do if r and r.valid then r.destroy{raise_destroy = true} end end
+  call("demurrage")
+
   -- Carol's signal is left standing beside no track of hers; Alice lays track there
   local rail = surf.find_entities_filtered{type = "straight-rail", position = {21, y}}[1]
   local slot = rail.get_rail_end(defines.rail_direction.front).out_signal_location
@@ -1236,8 +1265,20 @@ local function train_rule_checks()
   local c0 = call("get_balance", storage.c)
   rail = surf.create_entity{name = "straight-rail", position = {21, y}, direction = east, force = a}
   local gone = call("on_built", rail)
-  check("a stray signal goes when someone else lays track past it, and is paid for", stands and #gone == 1 and gone[1].owner == storage.c and not stray.valid
-    and near(call("get_balance", storage.c) - c0, 10) and rail.valid, tostring(stands) .. ", " .. #gone .. " taken down")
+  -- The signal itself is handed back in the nearest town's yard: paying its price for it made money
+  local back = 0
+  local yard_town = gone[1] and gone[1].town
+  for _, it in ipairs((yard_town and call("yard", storage.c, yard_town)) or {}) do
+    if it.name == "rail-signal" then back = back + it.count end
+  end
+  check("a stray signal goes when someone else lays track past it, and waits for its owner in a yard", stands and #gone == 1 and gone[1].owner == storage.c and not stray.valid
+    and back == 1 and near(call("get_balance", storage.c) - c0, 0) and rail.valid,
+    tostring(stands) .. ", " .. #gone .. " taken down, " .. back .. " in the yard, balance " .. (call("get_balance", storage.c) - c0))
+  if yard_town then
+    local takeaway = game.create_inventory(4)
+    call("collect_yard", storage.c, yard_town, takeaway)
+    takeaway.destroy()
+  end
   reset_balance(storage.c, c0)
   -- but a signal on its owner's own track stays when a rival builds beside it
   local theirs = surf.find_entities_filtered{type = "straight-rail", position = {-41, y + 4}}[1]

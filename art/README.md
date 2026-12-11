@@ -9,7 +9,7 @@ They need Python 3 with pycairo and Pillow; `make_sound.py` also needs ffmpeg, a
   `graphics/sprites.lua`.
   - Town life: a window drawn lit (`window`, `glow`) and a chimney top (`mark_stack`) are noted
     as the building is drawn. Each building with lit windows gets a `-glow` picture of the
-    windows alone, which the game draws unlit by the night, and its entry says where its smoke
+    windows alone, cut to the box around them, which the game draws unlit by the night, and its entry says where its smoke
     rises and where its light falls. The same goes for the buildings in `make_towns.py`.
 - `make_towns.py` — the towns. It draws 38 more buildings in the same style (hotels, shops,
   church, stable, depot, tents, and a landmark for each kind of town such as the mine head, the
@@ -26,7 +26,8 @@ They need Python 3 with pycairo and Pillow; `make_sound.py` also needs ffmpeg, a
   the American 4-4-0, `switcher`, `consolidation`, `mastodon`), the `tender`, the `boxcar`, the
   `ore-car` and the `express-car`.
   For each it writes the body, a paint mask, a shadow and an icon, and lists them in
-  `graphics/rolling-stock.lua`. With names it redraws only those.
+  `graphics/rolling-stock.lua`. With names it redraws only those. The shadow is drawn full size
+  and kept at half the size (one file), which the game draws at scale 1.
   - An engine is one call to `engine(...)` with its wheel arrangement, boiler, cab, smokestack
     and so on, so a new class is a few lines.
   - Colours made with `P(...)` or `paints(...)` are paint: black in the body sheet, white in the
@@ -52,7 +53,9 @@ They need Python 3 with pycairo and Pillow; `make_sound.py` also needs ffmpeg, a
   says where the drill's and furnace's smoke comes out.
 - `wildlife.py [look DIR]` — buffalo and wild horses (two coats), each grazing (a four-beat
   walk, head down) and running (a gallop, head up) from 16 sides, 8 pictures a stride, with
-  shadows; and the hawk from above. An animal is a table of numbers (`BUFFALO`, `HORSE`: the
+  shadows; and the hawk from above. The two horse coats share one set of pictures drawn in a
+  grey coat, which the game tints (`horse-bay-tint`, `horse-dun-tint`), and the shadows are kept
+  at half the size. An animal is a table of numbers (`BUFFALO`, `HORSE`: the
   rings of its body, where its legs join, how long they are) and `pose` says where its feet are
   at each moment; the legs bend themselves to reach. Writes `graphics/entity/wildlife/` and
   `graphics/wildlife.lua`, which also gives the distance each animal covers in one picture, so

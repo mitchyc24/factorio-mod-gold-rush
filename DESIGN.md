@@ -82,7 +82,8 @@ Nothing is seeded or random: every game has the same map.
 - **Track belongs to its builder.** Nobody else can remove it. Signals, stations, engines and
   cars can only be put on your own track: a rival's signal could stop a line dead, and a car left
   on it would block it. Trains still run over anyone's track, for the toll. A signal or station
-  left standing beside no track of its owner's is taken down, and paid for, when another
+  left standing beside no track of its owner's is taken down, and handed back to its owner at the
+  trading post of the nearest town (as a towed train is), when another
   company lays track past it.
 - **A train is one company's.** Cars of two companies that get coupled together are parted
   again at once, and the train that was coupled on to keeps its schedule and goes on running.
@@ -594,10 +595,23 @@ Per-force data and deterministic scripting are in place from step 1.
   sends the homepage, the summary and the long description (`tools/portal-description.md`),
   `python3 tools/portal.py pictures` makes and uploads the gallery pictures, and
   `python3 tools/portal.py show` says what differs. After a release, deploy `site/` again too.
-- **Tests** — `tests/core/run.sh 78100` runs 356 headless checks over about 22 game minutes.
+- **Tests** — `tests/core/run.sh 78100` runs 358 headless checks over about 22 game minutes.
   That includes a stand-in player that opens every window and uses every control, checked against
   the game's own API description, plus static checks of the locale file, the picture sizes and the documentation
   (see `tests/core/README.md`).
+- **Speed** — the game is to hold 60 updates a second however many companies and trains it
+  has, so nothing the scripts do every second may grow with the number of things standing
+  still. Three rules keep it so. Only trains that are moving, or inside a town's station, are
+  looked at every few ticks (water, tolls, dues); the game itself picks out the moving ones.
+  What takes a search of the map to find out (whose way a standing train is in, the water
+  towers beside a standing engine, which store a station serves) is found once and kept until
+  the train moves or something of that kind is built, taken away or changes hands; each is
+  looked for afresh every so often all the same, for the sake of scripts that build without
+  raising an event, and the things kept take turns at that. And each once-a-second job has a
+  tick of the second to itself, with the players' windows taking turns, so no tick does a
+  second's work at once. A table in a window corrects the cells that have changed; it is put up
+  again only when its rows change. `tests/perf/run.sh` times a busy game tick by tick (208
+  trains; see `tests/perf/README.md` for the figures).
 
 Not built yet: circuit-driven store prices, the telegraph as a rule (section 11), a still
 (whiskey is only traded), shared companies, a water fee setting per tower, an ending, a custom

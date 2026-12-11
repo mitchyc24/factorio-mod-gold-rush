@@ -15,6 +15,7 @@ half see-through (it does both, depending on where the colour came from).
 """
 import math, os
 import cairo
+from PIL import Image
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "graphics", "entity")
@@ -557,7 +558,9 @@ def draw_shadow(c, model, orient, ox, oy):
     c.paint_with_alpha(0.5)
 
 
-def sheets(name, model, fw, fh, ox, oy, line, lines, kind="body"):
+def sheets(name, model, fw, fh, ox, oy, line, lines, kind="body", half=False):
+    """With half, each file is drawn full size and saved at half the size (an exact 2x2 average),
+    for the game to draw at scale 1: a soft shadow loses nothing and takes a quarter of the memory."""
     per_file = line * lines
     files = []
     for start in range(0, DIRECTIONS, per_file):
@@ -575,10 +578,17 @@ def sheets(name, model, fw, fh, ox, oy, line, lines, kind="body"):
                 draw_frame(c, model, i / DIRECTIONS, ox, oy, mode=kind)
             c.restore()
         rel = f"entity/{name}-{len(files) + 1}.png"
-        surf.write_to_png(os.path.join(ROOT, "graphics", rel))
+        if half:
+            surf.flush()
+            im = Image.frombuffer("RGBa", (surf.get_width(), surf.get_height()), bytes(surf.get_data()), "raw", "BGRa",
+                                  surf.get_stride(), 1)
+            im.reduce(2).convert("RGBA").save(os.path.join(ROOT, "graphics", rel), optimize=True)
+        else:
+            surf.write_to_png(os.path.join(ROOT, "graphics", rel))
         files.append(rel)
-    return dict(files=files, width=fw, height=fh, line_length=line, lines_per_file=lines, direction_count=DIRECTIONS,
-                shift=((fw / 2 - ox) / TILE, (fh / 2 - oy) / TILE))
+    k = 2 if half else 1
+    return dict(files=files, width=fw // k, height=fh // k, line_length=line, lines_per_file=lines, direction_count=DIRECTIONS,
+                shift=((fw / 2 - ox) / TILE, (fh / 2 - oy) / TILE), scale=0.5 * k)
 
 
 def icon(name, model):
@@ -608,7 +618,7 @@ def entry(key, m):
     files = ", ".join(f'"__GoldRush__/graphics/{f}"' for f in m["files"])
     return (f'  ["{key}"] = {{filenames = {{{files}}}, width = {m["width"]}, height = {m["height"]}, '
             f'line_length = {m["line_length"]}, lines_per_file = {m["lines_per_file"]}, direction_count = {m["direction_count"]}, '
-            f'shift = {{{m["shift"][0]:.4f}, {m["shift"][1]:.4f}}}, scale = 0.5}},')
+            f'shift = {{{m["shift"][0]:.4f}, {m["shift"][1]:.4f}}}, scale = {m.get("scale", 0.5):g}}},')
 
 
 def main():
@@ -622,15 +632,15 @@ def main():
         if not only or name in only:
             body = sheets(name, model, 480, 448, 240, 262, 8, 4)
             mask = sheets(name + "-mask", model, 480, 448, 240, 262, 8, 4, kind="mask")
-            shadow = sheets(name + "-shadow", model, 608, 384, 240, 192, 4, 4, kind="shadow")
+            shadow = sheets(name + "-shadow", model, 608, 384, 240, 192, 8, 8, kind="shadow", half=True)
             icon(name, model)
             print("rendered", name)
         else:   # sizes only; the files are already there
             body = dict(files=[f"entity/{name}-{i}.png" for i in (1, 2)], width=480, height=448, line_length=8, lines_per_file=4,
                         direction_count=DIRECTIONS, shift=((480 / 2 - 240) / TILE, (448 / 2 - 262) / TILE))
             mask = dict(body, files=[f"entity/{name}-mask-{i}.png" for i in (1, 2)])
-            shadow = dict(files=[f"entity/{name}-shadow-{i}.png" for i in (1, 2, 3, 4)], width=608, height=384, line_length=4,
-                          lines_per_file=4, direction_count=DIRECTIONS, shift=((608 / 2 - 240) / TILE, (384 / 2 - 192) / TILE))
+            shadow = dict(files=[f"entity/{name}-shadow-1.png"], width=304, height=192, line_length=8, lines_per_file=8,
+                          direction_count=DIRECTIONS, shift=((608 / 2 - 240) / TILE, (384 / 2 - 192) / TILE), scale=1.0)
         lines.append(entry(name, body))
         lines.append(entry(name + "-mask", mask))
         lines.append(entry(name + "-shadow", shadow))

@@ -70,11 +70,31 @@ COATS = {
     "bay": dict(hide=rgb("7a4526"), cape=rgb("7a4526"), head=rgb("70401f"), leg=rgb("1e1612"), hind=rgb("1e1612"), hair=rgb("17110e")),
     "dun": dict(hide=rgb("c29a5e"), cape=rgb("c29a5e"), head=rgb("b88f55"), leg=rgb("3a2a1e"), hind=rgb("3a2a1e"), hair=rgb("2b1f17")),
 }
+# The horses share one set of pictures, drawn in a grey coat that the game tints to each coat's
+# colour, so two coats cost the video memory of one. The hide is drawn in COAT_GREY and a coat's
+# tint is its hide divided by that; every other part is drawn in the colour that, tinted, comes
+# closest to that part in every coat. The light never takes the grey past white (it multiplies by
+# at most 1.16, art/baron.py), so a tinted picture is the coat drawn in its own colours.
+COAT_GREY = 0.85
+TINTS = {coat: tuple(v / COAT_GREY for v in c["hide"]) for coat, c in COATS.items()}
+
+
+def neutral(part):
+    cols = [tuple(min(1.0, v / t) for v, t in zip(c.get(part, HOOF), TINTS[coat])) for coat, c in COATS.items()]
+    return tuple(sum(col[i] for col in cols) / len(cols) for i in range(3))
+
+
 ANIMALS = {
     "buffalo": BUFFALO,
-    "horse-bay": dict(HORSE, **COATS["bay"]),
-    "horse-dun": dict(HORSE, **COATS["dun"]),
+    "horse": dict(HORSE, **{part: neutral(part) for part in ("hide", "cape", "head", "leg", "hind", "hair", "hoof")}),
 }
+
+
+def tinted(im, coat):
+    """A picture of the grey horse as the game shows it in `coat`."""
+    r, g, b, a = im.split()
+    t = TINTS[coat]
+    return Image.merge("RGBA", [ch.point(lambda v, k=k: round(v * k)) for ch, k in zip((r, g, b), t)] + [a])
 
 
 def footfall(ph, duty, stride, lift):
@@ -193,7 +213,7 @@ def animal(kind, gait, t):
             knee, end = reach(top, foot, l1, l2, pole)
             m.rod(top, knee, r0, r1, col if kind == "buffalo" else spec["hide"], n=7, parts=2)
             m.rod(knee, end, r1, r2, col, n=6, parts=1)
-            m.rod(end, (end[0], end[1] - 0.03, max(0.0, end[2] - 0.07)), r2 * 1.25, r2 * 1.45, HOOF, n=6, parts=1)
+            m.rod(end, (end[0], end[1] - 0.03, max(0.0, end[2] - 0.07)), r2 * 1.25, r2 * 1.45, spec.get("hoof", HOOF), n=6, parts=1)
     return m
 
 
@@ -213,7 +233,10 @@ def strip(job):
     return kind, gait, d, out
 
 
-def pack(name, rows, ox, oy):
+def pack(name, rows, ox, oy, half=False):
+    """One sheet of an animal's pictures, cut to the smallest frame that holds them all. With
+    half, the sheet is saved at half the size for the game to draw at scale 1 (for the shadows:
+    a soft shadow loses nothing, and takes a quarter of the memory)."""
     boxes = [im.getbbox() or (ox, oy, ox + 2, oy + 2) for row in rows for im in row]
     x0, y0 = min(b[0] for b in boxes), min(b[1] for b in boxes)
     x1, y1 = max(b[2] for b in boxes), max(b[3] for b in boxes)
@@ -223,10 +246,11 @@ def pack(name, rows, ox, oy):
         for f, im in enumerate(row):
             sheet.paste(im.crop((x0, y0, x0 + fw, y0 + fh)), (f * fw, r * fh))
     rel = f"entity/wildlife/{name}.png"
-    sheet.save(os.path.join(ROOT, "graphics", rel), optimize=True)
     sx, sy = (x0 + fw / 2 - ox) / TILE, (y0 + fh / 2 - oy) / TILE
-    return sheet, (f'  ["{name}"] = {{filename = "__GoldRush__/graphics/{rel}", width = {fw}, height = {fh}, frame_count = {len(rows[0])}, '
-                   f'direction_count = {len(rows)}, line_length = {len(rows[0])}, shift = {{{sx:.4f}, {sy:.4f}}}, scale = 0.5}},')
+    k = 2 if half else 1
+    (sheet.convert("RGBa").reduce(2).convert("RGBA") if half else sheet).save(os.path.join(ROOT, "graphics", rel), optimize=True)
+    return sheet, (f'  ["{name}"] = {{filename = "__GoldRush__/graphics/{rel}", width = {fw // k}, height = {fh // k}, frame_count = {len(rows[0])}, '
+                   f'direction_count = {len(rows)}, line_length = {len(rows[0])}, shift = {{{sx:.4f}, {sy:.4f}}}, scale = {0.5 * k:g}}},')
 
 
 # ---------------------------------------------------------------------------- the hawk
@@ -291,7 +315,7 @@ def main(look=None):
             name = f"{kind}-{'grazing' if gait == 'walk' else 'running'}"
             sheets[name], line = pack(name, rows, ox, oy)
             lua.append(line)
-            _, line = pack(name + "-shadow", shadows, ox, oy)
+            _, line = pack(name + "-shadow", shadows, ox, oy, half=True)
             lua.append(line)
             # how far the animal travels in one picture of its stride, in tiles
             spec = ANIMALS[kind]
@@ -307,11 +331,15 @@ def main(look=None):
     hawk(0, shadow=True).save(os.path.join(OUT, "hawk-shadow.png"), optimize=True)
     lua.append('  ["hawk"] = {filename = "__GoldRush__/graphics/entity/wildlife/hawk.png", width = 128, height = 128, frame_count = 8, line_length = 8, scale = 0.5},')
     lua.append('  ["hawk-shadow"] = {filename = "__GoldRush__/graphics/entity/wildlife/hawk-shadow.png", width = 128, height = 128, scale = 0.5},')
+    for coat, (r, g, b) in TINTS.items():
+        lua.append(f'  ["horse-{coat}-tint"] = {{r = {r:.4f}, g = {g:.4f}, b = {b:.4f}, a = 1}},')
 
     # icons: each animal standing, seen from the side
     os.makedirs(os.path.join(ROOT, "graphics", "icons"), exist_ok=True)
-    for kind, name in (("buffalo", "buffalo"), ("horse-bay", "wild-horse")):
+    for kind, name in (("buffalo", "buffalo"), ("horse", "wild-horse")):
         im = draw(turn(animal(kind, "run", 0.3).faces, 0.75), w, h, ox, oy, "full")
+        if kind == "horse":
+            im = tinted(im, "bay")
         im = im.crop(im.getbbox())
         k = 60 / max(im.width, im.height)
         im = im.resize((max(1, round(im.width * k)), max(1, round(im.height * k))), Image.LANCZOS)
@@ -332,12 +360,13 @@ def main(look=None):
                 for f in range(FRAMES):
                     body, shadow = done[(kind, gait, d)][f]
                     board.alpha_composite(shadow.crop((60, 60, 310, 290)), (f * 250, r * 230))
-                    board.alpha_composite(body.crop((60, 60, 310, 290)), (f * 250, r * 230))
+                    board.alpha_composite((tinted(body, "bay") if kind == "horse" else body).crop((60, 60, 310, 290)), (f * 250, r * 230))
             board.save(os.path.join(look, f"wild-{kind}.png"))
         ring = Image.new("RGBA", (16 * 200, 400), ground)
         for d in range(WAYS):
-            for r, (kind, gait) in enumerate((("buffalo", "walk"), ("horse-dun", "run"))):
+            for r, (kind, gait) in enumerate((("buffalo", "walk"), ("horse", "run"))):
                 body, shadow = done[(kind, gait, d)][2]
+                body = tinted(body, "dun") if kind == "horse" else body
                 ring.alpha_composite(shadow.crop((80, 80, 280, 280)), (d * 200, r * 200))
                 ring.alpha_composite(body.crop((80, 80, 280, 280)), (d * 200, r * 200))
         ring.save(os.path.join(look, "wild-ways.png"))

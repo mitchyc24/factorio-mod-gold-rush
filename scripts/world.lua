@@ -520,6 +520,7 @@ end
 function W.refit_stations(again)
   if not storage.station_hand then storage.station_hand = "left" end
   if storage.station_plan == C.STATION_PLAN and not again then return 0, 0 end
+  storage.rail_epoch = (storage.rail_epoch or 0) + 1   -- what is remembered about standing trains is stale
   local laid, left = lay_ports()
   place_platforms()
   storage.station_plan = C.STATION_PLAN
@@ -531,6 +532,7 @@ end
 -- Every way in becomes a way out and the other way about. Returns whether anything changed.
 function W.turn_stations(hand)
   if (hand ~= "left" and hand ~= "right") or storage.station_hand == hand then return false end
+  storage.rail_epoch = (storage.rail_epoch or 0) + 1
   storage.station_hand = hand
   for _, town in pairs(storage.towns) do
     if town.position then
@@ -708,14 +710,51 @@ local function build_parcel(surf, def)
   storage.parcels[def.id] = {id = def.id, centre = centre, half = h, border = border, label = label, surface_index = surf.index}
 end
 
+-- A parcel's map tag: its price while it is for sale, and who holds it once it is sold.
+local function parcel_tag_text(def)
+  local p = storage.parcels[def.id]
+  local company = p and p.owner and storage.companies and storage.companies[p.owner]
+  if company then return def.name .. " (" .. def.kind .. ", " .. company.name .. ")" end
+  return def.name .. " (" .. def.kind .. ", $" .. def.price .. ")"
+end
+
 local function tag_parcel(force, def)
   local p = storage.parcels[def.id]
   local c, r = p.centre, p.half + 4
   force.chart(p.surface_index, {{c.x - r, c.y - r}, {c.x + r, c.y + r}})
   storage.pending_tags[#storage.pending_tags + 1] = {
     force_index = force.index, surface_index = p.surface_index, position = c,
-    text = def.name .. " (" .. def.kind .. ", $" .. def.price .. ")", icon = "gr-deed",
+    text = parcel_tag_text(def), icon = "gr-deed",
   }
+end
+
+-- Bring a parcel's map tags into line with who holds it, on every company's map, and take them
+-- away once the parcel is open range. Tags still waiting for their chunk are changed too.
+local function retag_parcel(parcel_id)
+  local p, def = storage.parcels[parcel_id], C.PARCEL_BY_ID[parcel_id]
+  if not (p and def) then return end
+  local text = (not p.open) and parcel_tag_text(def) or nil
+  local c = p.centre
+  local area = {{c.x - 1, c.y - 1}, {c.x + 1, c.y + 1}}
+  for fi in pairs(storage.charted_forces) do
+    local force = game.forces[fi]
+    if force and force.valid then
+      for _, tag in pairs(force.find_chart_tags(p.surface_index, area)) do
+        if tag.valid and tag.icon and tag.icon.name == "gr-deed" then
+          if text then tag.text = text else tag.destroy() end
+        end
+      end
+    end
+  end
+  local still = {}
+  for _, t in ipairs(storage.pending_tags) do
+    if t.icon == "gr-deed" and t.position.x == c.x and t.position.y == c.y then
+      if text then t.text = text; still[#still + 1] = t end
+    else
+      still[#still + 1] = t
+    end
+  end
+  storage.pending_tags = still
 end
 
 -- Parcels added by a later version of the mod are laid out in a game already running, except
@@ -750,6 +789,13 @@ function W.add_missing_parcels()
   return added
 end
 
+-- Every parcel's map tags, for a game saved before tags followed the sale of a parcel.
+function W.retag_parcels()
+  for _, def in ipairs(C.PARCELS) do
+    if storage.parcels[def.id] then retag_parcel(def.id) end
+  end
+end
+
 -- Redraw a parcel's border and sign to match who holds it. company_name is nil when it is for sale.
 function W.mark_parcel(parcel_id, company_name)
   local p, def = storage.parcels[parcel_id], C.PARCEL_BY_ID[parcel_id]
@@ -763,6 +809,7 @@ function W.mark_parcel(parcel_id, company_name)
       p.label.text = {"gold-rush.parcel-for-sale", def.name, tostring(def.price)}
     end
   end
+  retag_parcel(parcel_id)
 end
 
 -- A worked-out, cleared parcel goes back to the open range for good.
@@ -772,6 +819,7 @@ function W.open_parcel(parcel_id)
   if p.label and p.label.valid then p.label.destroy() end
   p.border, p.label, p.owner, p.asking = nil, nil, nil, nil
   p.open = true
+  retag_parcel(parcel_id)
 end
 
 -- Setup -------------------------------------------------------------------------------------

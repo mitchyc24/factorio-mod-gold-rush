@@ -36,29 +36,34 @@ local function inventories(train, fi)
   return cargo, tenders
 end
 
+-- Towns and stores deal in goods of normal quality only. Counting, taking and putting all name
+-- it, so that what is counted is what is taken: a count of every quality with a removal of only
+-- normal ones would pay for goods that never left the train.
 local function count(invs, item)
   local n = 0
-  for _, inv in ipairs(invs) do n = n + inv.get_item_count(item) end
+  for _, inv in ipairs(invs) do n = n + inv.get_item_count{name = item, quality = "normal"} end
   return n
 end
 
 local function room(invs, item)
   local n = 0
-  for _, inv in ipairs(invs) do n = n + inv.get_insertable_count(item) end
+  for _, inv in ipairs(invs) do n = n + inv.get_insertable_count{name = item, quality = "normal"} end
   return n
 end
 
+-- Returns how many could not be taken (none, as long as they were counted first).
 local function take(invs, item, n)
   for _, inv in ipairs(invs) do
     if n <= 0 then break end
-    n = n - inv.remove{name = item, count = n}
+    n = n - inv.remove{name = item, count = n, quality = "normal"}
   end
+  return n
 end
 
 local function put(invs, item, n)
   for _, inv in ipairs(invs) do
     if n <= 0 then break end
-    n = n - inv.insert{name = item, count = n}
+    n = n - inv.insert{name = item, count = n, quality = "normal"}
   end
   return n
 end
@@ -79,8 +84,9 @@ local function trade(train, fi, key)
       if n > 0 and (o.sell_min or not store) then
         local sold = M.sell(fi, key, item, n, o.sell_min)
         if sold > 0 then
-          take(cargo, item, sold)
-          S.forget(fi, item, sold)
+          local short = take(cargo, item, sold)
+          if short > 0 then log("GoldRush: a train sold " .. sold .. " " .. item .. " but only " .. (sold - short) .. " could be taken") end
+          S.forget(fi, item, sold - short)
           traded = true
         end
       end

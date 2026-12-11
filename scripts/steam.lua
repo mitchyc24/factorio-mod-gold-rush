@@ -9,6 +9,13 @@ function S.init()
   storage.locos = storage.locos or {}       -- unit number -> {entity, water, dry, stash}
   storage.braking = storage.braking or {}   -- train id -> train, for dry trains still rolling
   storage.held = storage.held or {}         -- train id -> ticks spent held at a signal inside a town
+  -- What has been worked out about a train that is standing still, so that it isn't worked out
+  -- again every second: train id -> {way = whose way it is in (scripts/trains.lua), town_stale}.
+  -- A train's entry is dropped the moment it is seen moving.
+  storage.parked = {}
+  storage.in_town = storage.in_town or {}   -- train id -> train, for trains inside a town's station loop
+  storage.tower_epoch = storage.tower_epoch or 0   -- goes up when a water tower is built
+  storage.rail_epoch = storage.rail_epoch or 0     -- goes up when track or a signal is laid or taken up, or changes hands
   for _, surf in pairs(game.surfaces) do
     for _, e in pairs(surf.find_entities_filtered{type = "locomotive"}) do S.register(e) end
   end
@@ -45,7 +52,10 @@ local function take_least(list)
 end
 
 function S.register(entity)
-  if entity and entity.valid and entity.type == "locomotive" and not storage.locos[entity.unit_number] then
+  if not (entity and entity.valid) then return end
+  -- A new tower: engines standing by that found none to drink from look again.
+  if entity.name == "gr-water-tower" then storage.tower_epoch = storage.tower_epoch + 1 end
+  if entity.type == "locomotive" and not storage.locos[entity.unit_number] then
     local water = tank(entity)
     local remembered = take_least(shelf(entity.force.index, entity.name))
     if remembered then water = math.min(water, remembered) end
@@ -151,58 +161,82 @@ end
 -- Every few ticks: use water, catch engines that run dry, and meter tolls and station dues.
 -- Returns engines that ran dry in this step, trains stuck inside a town as {force_index, town_id},
 -- and trains being driven by hand slowly enough to couple on to whatever they come up to.
+--
+-- Only trains that are moving are looked at, and trains inside a town's station loop, which pay
+-- dues whether they move or not. The game picks out the moving ones itself; a yard full of
+-- parked trains costs nothing here. Engines standing still are seen to once a second (S.service).
 function S.sample()
-  local seen, newly_dry, stuck, slow = {}, {}, {}, {}
+  local newly_dry, stuck, slow = {}, {}, {}
   local n = C.SAMPLE
-  for un, rec in pairs(storage.locos) do
-    local e = rec.entity
-    if not e.valid then
-      storage.locos[un] = nil
-    else
-      local train = e.train
-      local info = seen[train.id]
-      if not info then
-        info = {train = train, speed = math.abs(train.speed), wet = 0}
-        seen[train.id] = info
-      end
-      if info.speed > 0 and rec.water > 0 then
-        rec.water = math.max(0, rec.water - info.speed * n * thirst(e))
-      end
-      if rec.water <= 0 and not rec.dry then
-        rec.dry = true
-        newly_dry[#newly_dry + 1] = e
-      end
-      if rec.dry then draw_fire(rec) else info.wet = info.wet + 1 end
+  local locos, parked, in_town = storage.locos, storage.parked, storage.in_town
+  local todo, moving = {}, {}
+  for _, train in pairs(game.train_manager.get_trains{is_moving = true}) do
+    local id = train.id
+    moving[id] = true
+    parked[id] = nil
+    todo[#todo + 1] = {train = train, id = id, speed = math.abs(train.speed)}
+  end
+  for id, train in pairs(in_town) do
+    if not train.valid then
+      in_town[id] = nil
+      storage.held[id] = nil
+    elseif not moving[id] then
+      todo[#todo + 1] = {train = train, id = id, speed = 0}
     end
   end
-  for id, info in pairs(seen) do
-    local train = info.train
-    local payer = train.front_stock.force.index
-    local owner = train.front_end.rail.force
-    if info.speed > 0 then
-      if info.wet == 0 then storage.braking[id] = train end
-      if info.speed <= C.COUPLE.speed and train.manual_mode then slow[#slow + 1] = train end
-      if owner.index ~= payer and F.is_company(owner.index) and F.is_company(payer) then
-        E.charge_toll(payer, owner.index, info.speed * n)
+  for _, info in ipairs(todo) do
+    local train, id, speed = info.train, info.id, info.speed
+    local wet, known = 0, false
+    local movers = train.locomotives
+    for _, group in ipairs({movers.front_movers, movers.back_movers}) do
+      for _, e in ipairs(group) do
+        local rec = locos[e.unit_number]
+        if rec then
+          known = true
+          if speed > 0 then
+            rec.spot = nil   -- wherever it stops next, it looks for a water tower afresh
+            if rec.water > 0 then rec.water = math.max(0, rec.water - speed * n * thirst(e)) end
+          end
+          if rec.water <= 0 and not rec.dry then
+            rec.dry = true
+            newly_dry[#newly_dry + 1] = e
+          end
+          if rec.dry then draw_fire(rec) else wet = wet + 1 end
+        end
       end
     end
-    -- Town track: dues for every second inside the station loop, moving or not.
-    local town_id
-    if (owner.name == "neutral" or train.back_end.rail.force.name == "neutral") and F.is_company(payer) then
-      town_id = W.town_holding(train)
-    end
-    if town_id then
-      E.charge_dues(payer, town_id, n / 60)
-      -- A train that can't get out holds up everybody: say so once a minute.
-      if train.state == defines.train_state.wait_signal then
-        local held = (storage.held[id] or 0) + n
-        storage.held[id] = held
-        if held % C.STATION.stuck < n then stuck[#stuck + 1] = {force_index = payer, town_id = town_id} end
+    -- A train none of whose engines is on the books (one a script made without saying so) is
+    -- left alone, as it always was.
+    if known then
+      local payer = train.front_stock.force.index
+      local owner = train.front_end.rail.force
+      if speed > 0 then
+        if wet == 0 then storage.braking[id] = train end
+        if speed <= C.COUPLE.speed and train.manual_mode then slow[#slow + 1] = train end
+        if owner.index ~= payer and F.is_company(owner.index) and F.is_company(payer) then
+          E.charge_toll(payer, owner.index, speed * n)
+        end
+      end
+      -- Town track: dues for every second inside the station loop, moving or not.
+      local town_id
+      if (owner.name == "neutral" or train.back_end.rail.force.name == "neutral") and F.is_company(payer) then
+        town_id = W.town_holding(train)
+      end
+      if town_id then
+        in_town[id] = train
+        E.charge_dues(payer, town_id, n / 60)
+        -- A train that can't get out holds up everybody: say so once a minute.
+        if train.state == defines.train_state.wait_signal then
+          local held = (storage.held[id] or 0) + n
+          storage.held[id] = held
+          if held % C.STATION.stuck < n then stuck[#stuck + 1] = {force_index = payer, town_id = town_id} end
+        else
+          storage.held[id] = nil
+        end
       else
+        in_town[id] = nil
         storage.held[id] = nil
       end
-    else
-      storage.held[id] = nil
     end
   end
   return newly_dry, stuck, slow
@@ -241,13 +275,26 @@ local function feed_from_tender(rec)
   end
 end
 
-local function take_water(rec, cap)
+-- The water towers within reach of a standing engine. They are looked for once when it stops,
+-- and again when a tower is built anywhere, not every second it stands there: most engines
+-- that stand short of water stand nowhere near a tower. (S.sample forgets them when it moves.)
+-- A tower a script puts up without raising an event is found when the list is next made afresh.
+local SPOT_KEPT = 600
+local function towers_near(rec)
+  local spot, tick = rec.spot, game.tick
+  if spot and spot.epoch == storage.tower_epoch and tick < spot.stale then return spot.towers end
   local e = rec.entity
   local towers = e.surface.find_entities_filtered{name = "gr-water-tower", position = e.position, radius = C.WATER.tower_radius}
-  for _, tower in pairs(towers) do
+  rec.spot = {towers = towers, epoch = storage.tower_epoch, stale = tick + SPOT_KEPT}
+  return towers
+end
+
+local function take_water(rec, cap)
+  local e = rec.entity
+  for _, tower in pairs(towers_near(rec)) do
     local want = math.min(cap - rec.water, C.WATER.fill)
     if want <= 0 then return end
-    local take = math.min(want, tower.get_fluid_count("water"))
+    local take = tower.valid and math.min(want, tower.get_fluid_count("water")) or 0
     local got = take > 0 and tower.extract_fluid{name = "water", amount = take} or 0
     if got > 0 then
       rec.water = rec.water + got
@@ -306,14 +353,60 @@ function S.barrel(surf, position, by)
   return put, best
 end
 
--- Once a second: stoke fireboxes from tenders, and water engines standing by a tower.
+-- A train standing inside a town's station loop pays dues like one that drove in (S.sample
+-- keeps the list). One that was never seen arriving, because it was set down or coupled
+-- together there, is found here. Looked at once for each place a train stands, and again every
+-- ten seconds in case the track under it has changed hands.
+local TOWN_KEPT = 600
+local function find_in_town(train, id)
+  if storage.in_town[id] then return end
+  local p, tick = storage.parked[id], game.tick
+  if p and p.town_stale and tick < p.town_stale then return end
+  if not p then
+    p = {}
+    storage.parked[id] = p
+  end
+  p.town_stale = tick + TOWN_KEPT
+  if not F.is_company(train.front_stock.force.index) then return end
+  if train.front_end.rail.force.name == "neutral" or train.back_end.rail.force.name == "neutral" then
+    if W.town_holding(train) then storage.in_town[id] = train end
+  end
+end
+
+-- An engine's capacity changes only when its train does, and then the game gives the train a
+-- new number.
+local function capacity_of(rec, e, train_id)
+  if rec.cap_train ~= train_id then
+    rec.cap_train, rec.cap = train_id, capacity(e)
+  end
+  return rec.cap
+end
+
+-- Once a second: stoke fireboxes from tenders, water engines standing by a tower, and see to
+-- the engines that are standing still (S.sample sees only to those that move). Returns the
+-- engines found dry.
 function S.service()
-  for _, rec in pairs(storage.locos) do
+  local newly_dry, stopped = {}, {}
+  for un, rec in pairs(storage.locos) do
     local e = rec.entity
-    if e.valid then
+    if not e.valid then
+      storage.locos[un] = nil
+    else
       local train = e.train
-      if train.speed == 0 then
-        local cap = capacity(e)
+      local id = train.id
+      local still = stopped[id]
+      if still == nil then
+        still = train.speed == 0
+        stopped[id] = still
+        if still then find_in_town(train, id) end
+      end
+      if still then
+        if rec.water <= 0 and not rec.dry then
+          rec.dry = true
+          newly_dry[#newly_dry + 1] = e
+        end
+        if rec.dry then draw_fire(rec) end
+        local cap = capacity_of(rec, e, id)
         if rec.water < cap then take_water(rec, cap) end
         -- A rescued engine waits until its tank is half full before it sets off again.
         if rec.dry and rec.water >= cap * C.WATER.relight then relight(rec) end
@@ -321,6 +414,7 @@ function S.service()
       if not rec.dry then feed_from_tender(rec) end
     end
   end
+  return newly_dry
 end
 
 return S

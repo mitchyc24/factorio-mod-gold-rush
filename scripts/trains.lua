@@ -297,6 +297,43 @@ local function rail_owner(rails, fi)
   end
 end
 
+local CONNECTIONS = {defines.rail_connection_direction.left, defines.rail_connection_direction.straight,
+  defines.rail_connection_direction.right}
+
+-- Another company's older line that a train standing on its own spur holds at red: the spur
+-- joins that line with no signal between, so the train sits in the line's block though no rail
+-- of the line lies under it or beside it. Only where the stretch of track under each end of
+-- the train meets other track is looked at, rail by rail, so this costs no searches.
+local function joined_owner(train, rails, fi)
+  local own
+  for _, rail in pairs(rails) do
+    if rail.force.index == fi and (not own or rail.unit_number < own) then own = rail.unit_number end
+  end
+  if not own then return end
+  local seen = {}
+  for _, ends in pairs({train.front_end, train.back_end}) do
+    local under = ends and ends.rail
+    if under and under.valid then
+      for _, dir in pairs({RD.front, RD.back}) do
+        local last, last_dir = under.get_rail_segment_end(dir)
+        if last and not seen[last.unit_number .. "/" .. last_dir] then
+          seen[last.unit_number .. "/" .. last_dir] = true
+          for _, cd in pairs(CONNECTIONS) do
+            local next_rail = last.get_connected_rail{rail_direction = last_dir, rail_connection_direction = cd}
+            if next_rail then
+              local owner = next_rail.force.index
+              if owner ~= fi and next_rail.unit_number < own and F.is_company(owner)
+                and next_rail.is_rail_in_same_rail_block_as(under) then
+                return owner
+              end
+            end
+          end
+        end
+      end
+    end
+  end
+end
+
 -- Another company whose line the train is standing across, on track of its own.
 --
 -- Where two lines cross or join, the one laid first has the right of way: a train standing on
@@ -348,7 +385,7 @@ local function in_the_way(train, fi)
     -- Waiting at a signal on someone's line is traffic. Standing across a line never is:
     -- with a signal before the crossing, a train doesn't stop on it.
     if train.state ~= defines.train_state.wait_signal then owner = rail_owner(rails, fi) end
-    owner = owner or crossing_owner(train, rails, fi)
+    owner = owner or crossing_owner(train, rails, fi) or joined_owner(train, rails, fi)
   end
   if owner then return owner, nil end
   -- A train left on a town's track is in everybody's way. It pays the town its dues as long
@@ -358,6 +395,35 @@ local function in_the_way(train, fi)
   if train.state ~= defines.train_state.wait_signal and on_town_track(rails) then
     return nil, W.nearest_town(front.position)
   end
+end
+
+-- in_the_way, remembered. Working it out means reading the track under every car, so for a
+-- train that stands where it stood it is done once and kept: until the train moves (S.sample
+-- drops what is kept), until any track or signal is laid, taken up or changes hands, or until
+-- the train starts or stops waiting at a signal or doing business at a store. It is worked out
+-- afresh every so often all the same, in case a script has changed the track without saying so;
+-- the trains take turns at that, so a full yard is never all read on one tick.
+-- Returns the two answers and the train's company (nil if it is no company's).
+local WAY_KEPT = 1800
+local function way_of(train, id)
+  local docked = storage.docked[id] ~= nil
+  local waiting = train.state == defines.train_state.wait_signal
+  local tick = game.tick
+  local p = storage.parked[id]
+  local w = p and p.way
+  if w and w.epoch == storage.rail_epoch and w.docked == docked and w.waiting == waiting and tick < w.stale then
+    return w.owner, w.town, w.fi
+  end
+  local fi = train.front_stock.force.index
+  local owner, town
+  if F.is_company(fi) then owner, town = in_the_way(train, fi) else fi = nil end
+  if not p then
+    p = {}
+    storage.parked[id] = p
+  end
+  p.way = {epoch = storage.rail_epoch, docked = docked, waiting = waiting, stale = tick + WAY_KEPT + 60 * (id % 29),
+    owner = owner, town = town, fi = fi}
+  return owner, town, fi
 end
 
 local function near(train, at, reach)
@@ -374,10 +440,9 @@ function T.demurrage()
   local D = C.DEMURRAGE
   local changed, notices, seen = {}, {}, {}
   for _, train in pairs(game.train_manager.get_trains{surface = game.surfaces[1], is_moving = false}) do
-    local front = train.carriages[1]
-    local fi = front and front.force.index
-    if fi and F.is_company(fi) then
-      local owner, town = in_the_way(train, fi)
+    local owner, town, fi = way_of(train, train.id)
+    if owner or town then
+      local front = train.carriages[1]
       if town then
         local st = storage.standing[train.id]
         if not st or st.town ~= town then
@@ -437,8 +502,8 @@ function T.demurrage()
     end
   end
   -- Forget trains that no longer exist.
-  if game.tick % 3600 == 0 then
-    for _, list in pairs({storage.train_was, storage.train_merged}) do
+  if math.floor(game.tick / 60) % 60 == 0 then   -- (this runs once a second, on a tick of its own)
+    for _, list in pairs({storage.train_was, storage.train_merged, storage.parked}) do
       for id in pairs(list) do
         if not game.train_manager.get_train_by_id(id) then list[id] = nil end
       end
