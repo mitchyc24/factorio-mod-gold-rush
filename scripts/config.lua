@@ -479,11 +479,12 @@ C.SCENERY = {
   bell_reach = 60,           -- the noon bell is rung only if somebody is this near the church
 }
 C.WILDLIFE = {
-  check = 120,               -- ticks between looks at the herds
+  check = 120,               -- ticks between looks at each herd (a multiple of 10: the herds take turns, control.lua)
   herds_per_player = 2,      -- herds kept within sight of each player on open range
   max_herds = 10,
   spawn_min = 48, spawn_max = 72,   -- a new herd appears this far from the player: beyond the edge of the screen
   despawn = 200,             -- and is taken away when nobody is within this
+  sight = 110,               -- a herd nobody is this near stands still: nobody can see it, even zoomed right out
   town_gap = 70,             -- herds keep this far from a town
   works_gap = 24,            -- and this far from anything a company has built
   scare = 9,                 -- a person this near sends a herd running

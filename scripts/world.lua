@@ -9,6 +9,8 @@ local W = {}
 local REMOVED_CONTROLS = {"iron-ore", "copper-ore", "coal", "stone", "uranium-ore", "crude-oil", "enemy-base", "water"}
 local NATURAL_WATER = {"water", "deepwater", "water-green", "deepwater-green"}
 local ENEMY_TYPES = {"unit-spawner", "turret", "unit", "segmented-unit", "spider-unit"}
+local CLEANED = {"resource"}
+for _, t in ipairs(ENEMY_TYPES) do CLEANED[#CLEANED + 1] = t end
 local FOR_SALE = {r = 0.9, g = 0.9, b = 0.9, a = 0.7}
 local OWNED = {r = 1, g = 0.8, b = 0.1, a = 0.8}
 
@@ -117,13 +119,17 @@ local function on_deeded_land(pos)
 end
 
 -- Remove anything the map generator placed that Gold Rush doesn't allow. Ore we placed
--- ourselves is always on a claim or a parcel, and is left alone.
+-- ourselves is always on a claim or a parcel, and is left alone. The map generator is told not
+-- to make ore or biters on Nauvis at all (data-final-fixes.lua, W.init), so this finds nothing
+-- as a rule: it is one search of the chunk, for a game set up otherwise.
 function W.clean_area(surf, area)
-  for _, e in pairs(surf.find_entities_filtered{area = area, type = "resource"}) do
-    if not on_deeded_land(e.position) then e.destroy() end
+  for _, e in pairs(surf.find_entities_filtered{area = area, type = CLEANED}) do
+    if e.type == "resource" then
+      if not on_deeded_land(e.position) then e.destroy() end
+    elseif e.force.name == "enemy" then
+      e.destroy()   -- (the wildlife of scripts/wildlife.lua belongs to nobody, and stays)
+    end
   end
-  -- (the wildlife of scripts/wildlife.lua belongs to nobody, and stays)
-  for _, e in pairs(surf.find_entities_filtered{area = area, type = ENEMY_TYPES, force = "enemy"}) do e.destroy() end
 end
 
 local function place_vein(surf, name, left, top, w, h, amount)
@@ -544,32 +550,37 @@ function W.turn_stations(hand)
   return true
 end
 
--- Companies whose track would jam a town's station, by town.
-function W.find_jams()
-  local out = {}
-  for id, town in pairs(storage.towns) do
-    if town.position then
-      local surf = game.surfaces[town.surface_index]
-      -- The station's rail ends are looked up once and kept: town track is never taken up, and
-      -- when ports are added the list is made again.
-      local ends = town.ends
-      if ends then
-        for _, list in pairs(ends) do
-          for _, rail in pairs(list) do
-            if not rail.valid then ends = nil break end
-          end
-          if not ends then break end
-        end
+-- Companies whose track would jam this town's station, as a set of force indexes, or nil.
+function W.find_jams_at(id)
+  local town = storage.towns[id]
+  if not (town and town.position) then return nil end
+  local surf = game.surfaces[town.surface_index]
+  -- The station's rail ends are looked up once and kept: town track is never taken up, and
+  -- when ports are added the list is made again.
+  local ends = town.ends
+  if ends then
+    for _, list in pairs(ends) do
+      for _, rail in pairs(list) do
+        if not rail.valid then ends = nil break end
       end
-      if not ends then
-        local outs, ins = St.ends(surf, town.position, W.clockwise())
-        ends = {outs = outs, ins = ins}
-        town.ends = ends
-      end
-      local forces = St.find_jams(surf, ends.outs, ends.ins)
-      if next(forces) then out[id] = forces end
+      if not ends then break end
     end
   end
+  if not ends then
+    local outs, ins = St.ends(surf, town.position, W.clockwise())
+    ends = {outs = outs, ins = ins}
+    town.ends = ends
+  end
+  local forces = St.find_jams(surf, ends.outs, ends.ins)
+  if next(forces) then return forces end
+  return nil
+end
+
+-- The same for every town at once, by town (for the tests: the game looks at one town a tick,
+-- control.lua).
+function W.find_jams()
+  local out = {}
+  for id in pairs(storage.towns) do out[id] = W.find_jams_at(id) end
   return out
 end
 

@@ -2028,6 +2028,21 @@ local function scenery_checks()
   call("wild_keep", sc.herd, false)
   call("wild_tick")
   check("a herd is taken away when nobody is near", call("wild_herd", sc.herd) == nil and call("wild_herds") == 0 and surf.count_entities_filtered{type = "unit"} == 0)
+  -- the herds are looked after in turns, by their numbers, not all on one tick
+  local h1, h2 = call("wild_spawn", "buffalo", sc.hx, sc.hy), call("wild_spawn", "horse", sc.hx, sc.hy - 30)
+  local turns_ok = false
+  if h1 and h2 then
+    call("wild_keep", h1); call("wild_keep", h2)
+    call("wild_scare", h1, sc.hx - 4, sc.hy); call("wild_scare", h2, sc.hx - 4, sc.hy - 30)
+    call("wild_calm", h1); call("wild_calm", h2)
+    call("wild_tend_turn", h1 % 12, 12)
+    local first = call("wild_herd", h1).state == "graze" and call("wild_herd", h2).state == "flee"
+    call("wild_tend_turn", h2 % 12, 12)
+    turns_ok = first and call("wild_herd", h2).state == "graze" and h1 % 12 ~= h2 % 12
+    call("wild_keep", h1, false); call("wild_keep", h2, false)
+    call("wild_tick")
+  end
+  check("the herds are looked after in turns", turns_ok and call("wild_herds") == 0, tostring(h1) .. " " .. tostring(h2))
   local id = call("wild_spawn", "horse", sc.hx, sc.hy)
   call("wild_keep", id)
   call("add_hawk", sc.hx, sc.hy)
@@ -2093,6 +2108,20 @@ script.on_event(defines.events.on_tick, function(e)
     local sig = game.surfaces[1].create_entity{name = "rail-signal", position = loc.position, direction = loc.direction, force = game.forces[storage.a]}
     jams = call("find_jams")
     check("a signal between them puts it right", sig ~= nil and jams.denver ~= nil and jams.denver[storage.a] == nil and jams.denver[storage.c] == true)
+    -- the game looks at one town's station a tick, and at every town once in thirty seconds
+    local seen, twice, clash = {}, 0, 0
+    for t = 0, 1799 do
+      local id = call("jam_town_at", t)
+      if id then
+        if seen[id] then twice = twice + 1 end
+        seen[id] = true
+        if t % 5 == 0 or t % 2 == 1 then clash = clash + 1 end   -- on a meter's tick, or on a tick of the jobs of the second
+      end
+    end
+    local one = call("find_jams_at", "denver")
+    check("each town's station is looked over once in thirty seconds, one town to a tick", table_size(seen) == #call("list_towns") and twice == 0 and clash == 0
+      and one ~= nil and one[storage.a] == nil and one[storage.c] == true and call("find_jams_at", "sacramento") == nil,
+      tostring(table_size(seen)) .. " towns, " .. tostring(twice) .. " twice, " .. tostring(clash) .. " on a busy tick")
   end
   if tick == 6600 then station_turn_checks() end
   if tick == 6500 then

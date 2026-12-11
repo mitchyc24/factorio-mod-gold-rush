@@ -382,7 +382,8 @@ map generator makes are not touched (wood is a trade good).
 - *Wildlife.* Herds of buffalo on the plains and wild horses in the West, with their young. A
   herd is brought onto open range just beyond the edge of a player's screen, grazes, runs from
   people and from moving trains, keeps away from towns and from anything a company has built,
-  and is taken away again when nobody is near. An animal collides with nothing but water: a
+  stands still while nobody is near enough to see it, and is taken away again when nobody is
+  near. An animal collides with nothing but water: a
   person walks through a herd, a train runs through it, and anything can be built where one
   stands. A hawk circles now and then, tumbleweed rolls through dry country, and at night
   there are crickets and, far off, coyotes.
@@ -609,9 +610,20 @@ Per-force data and deterministic scripting are in place from step 1.
   looked for afresh every so often all the same, for the sake of scripts that build without
   raising an event, and the things kept take turns at that. And each once-a-second job has a
   tick of the second to itself, with the players' windows taking turns, so no tick does a
-  second's work at once. A table in a window corrects the cells that have changed; it is put up
-  again only when its rows change. `tests/perf/run.sh` times a busy game tick by tick (208
-  trains; see `tests/perf/README.md` for the figures).
+  second's work at once; work over many things of one kind is shared out the same way, a few to
+  a tick: the towns' stations are looked over for jams one town a tick, on two ticks of each
+  second, so each town still every 30 seconds, and the herds are looked after one a tick, each
+  every two seconds. A herd nobody is near enough to see stands still and is left alone, and the
+  game does not keep the animals apart (the script gives each its own spot). A new chunk of map
+  costs little: Nauvis's own map settings leave out ore, lakes and biters, so there is nothing to
+  take away but now and then; the sea and the coast are cut from tables made once and used
+  again; and what is left to clear is found in one search. The chimney smoke is part of the
+  buildings' prototypes, so no script touches it and only what is on screen is drawn. A table in
+  a window corrects the cells that have changed; it is put up again only when its rows change.
+  `tests/perf/run.sh` times a busy game tick by tick (about 212 trains, towns trading, herds,
+  camps, telegraph and a rider making new map) and fails when the slowest tick, the 99th
+  percentile or the ticks over a sixtieth of a second go past their budgets (see
+  `tests/perf/README.md`).
 
 Not built yet: circuit-driven store prices, the telegraph as a rule (section 11), a still
 (whiskey is only traded), shared companies, a water fee setting per tower, an ending, a custom

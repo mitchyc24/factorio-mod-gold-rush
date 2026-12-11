@@ -269,9 +269,10 @@ local function second_scenery()
   Sc.bells()
 end
 
+-- (The herds themselves are looked after one or two to a tick: see the end of this part.)
 local function second_wildlife(tick, phase)
   Wl.ambience()
-  if (tick - phase) % C.WILDLIFE.check == 0 then Wl.tick() end
+  if (tick - phase) % C.WILDLIFE.check == 0 then Wl.bring_on() end
 end
 
 local function second_tags() W.place_pending_tags() end
@@ -322,14 +323,6 @@ end
 
 -- Every ten seconds: the towns' trade, growth, land tax, loan interest and net worth.
 local function ten_seconds()
-  if math.floor(game.tick / C.ECONOMY_INTERVAL) % (C.STATION.check / C.ECONOMY_INTERVAL) == 0 then
-    for town_id, forces in pairs(W.find_jams()) do
-      for fi in pairs(forces) do
-        local force = game.forces[fi]
-        if force then force.print({"gold-rush.station-jam", C.TOWN_BY_ID[town_id].name}) end
-      end
-    end
-  end
   for _, g in ipairs(E.update()) do
     local name = C.TOWN_BY_ID[g.id].name
     game.print({"gold-rush.town-grew", name, tostring(g.level)})
@@ -381,6 +374,31 @@ local WINDOW_TICKS = {37, 41, 43, 47, 49, 53, 59, 3, 9, 11, 17, 27}
 local WINDOW_TURN = {}
 for turn, phase in ipairs(WINDOW_TICKS) do WINDOW_TURN[phase] = turn - 1 end
 
+-- Track that would jam a town's station. Every town is looked at once in C.STATION.check ticks,
+-- one town to a tick: on these two ticks of each second, in the order of C.TOWNS, which leaves
+-- room for 60 towns in thirty seconds. Looking at all 28 on one tick was the dearest thing the
+-- ten-second job did. They are even ticks, clear of every job above; only the hawks (every
+-- other tick) share them.
+local JAM_TICKS = {6, 36}
+local JAM_TURN = {}
+for turn, phase in ipairs(JAM_TICKS) do JAM_TURN[phase] = turn - 1 end
+-- The town whose turn it is on this tick, if any.
+local function jam_town(tick)
+  local turn = JAM_TURN[tick % 60]
+  if not turn then return nil end
+  return C.TOWNS[math.floor((tick % C.STATION.check) / 60) * #JAM_TICKS + turn + 1]
+end
+local function station_jams(def)
+  for fi in pairs(W.find_jams_at(def.id) or {}) do
+    local force = game.forces[fi]
+    if force then force.print({"gold-rush.station-jam", def.name}) end
+  end
+end
+
+-- The herds are looked after in turns, each once in C.WILDLIFE.check ticks, by its number: on
+-- the ticks that end in 2 (2, 12, 22 ...), which are clear of the meters and of every job above.
+local HERD_TURNS = C.WILDLIFE.check / 10
+
 script.on_event(defines.events.on_tick, function(e)
   if next(storage.braking) then S.brake() end
   local tick = e.tick
@@ -393,6 +411,9 @@ script.on_event(defines.events.on_tick, function(e)
     if turn then G.refresh_turn(turn, #WINDOW_TICKS) end
   end
   if tick % C.ECONOMY_INTERVAL == TEN_SECONDS_AT then ten_seconds() end
+  local jam = JAM_TURN[phase] and jam_town(tick)
+  if jam then station_jams(jam) end
+  if tick % 10 == 2 then Wl.tend_turn(math.floor((tick % C.WILDLIFE.check) / 10), HERD_TURNS) end
 end)
 
 -- GUI ----------------------------------------------------------------------------------------
@@ -555,6 +576,9 @@ remote.add_interface("GoldRush", {
   repay = function(force_index, amount) return E.repay(force_index, amount) end,
   collect_interest = function() return E.collect_interest() end,
   find_jams = function() return W.find_jams() end,
+  find_jams_at = function(town_id) return W.find_jams_at(town_id) end,
+  -- The town whose station is looked over for jams on this tick of the game, if any.
+  jam_town_at = function(tick) local def = jam_town(tick); return def and def.id end,
   -- The outermost rail of every way out of a town's station and of every way in.
   station_ends = function(town_id)
     local town = storage.towns[town_id]
@@ -656,6 +680,8 @@ remote.add_interface("GoldRush", {
   wild_herds = function() local n = 0; for _ in pairs(storage.wild.herds) do n = n + 1 end; return n end,
   wild_scare = function(id, x, y) return Wl.scare(storage.wild.herds[id], x, y) end,
   wild_tick = function() Wl.tick() end,
+  wild_tend_turn = function(turn, turns) Wl.tend_turn(turn, turns) end,
+  wild_bring_on = function() Wl.bring_on() end,
   wild_clear = function() Wl.clear() end,
   wild_calm = function(id) storage.wild.herds[id].calm_at = game.tick end,
   wild_keep = function(id, keep) storage.wild.herds[id].kept = keep ~= false end,   -- for testing, where nobody is playing
