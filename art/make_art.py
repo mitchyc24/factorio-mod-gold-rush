@@ -7,6 +7,7 @@ Everything is seeded, so the output is identical on every run.
 """
 import math, os, random
 import cairo
+from PIL import Image
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "graphics")
@@ -234,6 +235,29 @@ def register(name, rel, w, h, px, py):
         PENDING.clear()
 
 
+def half_size(im):
+    """A shadow as the game keeps it: cut to the box around what was drawn (made an even number of
+    pixels each way), then halved by an exact 2x2 average, to be drawn at scale 1 instead of 0.5.
+    A soft shadow loses nothing and takes a sixteenth to a quarter of the memory. Returns the small
+    picture and the box (x0, y0, x1, y1) it covers in the full-size one."""
+    x0, y0, x1, y1 = im.getchannel("A").getbbox() or (0, 0, 2, 2)
+    x1 += (x1 - x0) % 2
+    y1 += (y1 - y0) % 2
+    return im.convert("RGBa").crop((x0, y0, x1, y1)).reduce(2).convert("RGBA"), (x0, y0, x1, y1)
+
+
+def save_shadow(surface, name, rel, px, py):
+    """Writes a shadow drawn full size at half the size (half_size) and registers it; px, py as for
+    register, in the full-size picture."""
+    surface.flush()
+    im = Image.frombuffer("RGBa", (surface.get_width(), surface.get_height()), bytes(surface.get_data()), "raw", "BGRa",
+                          surface.get_stride(), 1).convert("RGBA")
+    small, (x0, y0, x1, y1) = half_size(im)
+    small.save(os.path.join(OUT, rel), optimize=True)
+    SPRITES[name] = dict(file=rel, width=small.width, height=small.height,
+                         shift=(((x0 + x1) / 2 - px) / TILE, ((y0 + y1) / 2 - py) / TILE), scale=1)
+
+
 def shadow_for(name, rel, w, h, px, py, x0, x1, y_ground, depth, height):
     """A soft ground shadow thrown to the east, the way the base game lights things."""
     ext = int(height * 1.1) + 8
@@ -242,8 +266,7 @@ def shadow_for(name, rel, w, h, px, py, x0, x1, y_ground, depth, height):
              (x1 + height * 1.05, y_ground - depth - height * 0.28), (x1 - 2, y_ground - depth),
              (x0 + 6, y_ground - depth), (x0 + 6, y_ground)])
     fill(c, (0, 0, 0), 0.55)
-    save(s, rel)
-    register(name, rel, w + ext, h, px, py)
+    save_shadow(s, name, rel, px, py)
 
 
 def false_front(key, tiles_w, tiles_d, sign, wall, trim, roof, seed, wall_h=84, parapet=34, style="wood",
@@ -464,8 +487,7 @@ def water_tower(key, seed):
     poly(c2, [(cx - 60, yg + 4), (cx + 60, yg + 4), (cx + 250, yg - 62), (cx + 250, yg - 120), (cx + 150, yg - 110), (cx + 40, yg - 40)])
     fill(c2, (0, 0, 0), 0.5)
     c2.save(); c2.translate(cx + 215, yg - 92); c2.scale(1.25, 0.55); c2.arc(0, 0, 62, 0, 7); c2.restore(); fill(c2, (0, 0, 0), 0.5)
-    save(s2, f"entity/{key}-shadow.png")
-    register(key + "-shadow", f"entity/{key}-shadow.png", W + ext, H, px, py)
+    save_shadow(s2, key + "-shadow", f"entity/{key}-shadow.png", px, py)
     return s
 
 
@@ -1057,7 +1079,7 @@ def write_lua():
     for name in sorted(SPRITES):
         sp = SPRITES[name]
         lines.append(f'  ["{name}"] = {{filename = "__GoldRush__/graphics/{sp["file"]}", width = {sp["width"]}, height = {sp["height"]}, '
-                     f'shift = {{{sp["shift"][0]:.4f}, {sp["shift"][1]:.4f}}}, scale = 0.5{town_life(sp)}}},')
+                     f'shift = {{{sp["shift"][0]:.4f}, {sp["shift"][1]:.4f}}}, scale = {sp.get("scale", 0.5):g}{town_life(sp)}}},')
     lines.append("}")
     with open(os.path.join(OUT, "sprites.lua"), "w") as f:
         f.write("\n".join(lines) + "\n")

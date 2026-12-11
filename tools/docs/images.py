@@ -179,13 +179,16 @@ def painted(body_spec, mask_spec, colour, index):
     """A body frame with its paint mask laid over it in a colour, as the game tints it. The two
     sheets may differ in size; each is centred on its own shift."""
     body, mask = frame(body_spec, index), frame(mask_spec, index)
+    k = mask_spec.get("scale", 0.5) / body_spec.get("scale", 0.5)   # a mask may be kept at half the size
+    if k != 1:
+        mask = mask.convert("RGBa").resize((round(mask.width * k), round(mask.height * k)), Image.BILINEAR).convert("RGBA")
     tint = Image.new("RGBA", mask.size, tuple(round(255 * colour[c]) for c in "rgb") + (255,))
     r, g, b, a = mask.split()
     lum = Image.merge("RGB", (r, g, b)).convert("L")
     layer = Image.composite(tint, Image.new("RGBA", mask.size, (0, 0, 0, 0)), Image.eval(lum, lambda v: v))
     layer.putalpha(Image.composite(lum, Image.new("L", mask.size, 0), a))
-    dx = (body_spec["width"] - mask_spec["width"]) / 2 + (mask_spec["shift"][0] - body_spec["shift"][0]) * 64
-    dy = (body_spec["height"] - mask_spec["height"]) / 2 + (mask_spec["shift"][1] - body_spec["shift"][1]) * 64
+    dx = (body.width - mask.width) / 2 + (mask_spec["shift"][0] - body_spec["shift"][0]) * 64
+    dy = (body.height - mask.height) / 2 + (mask_spec["shift"][1] - body_spec["shift"][1]) * 64
     out = body.copy()
     # Paint is black in the body sheet and the game adds the tinted mask to it.
     from PIL import ImageChops
