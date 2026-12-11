@@ -325,6 +325,7 @@ A fan-made mod: not made or endorsed by Wube Software, the makers of Factorio.</
                    ("img/buildings-sheet.png", "Every building on one sheet"), ("img/rolling-sheet.png", "The engines and cars, side on"),
                    ("img/baron.png", "The baron: standing, running, swinging a pick"), ("img/wildlife.png", "Buffalo, wild horses and a hawk"),
                    ("img/scenery.png", "What grows on the range"), ("img/track.png", "The track"), ("img/fittings.png", "Poles, lamp, drill, furnace, crate"),
+                   ("img/conveyor.png", "The conveyor"),
                    ("img/night.jpg", "A town after dark"), ("img/towns/", f'{c["towns"]} town plans, one picture each'),
                    ("img/buildings/", "Each building on its own"), ("img/rolling/", "Each engine and car, side on and turning"),
                    ("data/facts.json", "Every figure in these pages, for other tools to read")]
@@ -586,11 +587,11 @@ A fan-made mod: not made or endorsed by Wube Software, the makers of Factorio.</
             art = {"stone-furnace": None}.get(w["key"], w["key"][3:])
             im = f'<span class="ground"><img src="{self.img["building/" + art]}" alt="{esc(w["name"])}" style="width:90px"></span>' if art else ""
             works.append([im, esc(w["name"]), f'{w["size"][0]} × {w["size"][1]}', (money(w["price"]), w["price"]), burns, made, self.kinds(w["sold_in"])])
-        d, s = f["drill"], f["smelting"]
+        d, s, cv = f["drill"], f["smelting"], f["conveyor"]
         start = ", ".join(f'{num(n)} {esc(self.name(k).lower())}' for k, n in C["START_ITEMS"].items())
         body = f"""
 <h1>Industry</h1>
-<p class="lede">There is no research and nothing is made by hand. A company smelts what its land yields and can set up three works on land it holds. Everything else is bought.</p>
+<p class="lede">There is no research and nothing is made by hand. A company smelts what its land yields, can set up three works on land it holds, and can carry goods about that land by conveyor. Everything else is bought.</p>
 {self.source("From the game's prototypes (data.lua, data-final-fixes.lua) and scripts/config.lua (C.START_ITEMS, C.GOODS, C.TIMBER)")}
 <h2>The claim</h2>
 <dl class="figures">
@@ -598,6 +599,14 @@ A fan-made mod: not made or endorsed by Wube Software, the makers of Factorio.</
 <dt>A burner drill</dt><dd>Digs {num(round(d["gold_per_minute"], 3))} gold ore a minute</dd>
 <dt>Smelting</dt><dd>{s["ore"]} gold ore make a bar in {num(s["seconds"])} seconds; a bar is worth {money(C["GOLD_PEG"])} at any bank</dd>
 <dt>So one drill earns</dt><dd>{money(round(d["gold_per_minute"] / s["ore"] * C["GOLD_PEG"], 2))} a minute, before coal</dd>
+</dl>
+<h2>The conveyor</h2>
+<dl class="figures">
+<dt>Carries</dt><dd>{num(cv["per_second"])} things a second, half what the base game's belt does: {num(round(cv["per_second"] * 60 / d["gold_per_minute"]))} drills' worth of gold ore</dd>
+<dt>Usual price</dt><dd>{money(cv["price"])} a length, in {self.kinds(cv["sold_in"])}</dd>
+<dt>Or made</dt><dd>At a smithy: {side(recipes["gr-conveyor"]["ingredients"])} → {side(recipes["gr-conveyor"]["results"])} ({num(recipes["gr-conveyor"]["seconds"])} s)</dd>
+<dt>Where</dt><dd>On your own claim and parcels only, like everything that is not railroad. There is one kind: nothing goes underground and nothing splits</dd>
+<dt>Whose</dt><dd>What rides on a conveyor is its company's. A rival's inserter takes nothing off it, and what a rival picks up by hand is put back</dd>
 </dl>
 <h2>Works</h2>
 {table(["", "Works", "Tiles", "Usual price#", "Burns", "Makes", "Sold in"], works)}
@@ -685,6 +694,9 @@ A fan-made mod: not made or endorsed by Wube Software, the makers of Factorio.</
 <h2>Along the line and on the claim</h2>
 <p class="note">Telegraph poles (one for each way a line can run), a street lamp, the steam drill, the furnace and the crate. The drill, furnace and crate are the base game's burner mining drill, stone furnace and wooden chest, redrawn: what they do is unchanged.</p>
 <div class="strip"><img loading="lazy" src="{self.img["fittings"]}" alt="Four telegraph poles, a street lamp, the steam drill from two sides, the brick furnace and a crate"></div>
+<h2>The conveyor</h2>
+<p class="note">A canvas belt with leather edges and laced joints, running between two timber stringers on short posts, with a wooden drum and a sill where a run starts and stops. It is the base game's transport belt, redrawn, and it runs at half the speed. The canvas moves: a joint crosses it every half tile.</p>
+<div class="strip"><img loading="lazy" src="{self.img["conveyor"]}" alt="A conveyor with two bends, a straight run with a drum at each end, and a ring"></div>
 <h2>After dark</h2>
 <p class="note">{esc(f["towns"][0]["name"])} at night, put together from the same files the game uses: the night colour table, each building's lit windows, and the street lamps. Only the game itself shows how it really looks.</p>
 <img loading="lazy" src="{self.img["night"]}" alt="A town at night: dark blue, with lit windows and pools of lamplight in the streets" style="max-width:100%;border-radius:6px">

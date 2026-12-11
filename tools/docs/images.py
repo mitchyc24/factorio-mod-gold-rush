@@ -244,6 +244,47 @@ def cell(spec, index, shadow=None, tint=None):
     return trim(out)
 
 
+def conveyor_picture():
+    """A conveyor laid out as the game would draw it: a run with two bends, one stopped short, and
+    a ring. The sheet is the game's own layout (art/make_belts.py): a row for each way, bend and end."""
+    sheet = Image.open(os.path.join(ROOT, "graphics", "entity", "conveyor", "conveyor.png")).convert("RGBA")
+    rows = [("straight", "E"), ("straight", "W"), ("straight", "N"), ("straight", "S"),
+            ("bend", "E", "N"), ("bend", "N", "E"), ("bend", "W", "N"), ("bend", "N", "W"),
+            ("bend", "S", "E"), ("bend", "E", "S"), ("bend", "S", "W"), ("bend", "W", "S"),
+            ("start", "S"), ("end", "S"), ("start", "W"), ("end", "W"), ("start", "N"), ("end", "N"), ("start", "E"), ("end", "E")]
+    step = {"E": (1, 0), "W": (-1, 0), "N": (0, -1), "S": (0, 1)}
+    back = {"E": "W", "W": "E", "N": "S", "S": "N"}
+    belts = {}
+    for x in range(1, 6): belts[(x, 1)] = "E"
+    belts[(6, 1)] = "S"; belts[(6, 2)] = "S"; belts[(6, 3)] = "W"
+    for x in range(3, 6): belts[(x, 3)] = "W"
+    for y in range(1, 4): belts[(8, y)] = "N"
+    belts[(10, 1)] = "E"; belts[(11, 1)] = "S"; belts[(11, 2)] = "S"; belts[(11, 3)] = "W"; belts[(10, 3)] = "N"; belts[(10, 2)] = "N"
+    w, h, size = 13, 5, 64
+
+    def piece(what, x, y):
+        row = rows.index(what)
+        out.alpha_composite(sheet.crop((5 * 128, row * 128, 6 * 128, (row + 1) * 128)), (x * size - 32, y * size - 32))
+
+    out = Image.new("RGBA", (w * size, h * size), GROUND + (255,))
+    ends = []
+    for (x, y) in sorted(belts, key=lambda q: (q[1], q[0])):
+        way = belts[(x, y)]
+        ins = [edge for edge, (dx, dy) in step.items() if belts.get((x + dx, y + dy)) == back[edge]]
+        if back[way] in ins or len(ins) != 1:
+            piece(("straight", way), x, y)
+            if back[way] not in ins:
+                ends.append((("start", way), x, y))
+        else:
+            piece(("bend", ins[0], way), x, y)
+        dx, dy = step[way]
+        if (x + dx, y + dy) not in belts:
+            ends.append((("end", way), x + dx, y + dy))
+    for what, x, y in ends:
+        piece(what, x, y)
+    return out.convert("RGB")
+
+
 def track_picture():
     """A few pieces of track put together the way the game does: bed, ties, plates, rails."""
     folder = os.path.join(ROOT, "graphics", "entity", "rails")
@@ -403,6 +444,7 @@ def export(facts, out):
     herd.append(trim(frame(wl["hawk"], 2)))
     made["wildlife"] = save(on_ground(herd, gap=18), out, "img/wildlife.png")
     made["track"] = save(track_picture(), out, "img/track.png")
+    made["conveyor"] = save(conveyor_picture(), out, "img/conveyor.png")
 
     base, x0, y0 = base_map()
     made["map"] = save(base, out, "img/map.png", optimize=True)

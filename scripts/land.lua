@@ -53,6 +53,22 @@ function Land.timber_kept_from(force_index, position)
   return area ~= nil and owner ~= force_index
 end
 
+-- What lies on a company's land, and what rides on its conveyors, is the company's. The game
+-- lets anybody pick things up off the ground or off a belt, whoever built it, and does not say
+-- where a thing that was picked up had lain. So goods are kept from a company that stands on
+-- another's claim or parcel, or within reach of another's conveyor from outside its own land
+-- (a conveyor can only be on its owner's land, and a person picks up from a tile away).
+local REACH = 2
+function Land.goods_kept_from(force_index, surface, position)
+  local _, holder = Land.holding_at(position)
+  if holder then return holder ~= force_index end
+  for _, belt in pairs(surface.find_entities_filtered{type = "transport-belt", position = position, radius = REACH}) do
+    local owner = belt.force.index
+    if owner ~= force_index and F.is_company(owner) then return true end
+  end
+  return false
+end
+
 -- May this company build this thing here?
 function Land.allowed(force_index, position, name, type)
   local zone, owner = Land.zone(position)

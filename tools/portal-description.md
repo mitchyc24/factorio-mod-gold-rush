@@ -15,7 +15,7 @@ Made for multiplayer: every player runs their own railroad company on the same m
 - **Gold-backed money.** Every bank trades gold bars at $50. Banks lend against your land and railroad.
 - **Steam.** Engines burn coal and drink water. Four classes of engine, a tender, water towers along the line, and water barrels for the engine that runs dry anyway. Three cars: boxcar, ore car, express car.
 - **Land.** A claim of your own, parcels sold by deed, land tax, and open range where anyone may lay track.
-- **A little industry.** Logging camps, sawmills and smithies on land you own turn timber and iron into lumber, tools and rails.
+- **A little industry.** Logging camps, sawmills and smithies on land you own turn timber and iron into lumber, tools, rails and conveyor belts, and the conveyors carry ore about your own land.
 - **Companies.** Anyone's train may run on anyone's track for a toll. Every town has a ready-made station. Freight depots are player stores with their own price lists. A ledger ranks every company by net worth.
 - **Fair play.** You compete with money, not sabotage: demurrage and towing for trains left in the way, deeds sold only at the price shown, no signals on someone else's line.
 - **A goal, if you want one.** A map setting can end the race at a fortune, at the last spike from coast to coast, or when the books close.

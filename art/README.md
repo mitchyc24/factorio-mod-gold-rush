@@ -74,6 +74,14 @@ They need Python 3 with pycairo and Pillow; `make_sound.py` also needs ffmpeg, a
   a plank halt beside the track (shelter, water barrel, mail crane, two lanterns) four ways, its
   roof also in a white mask for the stop's colour. Writes `graphics/entity/signals/`, three icons
   and `graphics/signals.lua`; `prototypes/signals.lua` uses them.
+- `make_belts.py [look DIR]` — the conveyor, which is the game's transport belt: a canvas belt
+  with leather edges and laced joints between two timber stringers, on short posts, with a
+  wooden drum and a sill at each end of a run. One sheet of the game's own layout: the four
+  straight ways, the eight bends, and a start and an end for each way, 16 pictures each. Every
+  part is drawn in the belt's own measure (`s` along it, `t` across) and bent to the piece, so
+  the joints of one tile run on into the next and the last picture leads back into the first.
+  Writes `graphics/entity/conveyor/`, the icon and `graphics/conveyor.lua`;
+  `prototypes/redraw.lua` uses them. `look DIR` lays a few runs out as the game would.
 - `make_rails.py [look DIR]` — the track. The base game keeps every piece of rail in a few big
   sheets, one per layer. This reads those sheets for the outline of each layer and nothing
   else, fills the outlines with its own roadbed, timber and iron, and works the lit and shaded

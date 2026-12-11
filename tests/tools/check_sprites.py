@@ -117,7 +117,10 @@ def main():
                 bad.append(f"{m.group(1)} is {w}x{h}, more than the game will load")
     # Signals and the train stop: graphics/signals.lua, a row of states for each way a signal faces,
     # and the stop's four ways in one row
-    for line in open(os.path.join(ROOT, "graphics", "signals.lua"), encoding="utf-8"):
+    # The conveyor: graphics/conveyor.lua, the game's belt sheet, a row of pictures for each piece
+    rows_of_pictures = list(open(os.path.join(ROOT, "graphics", "signals.lua"), encoding="utf-8"))
+    rows_of_pictures += list(open(os.path.join(ROOT, "graphics", "conveyor.lua"), encoding="utf-8"))
+    for line in rows_of_pictures:
         m = re.search(r'filename = "([^"]+)"', line)
         if not m:
             continue

@@ -1,5 +1,6 @@
 -- Things a company works with that were still the base game's pictures, redrawn: the track, the
--- drill, the furnace and the chest. What each one does is untouched.
+-- drill, the furnace, the chest and the conveyor. What each one does is untouched, but for the
+-- conveyor's speed.
 local art = require("graphics.scenery")
 local function icon(name) return "__GoldRush__/graphics/icons/" .. name .. ".png" end
 
@@ -119,3 +120,35 @@ local chest_item = data.raw.item["wooden-chest"]
 chest_item.icon = icon("crate")
 chest_item.icon_size = 64
 chest_item.icons = nil
+
+-- The conveyor -----------------------------------------------------------------------------------
+-- The transport belt: a canvas belt between timber stringers, with a drum and a sill at each end
+-- of a run (art/make_belts.py). It runs at half the base game's speed, 7.5 things a second, and
+-- the pictures step at half the pace to match: the sheet's 16 pictures carry the canvas 32
+-- pixels, which is what the belt covers in 32 ticks.
+local belt = data.raw["transport-belt"]["transport-belt"]
+local belt_sheet = require("graphics.conveyor")["conveyor"]
+belt.speed = 0.015625
+belt.animation_speed_coefficient = 32
+belt.belt_animation_set = {
+  animation_set = {
+    filename = belt_sheet.filename, priority = "extra-high", size = belt_sheet.width, scale = belt_sheet.scale,
+    frame_count = belt_sheet.frame_count, direction_count = belt_sheet.direction_count,
+  },
+}
+belt.icon = icon("conveyor")
+belt.icon_size = 64
+belt.icons = nil
+-- There is one conveyor: nothing to upgrade it to, nothing that goes underground, and no wires.
+belt.next_upgrade = nil
+belt.related_underground_belt = nil
+belt.connector_frame_sprites = nil
+belt.circuit_connector = nil
+belt.circuit_wire_max_distance = nil
+belt.corpse = nil
+belt.dying_explosion = nil
+belt.factoriopedia_simulation = nil
+local belt_item = data.raw.item["transport-belt"]
+belt_item.icon = icon("conveyor")
+belt_item.icon_size = 64
+belt_item.icons = nil

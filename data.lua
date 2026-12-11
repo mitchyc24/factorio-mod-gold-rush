@@ -255,6 +255,13 @@ data:extend({
     results = {{type = "item", name = "rail", amount = 4}},
     allow_productivity = false, auto_recycle = false, hide_from_player_crafting = true, enabled = true,
   },
+  {
+    type = "recipe", name = "gr-conveyor", categories = {"gr-smithing"},
+    energy_required = 6,
+    ingredients = {{type = "item", name = "iron-plate", amount = 1}, {type = "item", name = "gr-lumber", amount = 1}},
+    results = {{type = "item", name = "transport-belt", amount = 4}},
+    allow_productivity = false, auto_recycle = false, hide_from_player_crafting = true, enabled = true,
+  },
 })
 -- Tools are what a logging camp runs on: one set sees ten trees felled.
 local tools = data.raw.item["gr-tools"]

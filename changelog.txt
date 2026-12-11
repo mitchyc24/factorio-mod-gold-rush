@@ -1,4 +1,18 @@
 ---------------------------------------------------------------------------------------------------
+Version: 0.8.0
+Date: 2026-12-11
+  Breaking changes:
+    - None. A game saved with 0.7.2 loads and plays as before.
+  Features:
+    - Conveyor belts. A conveyor carries goods about your own land: from the drills to the furnaces, and from the furnaces to the siding. It can be set down only on your own claim and parcels, like everything that is not railroad.
+    - A length of conveyor costs $3 wherever mining supplies are sold, and a smithy makes four from one iron plate and one lumber.
+    - There is one kind of conveyor. It carries 7.5 things a second, half what the base game's belt does. Nothing goes underground and nothing splits.
+  Changes:
+    - What lies on a company's land, and what rides on its conveyors, is the company's. What a rival picks up while standing on another company's claim or parcel, or within reach of its conveyor, is put back where they stand.
+    - Conveyors count towards a company's net worth at their usual price, as its other works do.
+  Graphics:
+    - The conveyor is a canvas belt with leather edges and laced joints, running between timber stringers on short posts, with a wooden drum and a sill where a run starts and stops.
+---------------------------------------------------------------------------------------------------
 Version: 0.7.2
 Date: 2026-12-11
   Breaking changes:

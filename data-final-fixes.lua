@@ -3,7 +3,8 @@
 -- Everything else is bought from towns.
 local allowed = {["gr-gold-bar"] = true, ["iron-plate"] = true, ["copper-plate"] = true,
   -- made in a company's own works (see data.lua)
-  ["gr-felling"] = true, ["gr-lumber"] = true, ["gr-tools"] = true, ["gr-rail"] = true}
+  ["gr-felling"] = true, ["gr-lumber"] = true, ["gr-tools"] = true, ["gr-rail"] = true,
+  ["gr-conveyor"] = true}
 for name, recipe in pairs(data.raw.recipe) do
   if not allowed[name] then
     recipe.enabled = false

@@ -74,6 +74,7 @@ local ASSET_NAMES = {"rail-signal", "rail-chain-signal", "train-stop", "locomoti
   "gr-mastodon", "cargo-wagon", "gr-tender", "gr-ore-car", "gr-express-car",
   "gr-logging-camp", "gr-sawmill", "gr-smithy",
   "gr-water-tower", "gr-depot", "burner-mining-drill", "stone-furnace", "burner-inserter", "wooden-chest", "offshore-pump",
+  "transport-belt",
   "pipe", "pipe-to-ground"}
 
 -- Every kind of track there is, by name. The same in every game with the same mods, so it is

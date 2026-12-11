@@ -282,6 +282,7 @@ C.GOODS = {
   ["pipe-to-ground"] = 8,
   ["burner-mining-drill"] = 80,
   ["stone-furnace"] = 40,
+  ["transport-belt"] = 3,
   ["burner-inserter"] = 25,
   ["wooden-chest"] = 8,
   ["cliff-explosives"] = 30,
@@ -305,7 +306,7 @@ C.GOODS_ORDER = {
   "gr-ore-car", "gr-express-car",
   "gr-water-tower", "gr-water-barrel", "gr-depot", "offshore-pump", "pipe", "pipe-to-ground",
   "burner-mining-drill", "stone-furnace", "gr-logging-camp", "gr-sawmill", "gr-smithy",
-  "burner-inserter", "wooden-chest", "cliff-explosives", "landfill",
+  "transport-belt", "burner-inserter", "wooden-chest", "cliff-explosives", "landfill",
 }
 
 -- What a freight depot can deal in: gold, and everything the towns trade.
@@ -330,6 +331,7 @@ local RAIL_SUPPLIES = {
 local MINING_SUPPLIES = {
   ["burner-mining-drill"] = {10, 0.3}, ["stone-furnace"] = {10, 0.3}, ["burner-inserter"] = {30, 1},
   ["wooden-chest"] = {30, 1}, ["cliff-explosives"] = {40, 2}, ["landfill"] = {200, 10},
+  ["transport-belt"] = {200, 10},
   ["gr-logging-camp"] = {4, 0.1}, ["gr-sawmill"] = {4, 0.1}, ["gr-smithy"] = {3, 0.05},
 }
 local function with(...)

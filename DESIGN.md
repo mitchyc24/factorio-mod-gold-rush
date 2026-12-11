@@ -79,6 +79,11 @@ Nothing is seeded or random: every game has the same map.
 - **Trees belong to the land.** Trees on a claim or a parcel can be felled only by whoever holds
   it, and by nobody while a parcel is unsold: a tree anyone else fells by hand is put back and
   they get no wood. Trees on the open range are anyone's.
+- **Goods belong to the land.** What lies on a claim or a parcel, and what rides on a company's
+  conveyors, is the company's. The game lets anybody pick things up off the ground or off a
+  belt, so what a rival picks up while standing on another company's land, or within reach of
+  its conveyor from off it, is taken out of their pockets and put back where they stand. A
+  rival's inserter takes nothing off a company's conveyor (measured headless).
 - **Access corridor** — each unsold parcel keeps a protected strip so it can't be surrounded and
   made worthless before anyone buys it.
 - **Track belongs to its builder.** Nobody else can remove it. Signals, stations, engines and
@@ -326,7 +331,7 @@ sidings and stockpiles. There is still no research and nothing is made by hand.
 | Stone furnace | $40 | Coal | Gold ore → bar; iron ore → plate; copper ore → plate |
 | Logging camp (2×2) | $200 | Tools: one lasts 5 minutes | 20 wood every 30 seconds, felling one tree on its own parcel or claim each time |
 | Sawmill (3×3) | $250 | Coal | 2 wood → 1 lumber, 3 seconds (one sawmill keeps up with one camp) |
-| Smithy (3×3) | $400 | Coal | 2 iron plate + 1 lumber → 1 tools (20 s); or 1 iron plate + 1 lumber → 4 rails (6 s) |
+| Smithy (3×3) | $400 | Coal | 2 iron plate + 1 lumber → 1 tools (20 s); or 1 iron plate + 1 lumber → 4 rails (6 s); or 1 iron plate + 1 lumber → 4 conveyor belts (6 s) |
 
 - A logging camp stops, and says so, when no tree is left standing on the land it is on. A
   timber parcel is therefore worth 20 wood a tree: 4,400, 10,800 or 22,140 wood. A stand never
@@ -337,6 +342,13 @@ sidings and stockpiles. There is still no research and nothing is made by hand.
   longer only a trade good.
 - Camps and sawmills are sold in lumber towns and wherever mining supplies are; smithies in
   forge towns and wherever mining supplies are.
+- **Conveyor belts** carry goods about a company's own land: from the drills to the furnaces,
+  from the furnaces to the siding. A length costs $3 wherever mining supplies are sold, or a
+  smithy makes four from an iron plate and a piece of lumber. It is the base game's transport
+  belt at half the speed, 7.5 things a second, which is still 240 drills' worth of gold ore.
+  There is one kind: nothing goes underground and nothing splits, so a conveyor can't cross track,
+  and a claim has to be laid out round that. Like everything that is not railroad, it can be
+  set down only on the company's own claim and parcels.
 - Whiskey stays a trade good: there is no still, because there is no grain.
 
 ## 10. Multiplayer
@@ -611,6 +623,10 @@ Per-force data and deterministic scripting are in place from step 1.
   the track uses, the rail piece, the lights, the circuit connector).
   Shadows and paint masks are kept at half the size and drawn at twice the scale (a soft shadow
   or a colour laid over black loses nothing), and building shadows are cut to what they cover.
+  `make_belts.py` draws the conveyor: a canvas belt with laced joints between timber stringers,
+  as one sheet of the game's own belt layout (four ways, eight bends, a start and an end for
+  each way, 16 pictures each), drawn in the belt's own measure and bent to each piece so that
+  the joints of one tile run on into the next.
   The pump, pipes, the burner inserter, signals on elevated rails, elevated rails themselves and
   the character's reflection in water are still the base game's.
 - **Scenery and wildlife** — section 11. `scripts/scenery.lua` dresses each chunk as it is
@@ -654,7 +670,7 @@ Per-force data and deterministic scripting are in place from step 1.
   sends the homepage, the summary and the long description (`tools/portal-description.md`),
   `python3 tools/portal.py pictures` makes and uploads the gallery pictures, and
   `python3 tools/portal.py show` says what differs. After a release, deploy `site/` again too.
-- **Tests** — `tests/core/run.sh 78100` runs 392 headless checks over about 22 game minutes.
+- **Tests** — `tests/core/run.sh 78100` runs 403 headless checks over about 22 game minutes.
   That includes a stand-in player that opens every window and uses every control, checked against
   the game's own API description, plus static checks of the locale file, the picture sizes and the documentation
   (see `tests/core/README.md`).
