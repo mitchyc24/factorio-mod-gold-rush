@@ -275,7 +275,10 @@ A fan-made mod: not made or endorsed by Wube Software, the makers of Factorio.</
 
 <h2>State of the beta</h2>
 <p>The rules are covered by an automated test, but most of the game has been played by very few people. Expect rough edges, above all in how the windows look, and numbers that want tuning. Reports are welcome on the <a href="{self.portal}/discussion">discussion page</a>: what broke, what was confusing, what was too cheap or too dear. The <a href="config-editor.html">tuning editor</a> shows every number that could be argued about.</p>
-<p>Not built yet: a telegraph for far-off prices, shared companies, an ending, and western-looking rails, drills and furnaces.</p>
+<p>Not built yet: a telegraph for far-off prices, shared companies, and western-looking pumps and pipes.</p>
+
+<h2>How it is made</h2>
+<p>Gold Rush is my design, and I want to be open about how it is built: the code, the scripts that draw every picture, the tests and these pages are written with Claude, an AI from Anthropic, working from that design. I decide what goes in, play it, and bring back what needs fixing. The <a href="changelog.html">changelog</a> lists every change in each version and says plainly when one breaks anything from an older version.</p>
 
 <h2>Latest changes: {esc(latest["version"])} <small class="note">{esc(latest["date"] or "")}</small></h2>
 {news}

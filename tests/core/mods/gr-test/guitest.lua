@@ -8,7 +8,7 @@
 local Mock = require("__gr-test__/guimock")
 
 return function(m)
-  local C, E, F, G, Land, Depot, M, T = m.C, m.E, m.F, m.G, m.Land, m.Depot, m.M, m.T
+  local C, E, F, G, Land, Depot, M, T, S = m.C, m.E, m.F, m.G, m.Land, m.Depot, m.M, m.T, m.S
   local results
   local function check(name, ok, detail) results[#results + 1] = {name = name, ok = ok and true or false, detail = detail} end
   -- Run one test; an error inside it is a failure with the error as its detail.
@@ -395,9 +395,29 @@ return function(m)
       Depot.set_price(td, "coal", "want", nil); Depot.set_price(td, "coal", "slide", nil)
       G.refresh_player(player)
       seen().ask_tick = nil
-      return ok and far and unseen and fresh and waited and better and level and slid and own,
+      -- the owner sets the price sliding, which leaves the price of one as it was but not what
+      -- ten cost: no batch until that has been on show a while, though one can be bought
+      local b0, c0 = E.balance(fi), theirs.get_item_count("coal")
+      Depot.set_price(td, "coal", "want", c0); Depot.set_price(td, "coal", "slide", true)
+      m = #Mock.used.flying
+      buy(10)
+      local batch_unseen = Mock.used.flying[m + 1] == "gold-rush.price-changed" and E.balance(fi) == b0
+      G.refresh_player(player)
+      buy(10)
+      local batch_fresh = Mock.used.flying[m + 2] == "gold-rush.price-changed" and E.balance(fi) == b0 and st.rows["coal"].ask.caption == "$2.00"
+      buy(1)
+      local one = theirs.get_item_count("coal") == c0 - 1 and math.abs(b0 - E.balance(fi) - 2) < 0.006
+      seen().slide_tick = game.tick - C.DEPOT.settle
+      local b1 = E.balance(fi)
+      buy(10)
+      local batch = theirs.get_item_count("coal") == c0 - 11 and b1 - E.balance(fi) > 20
+      Depot.set_price(td, "coal", "want", nil); Depot.set_price(td, "coal", "slide", nil)
+      G.refresh_player(player)
+      seen().ask_tick = nil; seen().slide_tick = nil
+      return ok and far and unseen and fresh and waited and better and level and slid and own and batch_unseen and batch_fresh and one and batch,
         "shown " .. tostring(ok) .. ", out of reach " .. tostring(far) .. ", unseen " .. tostring(unseen) .. ", fresh " .. tostring(fresh)
         .. ", waited " .. tostring(waited) .. ", better " .. tostring(better) .. ", level " .. tostring(level) .. ", slid " .. tostring(slid) .. ", own " .. tostring(own)
+        .. ", batch unseen " .. tostring(batch_unseen) .. ", batch fresh " .. tostring(batch_fresh) .. ", one " .. tostring(one) .. ", batch " .. tostring(batch)
     end)
 
     test("windows: the store window follows the owner's price list", function()
@@ -459,6 +479,27 @@ return function(m)
       player.opened, player.opened_gui_type = nil, nil
       mine_loco.destroy()
       return listed and has_store and refused and added, #list.items .. " places; store listed " .. tostring(has_store) .. ", refused " .. tostring(refused) .. ", added " .. tostring(added)
+    end)
+
+    test("windows: a train put in a group in its window is on record when the window shuts", function()
+      local east = defines.direction.east
+      for x = ox + 22, ox + 30, 2 do surf.create_entity{name = "straight-rail", position = {x, oy}, direction = east, force = force} end
+      local engine = surf.create_entity{name = "locomotive", position = {ox + 25, oy}, direction = east, force = force, raise_built = true}
+      if not engine then return false, "no room for the engine" end
+      local train = engine.train
+      player.opened, player.opened_gui_type = engine, defines.gui_type.entity
+      G.on_gui_opened({gui_type = defines.gui_type.entity, entity = engine, player_index = player.index})
+      -- the game says nothing when a train joins a group, so the record is behind until then
+      train.group = "GR Test Window Line"
+      local was = storage.train_was[train.id]
+      local before = was and was.group or "no record"
+      player.opened, player.opened_gui_type = nil, nil
+      G.on_gui_closed({entity = engine, player_index = player.index})
+      was = storage.train_was[train.id]
+      local after = was and was.group or "no record"
+      train.group = ""
+      engine.destroy()
+      return before ~= "GR Test Window Line" and after == "GR Test Window Line", "before '" .. tostring(before) .. "', after '" .. tostring(after) .. "'"
     end)
 
     test("windows: a switch at every coupling parts the train and couples it again", function()
@@ -713,10 +754,75 @@ return function(m)
         rows .. " companies listed, " .. n .. " controls"
     end)
 
+    -- Water towers: the tester's own, beside its claim, and Alice's beside hers.
+    local tower = surf.create_entity{name = "gr-water-tower", position = {claim.centre.x + 10.5, claim.centre.y - 10.5}, force = force, raise_built = true}
+    local their_tower = surf.create_entity{name = "gr-water-tower", position = {ox + 6.5, oy - 4.5}, force = other_force, raise_built = true}
+
+    test("windows: the fee panel beside your own water tower", function()
+      if not (tower and their_tower) then return false, "a tower could not be put down" end
+      player.opened, player.opened_gui_type = their_tower, defines.gui_type.entity
+      G.on_gui_opened({gui_type = defines.gui_type.entity, entity = their_tower, player_index = player.index})
+      local not_theirs = player.gui.relative.gr_tower == nil
+      player.opened = tower
+      G.on_gui_opened({gui_type = defines.gui_type.entity, entity = tower, player_index = player.index})
+      local panel = player.gui.relative.gr_tower
+      if not panel then return false, "no panel" end
+      -- beside the window a storage tank opens: the pipe's, since Factorio 2.1
+      local at = panel.anchor
+      local anchor = at ~= nil and at.gui ~= nil and at.gui == defines.relative_gui_type.pipe_gui and at.name == "gr-water-tower"
+        and tower.type == "storage-tank"
+      local st = storage.gui_tower[player.index]
+      local shown = st.fee.caption[1] == "gold-rush.tower-fee" and st.pending.caption == ""
+      local function set_to(text)
+        st.field.text = text
+        G.on_gui_click({element = Mock.find(panel, {gr = "set-tower-fee"}), player_index = player.index})
+      end
+      -- a cut is in force at once; a raise waits out its notice, and the panel says so
+      set_to("0.01")
+      local cut = S.tower_fee(tower) == 0.01
+      set_to("0.05")
+      local fee, pending = S.tower_fee(tower)
+      local raised = fee == 0.01 and pending == 0.05 and st.pending.caption[1] == "gold-rush.tower-pending"
+      local n = Mock.use_everything(G, function() return player.gui.relative.gr_tower end, player.index)
+      player.opened, player.opened_gui_type = nil, nil
+      G.on_gui_closed({entity = tower, player_index = player.index})
+      return anchor and not_theirs and shown and cut and raised and player.gui.relative.gr_tower == nil,
+        "anchor " .. tostring(anchor) .. ", not on a rival's " .. tostring(not_theirs) .. ", shown " .. tostring(shown) .. ", cut " .. tostring(cut)
+        .. ", raised " .. tostring(raised) .. ", " .. n .. " controls"
+    end)
+
+    test("windows: the final standings, in a window and in the chat", function()
+      local list = {}
+      for i, r in ipairs(F.ranking()) do
+        list[i] = {rank = i, force_index = r.force_index, name = r.name, total = r.worth.total, cash = r.worth.cash, land = r.worth.land,
+          property = r.worth.property}
+      end
+      local ok = true
+      for _, won in ipairs({
+        {goal = {kind = "fortune", target = 1000}, force_index = list[1].force_index, name = list[1].name, tick = game.tick, standings = list},
+        {goal = {kind = "books-close", target = 6}, force_index = list[1].force_index, name = list[1].name, tick = game.tick, standings = list},
+        {goal = {kind = "last-spike"}, force_index = list[1].force_index, name = list[1].name, tick = game.tick, from = "seattle", to = "new-york",
+          standings = list},
+      }) do
+        G.announce_winner(won)
+        local frame = player.gui.screen.gr_goal
+        ok = ok and frame ~= nil
+      end
+      local n = Mock.use_everything(G, function() return player.gui.screen.gr_goal end, player.index)
+      local closed = player.gui.screen.gr_goal == nil
+      G.show_standings(player, {goal = {kind = "fortune", target = 1000}, force_index = fi, name = "Window Tester", tick = 0, standings = list})
+      G.on_gui_closed({element = player.gui.screen.gr_goal, player_index = player.index})
+      return ok and closed and n >= 1 and player.gui.screen.gr_goal == nil and #list >= 1,
+        #list .. " companies, " .. n .. " controls, closed " .. tostring(closed)
+    end)
+
     -- Leave nothing behind that the rest of the tests would trip over.
     mine.destroy{raise_destroy = true}
     theirs.destroy{raise_destroy = true}
     their_stop.destroy()
+    if tower then tower.destroy{raise_destroy = true} end
+    if their_tower then their_tower.destroy{raise_destroy = true} end
+    storage.gui_tower[player.index] = nil
     G.stand_ins[player.index] = nil
     storage.gui[player.index], storage.gui_ledger[player.index] = nil, nil
     storage.gui_depot[player.index], storage.gui_train[player.index] = nil, nil

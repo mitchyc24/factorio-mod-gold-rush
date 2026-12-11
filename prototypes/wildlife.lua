@@ -61,7 +61,10 @@ local function animal(name, look, size, graze_speed, run_speed, voice, icon_name
       min_pursue_time = 0, max_pursue_distance = 1,
       has_belt_immunity = true,
       affected_by_tiles = false,
-      ai_settings = {destroy_when_commands_fail = false, allow_try_return_to_spawner = false, do_separation = true, join_attacks = false},
+      -- The game can keep units from crowding each other, but only by working out, every tick,
+      -- which others each one is near. A herd is spread out by the script instead: each animal
+      -- is sent to a spot of its own (scripts/wildlife.lua).
+      ai_settings = {destroy_when_commands_fail = false, allow_try_return_to_spawner = false, do_separation = false, join_attacks = false},
       run_animation = animation,
       -- The game insists that a unit can attack. This one never has anything to attack, and
       -- would do no harm if it did.

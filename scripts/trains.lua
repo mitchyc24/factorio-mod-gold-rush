@@ -38,12 +38,17 @@ end
 
 -- What a train is, kept so that it can be put back as it was after a rival couples on to it.
 -- The game gives two trains coupled together one schedule and leaves them in manual.
+-- It is written down whenever the game says the train has changed: its state, its schedule.
+-- Putting a train in a train group, or taking it out, is reported as neither, so the record is
+-- also made afresh when a player shuts the train's window (scripts/gui.lua), which is where
+-- groups are set. A train grouped by a script is on record once it next starts or stops.
 local function remember(train)
   if not train.valid then return end
   local front = train.carriages[1]
   if not front then return end
   storage.train_was[train.id] = {force = front.force.index, auto = not train.manual_mode, schedule = train.schedule, group = train.group}
 end
+T.remember = remember
 
 function T.on_train_changed_state(e) remember(e.train) end
 function T.on_train_schedule_changed(e) remember(e.train) end
@@ -68,6 +73,11 @@ local function put_back(train, was)
   if was.group and was.group ~= "" then
     if train.group ~= was.group then train.group = was.group end
   else
+    -- A train made by coupling, or a piece parted from it, can be left in a group that was
+    -- not its own: a rival's, or another of its company's. It leaves that group first, and the
+    -- schedule written is its own. (Factorio 2.1 takes a train out of its group when a script
+    -- writes its schedule, and leaves the group's schedule alone; this says so outright.)
+    if train.group and train.group ~= "" then train.group = "" end
     train.schedule = was.schedule
   end
   if was.auto and train.manual_mode and has_engine(train) then train.manual_mode = false end
@@ -401,29 +411,50 @@ end
 -- train that stands where it stood it is done once and kept: until the train moves (S.sample
 -- drops what is kept), until any track or signal is laid, taken up or changes hands, or until
 -- the train starts or stops waiting at a signal or doing business at a store. It is worked out
--- afresh every so often all the same, in case a script has changed the track without saying so;
--- the trains take turns at that, so a full yard is never all read on one tick.
--- Returns the two answers and the train's company (nil if it is no company's).
+-- afresh every so often all the same, in case a script has changed the track without saying so.
+-- That is only a precaution, so it waits its turn: an answer old enough to be read again is
+-- used once more and the train is put on the `due` list, and T.demurrage reads a few of the
+-- list at the end of each second (WAY_TURNS). Reading them as they came due put up to sixteen
+-- trains of a full yard on one tick, which was the slowest tick the mod had.
+-- Returns the two answers and the train's company (nil if it is no company's), and true if the
+-- track had to be read.
 local WAY_KEPT = 1800
-local function way_of(train, id)
-  local docked = storage.docked[id] ~= nil
-  local waiting = train.state == defines.train_state.wait_signal
-  local tick = game.tick
-  local p = storage.parked[id]
-  local w = p and p.way
-  if w and w.epoch == storage.rail_epoch and w.docked == docked and w.waiting == waiting and tick < w.stale then
-    return w.owner, w.town, w.fi
-  end
+local WAY_TURNS = 4     -- trains read again in a second because their answer is old, at least
+local WAY_ROUND = 40    -- seconds in which every standing train should have had its turn
+
+local function read_way(train, id, docked, waiting)
   local fi = train.front_stock.force.index
   local owner, town
   if F.is_company(fi) then owner, town = in_the_way(train, fi) else fi = nil end
+  local p = storage.parked[id]
   if not p then
     p = {}
     storage.parked[id] = p
   end
-  p.way = {epoch = storage.rail_epoch, docked = docked, waiting = waiting, stale = tick + WAY_KEPT + 60 * (id % 29),
+  p.way = {epoch = storage.rail_epoch, docked = docked, waiting = waiting, stale = game.tick + WAY_KEPT + 60 * (id % 29),
     owner = owner, town = town, fi = fi}
   return owner, town, fi
+end
+
+-- What is kept about these trains is old enough to be read again (for the tests).
+function T.age_ways(train_ids)
+  for _, id in ipairs(train_ids) do
+    local p = storage.parked[id]
+    if p and p.way then p.way.stale = game.tick end
+  end
+end
+
+local function way_of(train, id, due)
+  local docked = storage.docked[id] ~= nil
+  local waiting = train.state == defines.train_state.wait_signal
+  local p = storage.parked[id]
+  local w = p and p.way
+  if w and w.epoch == storage.rail_epoch and w.docked == docked and w.waiting == waiting then
+    if game.tick >= w.stale then due[#due + 1] = train end
+    return w.owner, w.town, w.fi, false
+  end
+  local owner, town, fi = read_way(train, id, docked, waiting)
+  return owner, town, fi, true
 end
 
 local function near(train, at, reach)
@@ -435,12 +466,16 @@ local function near(train, at, reach)
   return false
 end
 
--- Once a second. Returns the companies whose balance changed, and what there is to announce.
+-- Once a second. Returns the companies whose balance changed, what there is to announce, and
+-- (for the tests) how many trains had the track under them read.
 function T.demurrage()
   local D = C.DEMURRAGE
   local changed, notices, seen = {}, {}, {}
-  for _, train in pairs(game.train_manager.get_trains{surface = game.surfaces[1], is_moving = false}) do
-    local owner, town, fi = way_of(train, train.id)
+  local standing = game.train_manager.get_trains{surface = game.surfaces[1], is_moving = false}
+  local due, read = {}, 0
+  for _, train in pairs(standing) do
+    local owner, town, fi, fresh = way_of(train, train.id, due)
+    if fresh then read = read + 1 end
     if owner or town then
       local front = train.carriages[1]
       if town then
@@ -491,6 +526,18 @@ function T.demurrage()
       end
     end
   end
+  -- The trains whose answer is old enough to be read again take their turns: a few a second,
+  -- more in a bigger game so that a round never takes much over WAY_ROUND seconds, and fewer
+  -- in a second in which trains that had just stopped were read anyway (but always one, so
+  -- that a busy line can't keep a parked train waiting for ever). What is read counts from
+  -- the next second.
+  local turns = math.max(1, math.max(WAY_TURNS, math.ceil(#standing / WAY_ROUND)) - read)
+  for i = 1, math.min(turns, #due) do
+    local train = due[i]
+    local id = train.id
+    read_way(train, id, storage.docked[id] ~= nil, train.state == defines.train_state.wait_signal)
+    read = read + 1
+  end
   -- A train that has gone is forgotten. One that is only shuffling about where it stood is
   -- not: rolling a few yards and back does not start the clock again.
   for id, st in pairs(storage.standing) do
@@ -509,7 +556,7 @@ function T.demurrage()
       end
     end
   end
-  return changed, notices
+  return changed, notices, read
 end
 
 -- Towing ---------------------------------------------------------------------------------------

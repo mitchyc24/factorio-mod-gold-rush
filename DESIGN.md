@@ -74,6 +74,8 @@ Nothing is seeded or random: every game has the same map.
   either has changed since, nothing is sold.
 - **Abandonment** — a parcel whose ore is mined out (or whose timber is all felled) and which has
   been cleared of everything its owner built becomes open range for good, and its tax stops.
+  A person is not something built: the company's own players standing on a parcel don't stop
+  it being handed back or becoming open range.
 - **Trees belong to the land.** Trees on a claim or a parcel can be felled only by whoever holds
   it, and by nobody while a parcel is unsold: a tree anyone else fells by hand is put back and
   they get no wood. Trees on the open range are anyone's.
@@ -87,6 +89,9 @@ Nothing is seeded or random: every game has the same map.
   company lays track past it.
 - **A train is one company's.** Cars of two companies that get coupled together are parted
   again at once, and the train that was coupled on to keeps its schedule and goes on running.
+  A train of a train group goes back to its group; one that was in none leaves any group the
+  coupling put it in before its schedule is put back, so a group's schedule, shared by all its
+  trains, is never rewritten with another train's.
 - **Couplings.** A train driven by hand up to an engine or car of its own company at 32 km/h or
   less couples on to it. The game will couple two cars whose centres are 8 tiles apart or less
   and then draws them to 7, and a train that strikes a car stops with them 5 apart, so the
@@ -241,6 +246,9 @@ Nothing is seeded or random: every game has the same map.
   stock under a sliding price, so two rules protect the visitor. A standing order only runs at a
   store if it names its price limit. And a hand trade is only made at a price the window has
   shown: not one that has got worse since, nor one that got worse in the last two seconds. A
+  batch of ten or a hundred is priced one at a time as a sliding price moves, so it also waits
+  for two seconds after the owner sets a price sliding, stops it, or changes the "up to" amount
+  it slides from: that changes what a batch costs even where the price of one is the same. A
   price of nothing counts as no price, and a sliding price never slides below a cent. A depot
   sold with its land starts again with an empty price list.
 - **Sliding prices** (the owner's choice, per good): the two prices move with the depot's stock
@@ -287,7 +295,12 @@ Nothing is seeded or random: every game has the same map.
   class's thirst, and refills when the train stops beside a water tower. Each tender adds 1,800
   to the train's tanks, shared between its engines.
 - **Water towers** — player-built along the line, fed by a pump on a lake or a well. Other players'
-  trains can use them for a fee set by the owner.
+  trains can use them for a fee set by the owner, per unit of water taken; the owner's own engines
+  drink free. The fee is set in a small panel beside the tower's own window. Like a toll, a cut
+  is immediate and a raise waits five minutes, so a train that set off at one price isn't charged
+  another; a map setting caps every fee. A rival sees the fee before filling (above the tower
+  with Alt held, and in the panel beside a standing train's window) and is told what was paid as
+  the water goes in. The fee goes with the tower if its land changes hands.
 - **Running dry** — the script brakes the train to a stop where it is. It stays put, schedule
   intact, until watered. Picking an engine up and setting it down again doesn't fill it: the
   company's next engine of that class starts with the water the last one was picked up with. Coal
@@ -340,6 +353,12 @@ sidings and stockpiles. There is still no research and nothing is made by hand.
 - **Late joiners** get a fresh claim in the gold field; the field is sized for the server's player
   cap. A claim is not staked where a company has already built, unless every site left in the
   field has been built on; ghosts don't count.
+- **The ending** — a map setting, off by default, gives the game a goal: a net worth to reach
+  (a fortune), the first train to run from a Pacific port to an Atlantic one on anybody's track
+  (the last spike), or the richest company when the books close after a number of hours. The
+  first company to meet it is announced to everyone with the final standings, in the chat and in
+  a window, and the game goes on: the others can still play for second place. A goal set afresh
+  (another kind, sum or number of hours) is a new race.
 - **Other companies' goods are safe from inserters.** Measured headless: an inserter can't take
   from another company's wagon or chest. It can put things in.
 
@@ -376,19 +395,34 @@ map generator makes are not touched (wood is a trade good).
   street lamps come on in front of each row of buildings, and the lighthouse shows a light. A
   piano plays in the saloon, the sounder clicks in the telegraph office, and the church bell
   rings three strokes at noon.
-- *The line.* A telegraph pole stands every 16 tiles beside the straight track a company lays,
+- *The line.* A telegraph pole stands every 16 tiles beside the straight track a company lays
+  on the map (not on another planet or a space platform, where a game with the expansion has any),
   strung with wire to the next; take up the rail and its pole goes with it. Engines chuff in
   time with their work, simmer when standing, and whistle as they pull out of a station.
 - *Wildlife.* Herds of buffalo on the plains and wild horses in the West, with their young. A
   herd is brought onto open range just beyond the edge of a player's screen, grazes, runs from
   people and from moving trains, keeps away from towns and from anything a company has built,
-  and is taken away again when nobody is near. An animal collides with nothing but water: a
+  stands still while nobody is near enough to see it, and is taken away again when nobody is
+  near. An animal collides with nothing but water: a
   person walks through a herd, a train runs through it, and anything can be built where one
   stands. A hawk circles now and then, tumbleweed rolls through dry country, and at night
   there are crickets and, far off, coyotes.
 - *The works.* The track, the burner mining drill (a churn drill under a timber derrick with a
   small upright boiler), the stone furnace (brick, with an arched mouth and a chimney) and the
   wooden chest (a strapped crate) are redrawn. What each does is unchanged.
+- *Signals and stops.* The rail signal is a semaphore: a timber mast whose red blade stands out
+  level for stop, raised halfway for caution and straight up for clear, with a lamp beside it
+  that shows the same colour, lit at night. The chain signal carries a distant signal's yellow
+  fishtail blade, and its fourth state (blue) holds the blade at caution with a blue lamp. The
+  train stop is a water-and-mail halt: a plank platform beside the track, an open shelter whose
+  roof takes the stop's colour, a water barrel, a mail crane and two lanterns (lit, or red). Every
+  rail signal and train stop in the game is drawn this way; what they do is unchanged. Signals on
+  elevated rails keep the base game's pictures.
+
+The main menu shows three Gold Rush scenes in place of the base game's factories: Virginia City at
+midday with a train calling at its station, a freight crossing the prairie towards evening past a
+herd of buffalo, and a short train at a water stop in the desert. Each is built by its own script
+on an empty map from the mod's own buildings, trains and animals, and leaves out anything missing.
 
 Two map settings switch the wildlife (with the hawks, tumbleweed and night sounds) and the
 telegraph poles off, for anyone who would rather not have them.
@@ -489,6 +523,12 @@ Per-force data and deterministic scripting are in place from step 1.
   and Mexico City are built of adobe round a mission church. Boomtowns, ports, railroad and forge
   towns are paved all over; the rest stand on bare earth with paved streets. A game begun under
   an older version has its towns rebuilt when it is loaded (`W.refit_towns`, `C.TOWN_PLAN`).
+  A town that a later version adds to the map is built in such a game as it would have been at
+  the start, with its station turned the way the game's others run, a name board for every
+  company and a tag on every map (`W.add_missing_towns`). It is built only where nothing a
+  company has built stands and no claim or parcel lies, since a town clears its ground; until
+  then everyone is told it waits, and it is tried again whenever the game is loaded after a
+  change of mods.
 - **Companies** — every player gets their own force, a 48×48 claim in the gold field (the nearest free spot to
   the first claim) with a 3×10 gold vein and scattered rocks, and a spawn
   point there. Companies are at cease-fire with each other.
@@ -525,6 +565,19 @@ Per-force data and deterministic scripting are in place from step 1.
   and waits. Engines stopped within 8 tiles of a water tower take on water, paying a fee for someone
   else's tower, and relight at half a tank. The firebox holds one stack of coal and is fed from the
   tender.
+- **Water fees** — each tower has its own fee, set by its owner in a panel beside the tower's
+  window. Default $0.02 a unit until set, capped by a map setting (default $0.10); a cut is
+  immediate, a raise takes 5 minutes. Charged where the water is metered, once a second, through
+  the same accounts as tolls; the fee is written above the tower (Alt) and shown beside a standing
+  train's window. Raises waiting are settled on the ten-second job, which looks only at towers
+  with one pending (`scripts/steam.lua`, the panel in `gui.lua`).
+- **The ending** — section 10. A map setting (none, fortune, last spike, books close; none by
+  default) with a sum ($100,000) or a number of hours (6) of its own. Checked on the ten-second
+  job just after net worth is counted; the last spike is noticed as a train stops at a town,
+  which the game already reports. Announced once, with the standings, and play goes on
+  (`scripts/goal.lua`). The leaderboard and the guide say what the goal is.
+- **Main menu** — section 11 (`prototypes/menu.lua`). The scenes need no save: each one's init
+  script makes the chunks, lays the ground and puts everything down, looking up every name first.
 - **Tolls** — metered every 5 ticks from the owner of the rail under the front of the train.
   Default $0.05 a tile, capped at $0.25; a cut is immediate, a raise takes 5 minutes.
 - **Leaderboard** — cash less debts and loans, plus land at purchase price, plus track, rolling stock and
@@ -551,9 +604,15 @@ Per-force data and deterministic scripting are in place from step 1.
   material. The stops at the ends of a line are drawn from nothing.
   `make_art.py` and `make_towns.py` also write, for each building, a picture of its lit windows
   alone (the game draws it unlit by the night), where its chimney smoke rises and where its
-  light falls.
-  Signals, the train stop, the pump, pipes and the burner inserter are still the base game's,
-  and so are elevated rails and the character's reflection in water.
+  light falls. `make_signals.py` draws the semaphore signals (16 ways, a picture for each state,
+  with the lit lamp as a glow layer) and the train stop (4 ways) with `train3d.py`'s renderer;
+  `prototypes/signals.lua` puts them in place of the base game's structure pictures in
+  `data-final-fixes.lua`, keeping the rest of the base picture set (which picture each place on
+  the track uses, the rail piece, the lights, the circuit connector).
+  Shadows and paint masks are kept at half the size and drawn at twice the scale (a soft shadow
+  or a colour laid over black loses nothing), and building shadows are cut to what they cover.
+  The pump, pipes, the burner inserter, signals on elevated rails, elevated rails themselves and
+  the character's reflection in water are still the base game's.
 - **Scenery and wildlife** — section 11. `scripts/scenery.lua` dresses each chunk as it is
   shaped (and, for a game begun with an older version, the chunks it already has, six a second,
   putting nothing where anything stands), clears whatever of it is built over, keeps the
@@ -565,7 +624,7 @@ Per-force data and deterministic scripting are in place from step 1.
   `C.SCENERY` and `C.WILDLIFE`, and the two map settings in `settings.lua`.
 - **Code** — `scripts/config.lua` (all tuning numbers), `economy.lua`, `world.lua`, `station.lua`,
   `companies.lua`, `land.lua`, `geo.lua`, `mapdata.lua` (generated), `steam.lua`, `docks.lua`,
-  `depots.lua`, `market.lua`, `trains.lua`, `industry.lua`, `gui.lua`, `scenery.lua`, `wildlife.lua`; remote interface `GoldRush`.
+  `depots.lua`, `market.lua`, `trains.lua`, `industry.lua`, `gui.lua`, `scenery.lua`, `wildlife.lua`, `goal.lua`; remote interface `GoldRush`.
 - **Documentation** — `python3 tools/make_docs.py` writes `docs/` from the mod itself: pages for
   the map, towns, market, trains, industry, the rules' figures, the art, the code and the
   changelog, a picture of every building, vehicle, icon and town plan, and a tuning editor
@@ -595,7 +654,7 @@ Per-force data and deterministic scripting are in place from step 1.
   sends the homepage, the summary and the long description (`tools/portal-description.md`),
   `python3 tools/portal.py pictures` makes and uploads the gallery pictures, and
   `python3 tools/portal.py show` says what differs. After a release, deploy `site/` again too.
-- **Tests** — `tests/core/run.sh 78100` runs 358 headless checks over about 22 game minutes.
+- **Tests** — `tests/core/run.sh 78100` runs 392 headless checks over about 22 game minutes.
   That includes a stand-in player that opens every window and uses every control, checked against
   the game's own API description, plus static checks of the locale file, the picture sizes and the documentation
   (see `tests/core/README.md`).
@@ -607,15 +666,28 @@ Per-force data and deterministic scripting are in place from step 1.
   towers beside a standing engine, which store a station serves) is found once and kept until
   the train moves or something of that kind is built, taken away or changes hands; each is
   looked for afresh every so often all the same, for the sake of scripts that build without
-  raising an event, and the things kept take turns at that. And each once-a-second job has a
+  raising an event, and the things kept take turns at that: the track under standing trains is
+  read again four trains a second (more in a bigger game), and the second look for a town's
+  track or a water tower comes up to nine seconds late, by the train's number, so that trains
+  which stopped together never all look again on one tick. And each once-a-second job has a
   tick of the second to itself, with the players' windows taking turns, so no tick does a
-  second's work at once. A table in a window corrects the cells that have changed; it is put up
-  again only when its rows change. `tests/perf/run.sh` times a busy game tick by tick (208
-  trains; see `tests/perf/README.md` for the figures).
+  second's work at once; work over many things of one kind is shared out the same way, a few to
+  a tick: the towns' stations are looked over for jams one town a tick, on two ticks of each
+  second, so each town still every 30 seconds, and the herds are looked after one a tick, each
+  every two seconds. A herd nobody is near enough to see stands still and is left alone, and the
+  game does not keep the animals apart (the script gives each its own spot). A new chunk of map
+  costs little: Nauvis's own map settings leave out ore, lakes and biters, so there is nothing to
+  take away but now and then; the sea and the coast are cut from tables made once and used
+  again; and what is left to clear is found in one search. The chimney smoke is part of the
+  buildings' prototypes, so no script touches it and only what is on screen is drawn. A table in
+  a window corrects the cells that have changed; it is put up again only when its rows change.
+  `tests/perf/run.sh` times a busy game tick by tick (about 212 trains, towns trading, herds,
+  camps, telegraph and a rider making new map) and fails when the slowest tick, the 99th
+  percentile or the ticks over a sixtieth of a second go past their budgets; the time the
+  game's own map generator takes is left out of the last (see `tests/perf/README.md`).
 
 Not built yet: circuit-driven store prices, the telegraph as a rule (section 11), a still
-(whiskey is only traded), shared companies, a water fee setting per tower, an ending, a custom
-menu screen, townsfolk, and western signals, train stops, pumps and pipes.
+(whiskey is only traded), shared companies, townsfolk, and western pumps and pipes.
 
 Known limits: a company can lay track
 right up against another's rail end and so stop it being extended that way; nothing prevents it.

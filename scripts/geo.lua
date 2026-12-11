@@ -61,43 +61,56 @@ function Geo.is_mountain(x, y)
   return in_runs(M.mountains[floor((y - M.y0) / c) + 1], floor((x - M.x0) / c))
 end
 
--- Water tiles for one chunk, or nil if the chunk is all land.
+-- The tables handed to set_tiles are made once and used again. A chunk of sea is 1,024 of them,
+-- and making them afresh for every chunk the map generates was most of the work of a chunk.
+-- (The game reads them when set_tiles is called and keeps nothing of them.)
+local pool = {}
+local function tile(n, name, x, y)
+  local t = pool[n]
+  if t then
+    t.name = name
+    local p = t.position
+    p[1], p[2] = x, y
+  else
+    t = {name = name, position = {x, y}}
+    pool[n] = t
+  end
+  return t
+end
+
+-- Water tiles for one chunk, or nil if the chunk is all land. The list is good until the next
+-- call: its entries are used again then.
 function Geo.water_tiles(left, top)
   local tiles, n = {}, 0
   local i0 = left - M.x0
+  local i1 = i0 + 32
   for y = top, top + 31 do
     local row = M.land[y - M.y0 + 1]
-    -- Most of the map is far from any shore: a row that one stretch of land runs right across
-    -- has no water in it, and is passed over.
-    local dry = false
+    -- Walk the row's runs of land across the chunk: what lies between them is water. Most of
+    -- the map is far from any shore, and there one run reaches right across and nothing is added.
+    local i = i0                      -- the first column not yet accounted for
     if row then
       for k = 1, #row, 2 do
-        if row[k] > i0 then break end
-        if row[k + 1] >= i0 + 32 then dry = true break end
+        local a, b = row[k], row[k + 1]
+        if a >= i1 then break end
+        if b > i then
+          for c = i, a - 1 do
+            n = n + 1
+            tiles[n] = tile(n, "water", left + c - i0, y)
+          end
+          i = b
+          if i >= i1 then break end
+        end
       end
     end
-    if not dry then
-      local land = {}
-      if row then
-        for k = 1, #row, 2 do
-          local a, b = row[k], row[k + 1]
-          if a >= i0 + 32 then break end
-          if b > i0 then
-            for i = math.max(a, i0), math.min(b, i0 + 32) - 1 do land[i - i0] = true end
-          end
-        end
-      end
-      for dx = 0, 31 do
-        if not land[dx] then
-          n = n + 1
-          tiles[n] = {name = "water", position = {left + dx, y}}
-        end
-      end
+    for c = i, i1 - 1 do
+      n = n + 1
+      tiles[n] = tile(n, "water", left + c - i0, y)
     end
   end
   if n == 0 then return nil end
   if n == 1024 then
-    for i = 1, n do tiles[i].name = "deepwater" end
+    for k = 1, n do tiles[k].name = "deepwater" end
   end
   return tiles
 end

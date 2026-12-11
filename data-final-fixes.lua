@@ -88,3 +88,24 @@ for _, tile in pairs(data.raw.tile) do
     mask.layers.gr_wildlife = true
   end
 end
+
+-- The map. Gold Rush's North America has no ore but what is laid on claims and parcels, no lakes
+-- but those on the map, and no biters (scripts/world.lua). They are switched off in Nauvis's own
+-- map settings, so that the map generator never makes them, instead of making them in every
+-- chunk for the script to take away again. A new game's settings say so from the start, and the
+-- map preview shows the country as it will be. (W.init switches the same off again, in case they
+-- were set otherwise for a game.) Other planets are left as they are.
+local nauvis = data.raw.planet and data.raw.planet.nauvis
+local controls = nauvis and nauvis.map_gen_settings and nauvis.map_gen_settings.autoplace_controls
+if controls then
+  for _, name in ipairs({"iron-ore", "copper-ore", "coal", "stone", "uranium-ore", "crude-oil", "enemy-base", "water"}) do
+    if controls[name] then controls[name].size = 0 end
+  end
+end
+
+-- The main menu shows Gold Rush scenes in place of the base game's (prototypes/menu.lua).
+require("prototypes.menu")
+
+-- The rail signals and the train stop are redrawn last, so that every one in the game gets the
+-- western pictures (prototypes/signals.lua).
+require("prototypes.signals")

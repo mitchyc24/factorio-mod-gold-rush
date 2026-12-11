@@ -14,6 +14,7 @@ local I = require("scripts.industry")
 local Sc = require("scripts.scenery")
 local Wl = require("scripts.wildlife")
 local St = require("scripts.station")
+local Goal = require("scripts.goal")
 
 script.on_init(function()
   Sc.init(true)
@@ -27,6 +28,7 @@ script.on_init(function()
   S.init()
   T.init()
   I.init()
+  Goal.init()
   -- Added to a game that already has players: they never get on_player_created.
   for _, player in pairs(game.players) do
     if F.join(player) then G.create_hud(player) end
@@ -42,6 +44,7 @@ script.on_configuration_changed(function()
   S.init()
   T.init()
   I.init()
+  Goal.init()
   Sc.init()
   Wl.init()
   G.reset_windows()
@@ -54,6 +57,16 @@ script.on_configuration_changed(function()
     if storage.station_hand == "left" then game.print({"gold-rush.ports-turn"}) end
   end
   if left > 0 then game.print({"gold-rush.ports-left", tostring(left)}) end
+  -- Towns that this version of the mod adds to the map (after the stations, so that a new
+  -- town's trains run the way the game's other towns' do).
+  local towns, waiting = W.add_missing_towns()
+  local function names(ids)
+    local out = {}
+    for _, id in ipairs(ids) do out[#out + 1] = C.TOWN_BY_ID[id].name end
+    return table.concat(out, ", ")
+  end
+  if #towns > 0 then game.print({"gold-rush.towns-added", tostring(#towns), names(towns)}) end
+  if #waiting > 0 then game.print({"gold-rush.towns-waiting", names(waiting)}) end
   -- Land that this version of the mod adds to the map.
   local added = W.add_missing_parcels()
   if #added > 0 then game.print({"gold-rush.parcels-added", tostring(#added)}) end
@@ -139,6 +152,7 @@ local function removed(e)
   track_changed(e.entity)
   Depot.changed(e.entity)
   Depot.remove(e.entity)
+  S.removed(e.entity)
   I.removed(e.entity)
   Sc.rail_removed(e.entity)
 end
@@ -148,6 +162,7 @@ local function mined(e)
   Depot.remove(e.entity)
   I.removed(e.entity)
   S.on_mined(e.entity, e.buffer)
+  S.removed(e.entity)
   Sc.rail_removed(e.entity)
 end
 
@@ -179,6 +194,7 @@ script.on_event(defines.events.on_train_changed_state, function(e)
   D.on_train_changed_state(e)
   T.on_train_changed_state(e)
   Wl.on_train_changed_state(e)
+  Goal.on_train_changed_state(e)
 end)
 script.on_event(defines.events.on_train_created, T.on_train_created)
 script.on_event(defines.events.on_train_schedule_changed, T.on_train_schedule_changed)
@@ -249,6 +265,11 @@ script.on_nth_tick(2, Wl.fly)
 script.on_event(defines.events.on_runtime_mod_setting_changed, function(e)
   if e.setting == "gr-wildlife" then Wl.setting_changed() end
   if e.setting == "gr-telegraph-poles" then Sc.string_all() end
+  if e.setting == "gr-water-fee-cap" then S.redraw_signs() end
+  -- A new goal is news to everyone.
+  if e.setting == "gr-goal" or e.setting == "gr-goal-fortune" or e.setting == "gr-goal-hours" then
+    game.print({"gold-rush.goal-now", G.goal_text()})
+  end
 end)
 
 -- Once a second, and once every ten -----------------------------------------------------------
@@ -258,8 +279,13 @@ end)
 -- to itself. They are odd ticks that are no multiple of five, which keeps them clear of the
 -- water and toll meter (every 5 ticks), the platforms (every 20) and the hawks (every 2).
 
--- Stoke and water the engines.
-local function second_engines() announce_dry(S.service()) end
+-- Stoke and water the engines. What was paid for water at another company's tower is shown
+-- above the engine.
+local function second_engines()
+  local dry, paid = S.service()
+  announce_dry(dry)
+  if #paid > 0 then G.announce_water(paid) end
+end
 
 local function second_industry() I.update() end
 
@@ -269,9 +295,10 @@ local function second_scenery()
   Sc.bells()
 end
 
+-- (The herds themselves are looked after one or two to a tick: see the end of this part.)
 local function second_wildlife(tick, phase)
   Wl.ambience()
-  if (tick - phase) % C.WILDLIFE.check == 0 then Wl.tick() end
+  if (tick - phase) % C.WILDLIFE.check == 0 then Wl.bring_on() end
 end
 
 local function second_tags() W.place_pending_tags() end
@@ -322,14 +349,6 @@ end
 
 -- Every ten seconds: the towns' trade, growth, land tax, loan interest and net worth.
 local function ten_seconds()
-  if math.floor(game.tick / C.ECONOMY_INTERVAL) % (C.STATION.check / C.ECONOMY_INTERVAL) == 0 then
-    for town_id, forces in pairs(W.find_jams()) do
-      for fi in pairs(forces) do
-        local force = game.forces[fi]
-        if force then force.print({"gold-rush.station-jam", C.TOWN_BY_ID[town_id].name}) end
-      end
-    end
-  end
   for _, g in ipairs(E.update()) do
     local name = C.TOWN_BY_ID[g.id].name
     game.print({"gold-rush.town-grew", name, tostring(g.level)})
@@ -363,7 +382,11 @@ local function ten_seconds()
       end
     end
   end
+  S.settle_fees()
   F.update_net_worth()
+  -- The goal, if the game has one, is looked at once net worth has been counted.
+  local won = Goal.check()
+  if won then G.announce_winner(won) end
   for fi in pairs(storage.companies) do
     local force = game.forces[fi]
     if force then G.update_balance(force) end
@@ -381,6 +404,31 @@ local WINDOW_TICKS = {37, 41, 43, 47, 49, 53, 59, 3, 9, 11, 17, 27}
 local WINDOW_TURN = {}
 for turn, phase in ipairs(WINDOW_TICKS) do WINDOW_TURN[phase] = turn - 1 end
 
+-- Track that would jam a town's station. Every town is looked at once in C.STATION.check ticks,
+-- one town to a tick: on these two ticks of each second, in the order of C.TOWNS, which leaves
+-- room for 60 towns in thirty seconds. Looking at all 28 on one tick was the dearest thing the
+-- ten-second job did. They are even ticks, clear of every job above; only the hawks (every
+-- other tick) share them.
+local JAM_TICKS = {6, 36}
+local JAM_TURN = {}
+for turn, phase in ipairs(JAM_TICKS) do JAM_TURN[phase] = turn - 1 end
+-- The town whose turn it is on this tick, if any.
+local function jam_town(tick)
+  local turn = JAM_TURN[tick % 60]
+  if not turn then return nil end
+  return C.TOWNS[math.floor((tick % C.STATION.check) / 60) * #JAM_TICKS + turn + 1]
+end
+local function station_jams(def)
+  for fi in pairs(W.find_jams_at(def.id) or {}) do
+    local force = game.forces[fi]
+    if force then force.print({"gold-rush.station-jam", def.name}) end
+  end
+end
+
+-- The herds are looked after in turns, each once in C.WILDLIFE.check ticks, by its number: on
+-- the ticks that end in 2 (2, 12, 22 ...), which are clear of the meters and of every job above.
+local HERD_TURNS = C.WILDLIFE.check / 10
+
 script.on_event(defines.events.on_tick, function(e)
   if next(storage.braking) then S.brake() end
   local tick = e.tick
@@ -393,6 +441,9 @@ script.on_event(defines.events.on_tick, function(e)
     if turn then G.refresh_turn(turn, #WINDOW_TICKS) end
   end
   if tick % C.ECONOMY_INTERVAL == TEN_SECONDS_AT then ten_seconds() end
+  local jam = JAM_TURN[phase] and jam_town(tick)
+  if jam then station_jams(jam) end
+  if tick % 10 == 2 then Wl.tend_turn(math.floor((tick % C.WILDLIFE.check) / 10), HERD_TURNS) end
 end)
 
 -- GUI ----------------------------------------------------------------------------------------
@@ -469,7 +520,7 @@ remote.add_interface("GoldRush", {
       toll_pending = a.toll_pending, tolls_paid = a.tolls_paid, tolls_earned = a.tolls_earned, deeds = a.deeds,
       loan = a.loan, arrears = a.arrears == true, loan_limit = E.loan_limit(force_index), can_borrow = E.can_borrow(force_index),
       interest_paid = a.interest_paid, tax_paid = a.tax_paid, dues_paid = a.dues_paid,
-      supplied = a.supplied, bonus_earned = a.bonus_earned}
+      supplied = a.supplied, bonus_earned = a.bonus_earned, water_paid = a.water_paid, water_earned = a.water_earned}
   end,
   pay = function(from, to, amount) return E.pay(from, to, amount) end,
   refit_towns = function(again)
@@ -555,6 +606,9 @@ remote.add_interface("GoldRush", {
   repay = function(force_index, amount) return E.repay(force_index, amount) end,
   collect_interest = function() return E.collect_interest() end,
   find_jams = function() return W.find_jams() end,
+  find_jams_at = function(town_id) return W.find_jams_at(town_id) end,
+  -- The town whose station is looked over for jams on this tick of the game, if any.
+  jam_town_at = function(tick) local def = jam_town(tick); return def and def.id end,
   -- The outermost rail of every way out of a town's station and of every way in.
   station_ends = function(town_id)
     local town = storage.towns[town_id]
@@ -582,6 +636,7 @@ remote.add_interface("GoldRush", {
   name_taken = function(stop) return W.name_taken(stop) end,
   fix_stop_name = function(stop, old_name) return W.fix_stop_name(stop, old_name) end,
   demurrage = function() return T.demurrage() end,
+  age_ways = function(train_ids) T.age_ways(train_ids) end,
   standing = function(train_id) return storage.standing[train_id] end,
   on_built = function(entity) return Land.on_built({entity = entity}) end,
   train_trade = function(train, force_index, key) return D.trade(train, force_index, key) end,
@@ -590,6 +645,19 @@ remote.add_interface("GoldRush", {
   ranking = function() F.update_net_worth(); return F.ranking() end,
   -- Tolls and steam
   set_toll_rate = function(force_index, rate) E.set_toll_rate(force_index, rate) end,
+  -- A water tower's fee: what it charges now, and a raise waiting out its notice.
+  tower_fee = function(tower) return S.tower_fee(tower) end,
+  set_tower_fee = function(tower, by, fee) return S.set_tower_fee(tower, by, fee) end,
+  top_up_water = function(loco) return S.top_up(loco) end,
+  -- The ending
+  goal_check = function()
+    local won = Goal.check()
+    if won then G.announce_winner(won) end
+    return won
+  end,
+  goal_arrived = function(train, town_id) Goal.arrived(train, town_id) end,
+  goal_won = function() return Goal.won() end,
+  goal_reset = function() Goal.reset() end,
   get_water = function(loco)
     local rec = storage.locos[loco.unit_number]
     return rec and rec.water, rec and rec.dry, S.capacity(loco)
@@ -617,6 +685,23 @@ remote.add_interface("GoldRush", {
   holding_at = function(position) return Land.holding_at(position) end,
   add_missing_parcels = function() return W.add_missing_parcels() end,
   forget_parcel = function(parcel_id) storage.parcels[parcel_id] = nil end,   -- for testing a save from an older version
+  add_missing_towns = function()
+    local added, waiting = W.add_missing_towns()
+    return {added = added, waiting = waiting}
+  end,
+  -- For testing a save from a version without this town: everything of it is taken off the
+  -- map, its companies' name boards with it, and only its prices and treasury are kept.
+  forget_town = function(town_id)
+    local town = storage.towns[town_id]
+    local surf, pos, r = game.surfaces[town.surface_index], town.position, St.reach()
+    for _, e in pairs(surf.find_entities_filtered{area = {{pos.x - r, pos.y - r}, {pos.x + r, pos.y + r}}}) do
+      if e.valid and e.type ~= "character" and e.type ~= "resource" and (e.force.name == "neutral" or e.name == "gr-name-board") then
+        if e.unit_number then storage.stop_town[e.unit_number] = nil; storage.post_town[e.unit_number] = nil end
+        e.destroy()
+      end
+    end
+    town.position, town.stop, town.post, town.ports, town.ends = nil, nil, nil, nil, nil
+  end,
   -- Towing
   standing_for = function(force_index)
     local out = {}
@@ -637,7 +722,7 @@ remote.add_interface("GoldRush", {
   region = function(x, y) return (Geo.region(x, y)) end,
   dress_chunk = function(cx, cy, careful) return Sc.dress(game.surfaces[1], cx, cy, careful) end,
   scenery_upgrade = function(forget)
-    if forget then storage.scenery.caught_up, storage.scenery.strung, storage.scenery.lit = nil, nil, nil end
+    if forget then storage.scenery.caught_up, storage.scenery.strung, storage.scenery.lit, storage.scenery.home_only = nil, nil, nil, nil end
     local chunks, poles, lamps = Sc.upgrade()
     return {chunks = chunks, poles = poles, lamps = lamps}
   end,
@@ -656,6 +741,8 @@ remote.add_interface("GoldRush", {
   wild_herds = function() local n = 0; for _ in pairs(storage.wild.herds) do n = n + 1 end; return n end,
   wild_scare = function(id, x, y) return Wl.scare(storage.wild.herds[id], x, y) end,
   wild_tick = function() Wl.tick() end,
+  wild_tend_turn = function(turn, turns) Wl.tend_turn(turn, turns) end,
+  wild_bring_on = function() Wl.bring_on() end,
   wild_clear = function() Wl.clear() end,
   wild_calm = function(id) storage.wild.herds[id].calm_at = game.tick end,
   wild_keep = function(id, keep) storage.wild.herds[id].kept = keep ~= false end,   -- for testing, where nobody is playing

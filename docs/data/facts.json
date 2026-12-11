@@ -553,6 +553,66 @@
    "sections": [
     {
      "items": [
+      "None. A game saved with 0.7.1 loads and plays as before: every water tower keeps the old fee of $0.02 a unit until its owner sets another, and the new goal setting starts at none."
+     ],
+     "title": "Breaking changes"
+    },
+    {
+     "items": [
+      "Each water tower has its own fee, set by its owner in a panel beside the tower's window. Other companies' engines pay it for the water they take there; the owner's own engines drink free.",
+      "A tower's fee is written above it when Alt is held and shown beside a standing train's window, and a company is told what it paid as its engine fills.",
+      "A map setting can give the game a goal: a fortune, the last spike (one train calling at a Pacific port and then at an Atlantic one), or the richest company when the books close after a set number of hours. The first company to meet it is announced to everyone with the final standings, and the game goes on. The goal is off unless it is set.",
+      "The main menu shows Gold Rush scenes: Virginia City at midday, a freight crossing the prairie at dusk, and a train at a desert water stop."
+     ],
+     "title": "Features"
+    },
+    {
+     "items": [
+      "A cut in a tower's fee is immediate and a raise waits five minutes, as with tolls. A new map setting caps every tower's fee (default $0.10).",
+      "The Railroad tab shows what a company has earned and paid for water, and the leaderboard and the guide say what the game's goal is.",
+      "The speed benchmark (tests/perf) now has budgets and fails when a tick is too slow: 6 thousandths of a second of script in the slowest tick, 2 in 99 ticks of 100, and no tick over a sixtieth of a second apart from the game's own map generator. Its game now includes town trade, herds, logging camps, the telegraph and new map being made as a rider travels."
+     ],
+     "title": "Changes"
+    },
+    {
+     "items": [
+      "Rail signals are semaphores: the blade stands level for stop, raised halfway for caution and straight up for clear, and a lamp beside it shows the same colour, lit at night.",
+      "Chain signals carry a yellow fishtail blade, held at caution with a blue lamp when only some ways on are clear.",
+      "Train stops are a water-and-mail halt: a plank platform, a shelter roofed in the stop's colour, a water barrel, a mail crane and two lanterns.",
+      "Signals on elevated rails keep the base game's pictures."
+     ],
+     "title": "Graphics"
+    },
+    {
+     "items": [
+      "A train of a train group that a rival's car is coupled on to stays in its group and keeps the group's schedule once it is parted again, and a train in no group is not left in another train's group. A group set in the train's window is noted when the window is shut.",
+      "A player standing on their own parcel no longer stops it being handed back to the land office, or a worked-out parcel becoming open range.",
+      "At a store, a batch of ten or a hundred bought or sold by hand waits two seconds after the owner sets a price sliding, stops it, or changes the amount it slides from, as it does after a price gets worse. Such a change alters what a batch costs while the price of one stays the same.",
+      "Telegraph poles are no longer put up beside track on other surfaces, such as a planet or a space platform. Any already there are taken down when the game is loaded.",
+      "A town added to the map by a newer version is built in a game begun with an older one when it is loaded, unless a company has built or holds land where it stands; it is then tried again the next time the mods change.",
+      "With several players the herds could go past the most a map allows; now they can't."
+     ],
+     "title": "Bugfixes"
+    },
+    {
+     "items": [
+      "The towns' stations are looked over for jams one town a tick, on two ticks of each second, instead of all 28 on one tick. Each town is still looked at every 30 seconds.",
+      "The track under standing trains is read again a few trains a second, and trains that stopped together no longer look again for a town's track or a water tower on the same tick every ten seconds. In the test game of 208 trains the slowest tick goes from between 3.5 and 5 thousandths of a second to between 3 and 4.",
+      "Herds are looked after one at a time, a herd nobody is near enough to see stands still, and the game no longer keeps the animals apart every tick.",
+      "New map is cheaper to make. Nauvis's own map settings leave out ore, lakes and biters, so they are never made only to be taken away, and the sea and the coast are laid with less work.",
+      "The trains' paint masks are kept at half the size, saving about 330 MB of sprite memory.",
+      "Building shadows are cut to what they cover and kept at half the size, saving about 14 MB, and the player's shadows are kept at half the size, saving about 36 MB."
+     ],
+     "title": "Optimizations"
+    }
+   ],
+   "version": "0.7.2"
+  },
+  {
+   "date": "2026-12-11",
+   "sections": [
+    {
+     "items": [
       "A signal or station left beside none of its owner's track, and taken down when another company lays track past it, now goes back to its owner at the trading post of the nearest town. Its owner used to be paid its full price, which was more than towns sell it for, so money could be made from nothing.",
       "A train standing on its own company's track that holds another company's older line at red pays that company demurrage, as a train across the line does. A spur joined to a line with no signal between let a parked train block the line for nothing.",
       "A game with no room for another company (Factorio allows 61) no longer raises an error when one more player joins: the player watches as a spectator and is told why.",
@@ -791,6 +851,20 @@
     "tank": 600,
     "thirst": 1
    }
+  },
+  "GOAL": {
+   "atlantic": [
+    "montreal",
+    "new-york"
+   ],
+   "pacific": [
+    "vancouver",
+    "seattle",
+    "portland",
+    "san-francisco",
+    "los-angeles"
+   ],
+   "standings": 10
   },
   "GOLD_BAR": "gr-gold-bar",
   "GOLD_PEG": 50,
@@ -6257,6 +6331,7 @@
    "fee": 0.02,
    "fill": 200,
    "loco": 600,
+   "notice": 18000,
    "per_tender": 1800,
    "per_tile": 1,
    "relight": 0.5,
@@ -6320,6 +6395,7 @@
     ]
    },
    "scare": 9,
+   "sight": 110,
    "spawn_max": 72,
    "spawn_min": 48,
    "spread": 7,
@@ -6346,10 +6422,10 @@
   "dues_min": 0.2,
   "engines": 4,
   "goods": 37,
-  "icons": 31,
+  "icons": 34,
   "kinds": 8,
-  "locale_keys": 393,
-  "messages": 291,
+  "locale_keys": 436,
+  "messages": 322,
   "ore_parcels": 62,
   "parcels": 76,
   "parcels_by_kind": {
@@ -6359,8 +6435,8 @@
    "iron": 13,
    "timber": 14
   },
-  "pictures": 235,
-  "remote_functions": 100,
+  "pictures": 238,
+  "remote_functions": 114,
   "sacramento_km": 91.00549434,
   "sf_ny_km": 3858.36442,
   "timber_parcels": 14,
@@ -7695,14 +7771,14 @@
    "dead-shadow": {
     "filename": "__GoldRush__/graphics/entity/baron-dead-shadow.png",
     "frame_count": 2,
-    "height": 84,
+    "height": 42,
     "line_length": 2,
-    "scale": 0.5,
+    "scale": 1,
     "shift": [
      0.1406,
      0.0312
     ],
-    "width": 170
+    "width": 85
    },
    "idle": {
     "direction_count": 8,
@@ -7734,14 +7810,14 @@
     "direction_count": 8,
     "filename": "__GoldRush__/graphics/entity/baron-idle-shadow.png",
     "frame_count": 22,
-    "height": 62,
+    "height": 31,
     "line_length": 22,
-    "scale": 0.5,
+    "scale": 1,
     "shift": [
      0.8594,
      0.1562
     ],
-    "width": 168
+    "width": 84
    },
    "idle-speed": 0.15,
    "mining": {
@@ -7774,14 +7850,14 @@
     "direction_count": 8,
     "filename": "__GoldRush__/graphics/entity/baron-mining-shadow.png",
     "frame_count": 26,
-    "height": 106,
+    "height": 53,
     "line_length": 26,
-    "scale": 0.5,
+    "scale": 1,
     "shift": [
      1.0781,
      0.2344
     ],
-    "width": 190
+    "width": 95
    },
    "mining-speed": 0.9,
    "running": {
@@ -7827,14 +7903,14 @@
     "direction_count": 18,
     "filename": "__GoldRush__/graphics/entity/baron-running-gun-shadow.png",
     "frame_count": 22,
-    "height": 66,
+    "height": 33,
     "line_length": 22,
-    "scale": 0.5,
+    "scale": 1,
     "shift": [
      0.8281,
      0.1719
     ],
-    "width": 164
+    "width": 82
    },
    "running-gun-speed": 0.6,
    "running-mask": {
@@ -7854,14 +7930,14 @@
     "direction_count": 8,
     "filename": "__GoldRush__/graphics/entity/baron-running-shadow.png",
     "frame_count": 22,
-    "height": 64,
+    "height": 32,
     "line_length": 22,
-    "scale": 0.5,
+    "scale": 1,
     "shift": [
      0.8438,
      0.1719
     ],
-    "width": 164
+    "width": 82
    },
    "running-speed": 0.6
   },
@@ -7885,18 +7961,17 @@
    "boxcar-mask": {
     "direction_count": 64,
     "filenames": [
-     "__GoldRush__/graphics/entity/boxcar-mask-1.png",
-     "__GoldRush__/graphics/entity/boxcar-mask-2.png"
+     "__GoldRush__/graphics/entity/boxcar-mask-1.png"
     ],
-    "height": 448,
+    "height": 224,
     "line_length": 8,
-    "lines_per_file": 4,
-    "scale": 0.5,
+    "lines_per_file": 8,
+    "scale": 1,
     "shift": [
      0,
      -0.5938
     ],
-    "width": 480
+    "width": 240
    },
    "boxcar-paint": {
     "a": 1,
@@ -7938,18 +8013,17 @@
    "consolidation-mask": {
     "direction_count": 64,
     "filenames": [
-     "__GoldRush__/graphics/entity/consolidation-mask-1.png",
-     "__GoldRush__/graphics/entity/consolidation-mask-2.png"
+     "__GoldRush__/graphics/entity/consolidation-mask-1.png"
     ],
-    "height": 448,
+    "height": 224,
     "line_length": 8,
-    "lines_per_file": 4,
-    "scale": 0.5,
+    "lines_per_file": 8,
+    "scale": 1,
     "shift": [
      0,
      -0.5938
     ],
-    "width": 480
+    "width": 240
    },
    "consolidation-paint": {
     "a": 1,
@@ -7991,18 +8065,17 @@
    "express-car-mask": {
     "direction_count": 64,
     "filenames": [
-     "__GoldRush__/graphics/entity/express-car-mask-1.png",
-     "__GoldRush__/graphics/entity/express-car-mask-2.png"
+     "__GoldRush__/graphics/entity/express-car-mask-1.png"
     ],
-    "height": 448,
+    "height": 224,
     "line_length": 8,
-    "lines_per_file": 4,
-    "scale": 0.5,
+    "lines_per_file": 8,
+    "scale": 1,
     "shift": [
      0,
      -0.5938
     ],
-    "width": 480
+    "width": 240
    },
    "express-car-paint": {
     "a": 1,
@@ -8044,18 +8117,17 @@
    "mastodon-mask": {
     "direction_count": 64,
     "filenames": [
-     "__GoldRush__/graphics/entity/mastodon-mask-1.png",
-     "__GoldRush__/graphics/entity/mastodon-mask-2.png"
+     "__GoldRush__/graphics/entity/mastodon-mask-1.png"
     ],
-    "height": 448,
+    "height": 224,
     "line_length": 8,
-    "lines_per_file": 4,
-    "scale": 0.5,
+    "lines_per_file": 8,
+    "scale": 1,
     "shift": [
      0,
      -0.5938
     ],
-    "width": 480
+    "width": 240
    },
    "mastodon-paint": {
     "a": 1,
@@ -8097,18 +8169,17 @@
    "ore-car-mask": {
     "direction_count": 64,
     "filenames": [
-     "__GoldRush__/graphics/entity/ore-car-mask-1.png",
-     "__GoldRush__/graphics/entity/ore-car-mask-2.png"
+     "__GoldRush__/graphics/entity/ore-car-mask-1.png"
     ],
-    "height": 448,
+    "height": 224,
     "line_length": 8,
-    "lines_per_file": 4,
-    "scale": 0.5,
+    "lines_per_file": 8,
+    "scale": 1,
     "shift": [
      0,
      -0.5938
     ],
-    "width": 480
+    "width": 240
    },
    "ore-car-paint": {
     "a": 1,
@@ -8150,18 +8221,17 @@
    "steam-locomotive-mask": {
     "direction_count": 64,
     "filenames": [
-     "__GoldRush__/graphics/entity/steam-locomotive-mask-1.png",
-     "__GoldRush__/graphics/entity/steam-locomotive-mask-2.png"
+     "__GoldRush__/graphics/entity/steam-locomotive-mask-1.png"
     ],
-    "height": 448,
+    "height": 224,
     "line_length": 8,
-    "lines_per_file": 4,
-    "scale": 0.5,
+    "lines_per_file": 8,
+    "scale": 1,
     "shift": [
      0,
      -0.5938
     ],
-    "width": 480
+    "width": 240
    },
    "steam-locomotive-paint": {
     "a": 1,
@@ -8203,18 +8273,17 @@
    "switcher-mask": {
     "direction_count": 64,
     "filenames": [
-     "__GoldRush__/graphics/entity/switcher-mask-1.png",
-     "__GoldRush__/graphics/entity/switcher-mask-2.png"
+     "__GoldRush__/graphics/entity/switcher-mask-1.png"
     ],
-    "height": 448,
+    "height": 224,
     "line_length": 8,
-    "lines_per_file": 4,
-    "scale": 0.5,
+    "lines_per_file": 8,
+    "scale": 1,
     "shift": [
      0,
      -0.5938
     ],
-    "width": 480
+    "width": 240
    },
    "switcher-paint": {
     "a": 1,
@@ -8256,18 +8325,17 @@
    "tender-mask": {
     "direction_count": 64,
     "filenames": [
-     "__GoldRush__/graphics/entity/tender-mask-1.png",
-     "__GoldRush__/graphics/entity/tender-mask-2.png"
+     "__GoldRush__/graphics/entity/tender-mask-1.png"
     ],
-    "height": 448,
+    "height": 224,
     "line_length": 8,
-    "lines_per_file": 4,
-    "scale": 0.5,
+    "lines_per_file": 8,
+    "scale": 1,
     "shift": [
      0,
      -0.5938
     ],
-    "width": 480
+    "width": 240
    },
    "tender-paint": {
     "a": 1,
@@ -8736,13 +8804,13 @@
    },
    "bank-shadow": {
     "filename": "__GoldRush__/graphics/entity/bank-shadow.png",
-    "height": 322,
-    "scale": 0.5,
+    "height": 102,
+    "scale": 1,
     "shift": [
-     0.7812,
-     -0.9531
+     0.75,
+     -0.1875
     ],
-    "width": 308
+    "width": 132
    },
    "cabin": {
     "filename": "__GoldRush__/graphics/entity/cabin.png",
@@ -8776,13 +8844,13 @@
    },
    "cabin-shadow": {
     "filename": "__GoldRush__/graphics/entity/cabin-shadow.png",
-    "height": 176,
-    "scale": 0.5,
+    "height": 61,
+    "scale": 1,
     "shift": [
-     0.4531,
-     -0.375
+     0.4375,
+     -0.0938
     ],
-    "width": 196
+    "width": 79
    },
    "freight-depot": {
     "filename": "__GoldRush__/graphics/entity/freight-depot.png",
@@ -8796,13 +8864,13 @@
    },
    "freight-depot-shadow": {
     "filename": "__GoldRush__/graphics/entity/freight-depot-shadow.png",
-    "height": 262,
-    "scale": 0.5,
+    "height": 97,
+    "scale": 1,
     "shift": [
-     0.4688,
-     -0.5156
+     0.4532,
+     -0.1093
     ],
-    "width": 268
+    "width": 113
    },
    "general-store": {
     "filename": "__GoldRush__/graphics/entity/general-store.png",
@@ -8836,13 +8904,13 @@
    },
    "general-store-shadow": {
     "filename": "__GoldRush__/graphics/entity/general-store-shadow.png",
-    "height": 322,
-    "scale": 0.5,
+    "height": 102,
+    "scale": 1,
     "shift": [
-     0.7812,
-     -0.9531
+     0.75,
+     -0.1875
     ],
-    "width": 308
+    "width": 132
    },
    "gold-ore": {
     "filename": "__GoldRush__/graphics/entity/gold-ore.png",
@@ -8886,13 +8954,13 @@
    },
    "land-office-shadow": {
     "filename": "__GoldRush__/graphics/entity/land-office-shadow.png",
-    "height": 244,
-    "scale": 0.5,
+    "height": 69,
+    "scale": 1,
     "shift": [
-     0.6953,
-     -0.8438
+     0.6562,
+     -0.1563
     ],
-    "width": 297
+    "width": 126
    },
    "logging-camp": {
     "filename": "__GoldRush__/graphics/entity/logging-camp.png",
@@ -8906,13 +8974,13 @@
    },
    "logging-camp-shadow": {
     "filename": "__GoldRush__/graphics/entity/logging-camp-shadow.png",
-    "height": 170,
-    "scale": 0.5,
+    "height": 60,
+    "scale": 1,
     "shift": [
-     0.3359,
-     -0.3438
+     0.3125,
+     -0.0625
     ],
-    "width": 181
+    "width": 71
    },
    "saloon": {
     "filename": "__GoldRush__/graphics/entity/saloon.png",
@@ -8946,13 +9014,13 @@
    },
    "saloon-shadow": {
     "filename": "__GoldRush__/graphics/entity/saloon-shadow.png",
-    "height": 322,
-    "scale": 0.5,
+    "height": 102,
+    "scale": 1,
     "shift": [
-     0.7812,
-     -0.9531
+     0.75,
+     -0.1875
     ],
-    "width": 372
+    "width": 164
    },
    "sawmill": {
     "filename": "__GoldRush__/graphics/entity/sawmill.png",
@@ -8966,13 +9034,13 @@
    },
    "sawmill-shadow": {
     "filename": "__GoldRush__/graphics/entity/sawmill-shadow.png",
-    "height": 264,
-    "scale": 0.5,
+    "height": 97,
+    "scale": 1,
     "shift": [
-     0.4844,
-     -0.5312
+     0.4688,
+     -0.1093
     ],
-    "width": 270
+    "width": 114
    },
    "smithy": {
     "filename": "__GoldRush__/graphics/entity/smithy.png",
@@ -9000,13 +9068,13 @@
    },
    "smithy-shadow": {
     "filename": "__GoldRush__/graphics/entity/smithy-shadow.png",
-    "height": 284,
-    "scale": 0.5,
+    "height": 98,
+    "scale": 1,
     "shift": [
-     0.5,
-     -0.6875
+     0.4688,
+     -0.1094
     ],
-    "width": 272
+    "width": 114
    },
    "water-tower": {
     "filename": "__GoldRush__/graphics/entity/water-tower.png",
@@ -9020,13 +9088,13 @@
    },
    "water-tower-shadow": {
     "filename": "__GoldRush__/graphics/entity/water-tower-shadow.png",
-    "height": 330,
-    "scale": 0.5,
+    "height": 66,
+    "scale": 1,
     "shift": [
-     1.4844,
-     -1.0156
+     1.8281,
+     0.2656
     ],
-    "width": 406
+    "width": 177
    }
   },
   "towns": {
@@ -9044,13 +9112,13 @@
     },
     "shadow": {
      "filename": "__GoldRush__/graphics/entity/adobe-shadow.png",
-     "height": 198,
-     "scale": 0.5,
+     "height": 67,
+     "scale": 1,
      "shift": [
-      0.5547,
-      -0.4844
+      0.5313,
+      -0.125
      ],
-     "width": 279
+     "width": 118
     },
     "title": "Adobe house",
     "w": 3
@@ -9083,13 +9151,13 @@
     },
     "shadow": {
      "filename": "__GoldRush__/graphics/entity/assay-office-shadow.png",
-     "height": 244,
-     "scale": 0.5,
+     "height": 69,
+     "scale": 1,
      "shift": [
-      0.6953,
-      -0.8438
+      0.6562,
+      -0.1563
      ],
-     "width": 297
+     "width": 126
     },
     "smoke": [
      [
@@ -9128,13 +9196,13 @@
     },
     "shadow": {
      "filename": "__GoldRush__/graphics/entity/bakery-shadow.png",
-     "height": 244,
-     "scale": 0.5,
+     "height": 69,
+     "scale": 1,
      "shift": [
-      0.6953,
-      -0.8438
+      0.6562,
+      -0.1563
      ],
-     "width": 297
+     "width": 126
     },
     "smoke": [
      [
@@ -9173,13 +9241,13 @@
     },
     "shadow": {
      "filename": "__GoldRush__/graphics/entity/barber-shadow.png",
-     "height": 244,
-     "scale": 0.5,
+     "height": 69,
+     "scale": 1,
      "shift": [
-      0.6953,
-      -0.8438
+      0.6562,
+      -0.1563
      ],
-     "width": 297
+     "width": 126
     },
     "smoke": [
      [
@@ -9204,13 +9272,13 @@
     },
     "shadow": {
      "filename": "__GoldRush__/graphics/entity/barrels-shadow.png",
-     "height": 154,
-     "scale": 0.5,
+     "height": 28,
+     "scale": 1,
      "shift": [
-      0.5391,
-      -0.1406
+      0.5938,
+      0.25
      ],
-     "width": 213
+     "width": 76
     },
     "title": "Whiskey barrels",
     "w": 2
@@ -9243,13 +9311,13 @@
     },
     "shadow": {
      "filename": "__GoldRush__/graphics/entity/boarding-house-shadow.png",
-     "height": 244,
-     "scale": 0.5,
+     "height": 69,
+     "scale": 1,
      "shift": [
-      0.6953,
-      -0.8438
+      0.6562,
+      -0.1563
      ],
-     "width": 361
+     "width": 158
     },
     "smoke": [
      [
@@ -9288,13 +9356,13 @@
     },
     "shadow": {
      "filename": "__GoldRush__/graphics/entity/bunkhouse-shadow.png",
-     "height": 188,
-     "scale": 0.5,
+     "height": 65,
+     "scale": 1,
      "shift": [
-      0.4688,
-      -0.4062
+      0.4532,
+      -0.1093
      ],
-     "width": 396
+     "width": 177
     },
     "smoke": [
      [
@@ -9333,13 +9401,13 @@
     },
     "shadow": {
      "filename": "__GoldRush__/graphics/entity/chandler-shadow.png",
-     "height": 244,
-     "scale": 0.5,
+     "height": 69,
+     "scale": 1,
      "shift": [
-      0.6953,
-      -0.8438
+      0.6562,
+      -0.1563
      ],
-     "width": 297
+     "width": 126
     },
     "smoke": [
      [
@@ -9364,13 +9432,13 @@
     },
     "shadow": {
      "filename": "__GoldRush__/graphics/entity/church-shadow.png",
-     "height": 330,
-     "scale": 0.5,
+     "height": 131,
+     "scale": 1,
      "shift": [
-      0.5938,
-      -0.5156
+      0.5625,
+      -0.1406
      ],
-     "width": 284
+     "width": 120
     },
     "title": "Church",
     "w": 3
@@ -9389,13 +9457,13 @@
     },
     "shadow": {
      "filename": "__GoldRush__/graphics/entity/coal-heap-shadow.png",
-     "height": 146,
-     "scale": 0.5,
+     "height": 26,
+     "scale": 1,
      "shift": [
-      0.4062,
-      -0.0781
+      0.4531,
+      0.3438
      ],
-     "width": 196
+     "width": 61
     },
     "title": "Coal heap",
     "w": 2
@@ -9428,13 +9496,13 @@
     },
     "shadow": {
      "filename": "__GoldRush__/graphics/entity/company-store-shadow.png",
-     "height": 322,
-     "scale": 0.5,
+     "height": 102,
+     "scale": 1,
      "shift": [
-      0.7812,
-      -0.9531
+      0.75,
+      -0.1875
      ],
-     "width": 372
+     "width": 164
     },
     "smoke": [
      [
@@ -9473,13 +9541,13 @@
     },
     "shadow": {
      "filename": "__GoldRush__/graphics/entity/cooper-shadow.png",
-     "height": 244,
-     "scale": 0.5,
+     "height": 69,
+     "scale": 1,
      "shift": [
-      0.6953,
-      -0.8438
+      0.6562,
+      -0.1563
      ],
-     "width": 297
+     "width": 126
     },
     "smoke": [
      [
@@ -9504,13 +9572,13 @@
     },
     "shadow": {
      "filename": "__GoldRush__/graphics/entity/crates-shadow.png",
-     "height": 116,
-     "scale": 0.5,
+     "height": 19,
+     "scale": 1,
      "shift": [
-      0.3672,
-      -0.3438
+      0.2813,
+      0
      ],
-     "width": 191
+     "width": 64
     },
     "title": "Freight",
     "w": 2
@@ -9543,13 +9611,13 @@
     },
     "shadow": {
      "filename": "__GoldRush__/graphics/entity/doctor-shadow.png",
-     "height": 244,
-     "scale": 0.5,
+     "height": 69,
+     "scale": 1,
      "shift": [
-      0.6953,
-      -0.8438
+      0.6562,
+      -0.1563
      ],
-     "width": 297
+     "width": 126
     },
     "smoke": [
      [
@@ -9588,13 +9656,13 @@
     },
     "shadow": {
      "filename": "__GoldRush__/graphics/entity/dry-goods-shadow.png",
-     "height": 322,
-     "scale": 0.5,
+     "height": 102,
+     "scale": 1,
      "shift": [
-      0.7812,
-      -0.9531
+      0.75,
+      -0.1875
      ],
-     "width": 308
+     "width": 132
     },
     "smoke": [
      [
@@ -9619,13 +9687,13 @@
     },
     "shadow": {
      "filename": "__GoldRush__/graphics/entity/engine-house-shadow.png",
-     "height": 366,
-     "scale": 0.5,
+     "height": 124,
+     "scale": 1,
      "shift": [
-      0.8984,
-      -0.7969
+      0.8593,
+      -0.4063
      ],
-     "width": 451
+     "width": 203
     },
     "title": "Engine house",
     "w": 5
@@ -9658,13 +9726,13 @@
     },
     "shadow": {
      "filename": "__GoldRush__/graphics/entity/foundry-shadow.png",
-     "height": 464,
-     "scale": 0.5,
+     "height": 125,
+     "scale": 1,
      "shift": [
-      0.9219,
-      -1.5625
+      0.875,
+      -0.3906
      ],
-     "width": 454
+     "width": 204
     },
     "smoke": [
      [
@@ -9707,13 +9775,13 @@
     },
     "shadow": {
      "filename": "__GoldRush__/graphics/entity/gazette-shadow.png",
-     "height": 244,
-     "scale": 0.5,
+     "height": 69,
+     "scale": 1,
      "shift": [
-      0.6953,
-      -0.8438
+      0.6562,
+      -0.1563
      ],
-     "width": 297
+     "width": 126
     },
     "smoke": [
      [
@@ -9752,13 +9820,13 @@
     },
     "shadow": {
      "filename": "__GoldRush__/graphics/entity/grand-hotel-shadow.png",
-     "height": 330,
-     "scale": 0.5,
+     "height": 108,
+     "scale": 1,
      "shift": [
-      1.1406,
-      -1.0156
+      1.0937,
+      -0.2812
      ],
-     "width": 482
+     "width": 218
     },
     "smoke": [
      [
@@ -9797,13 +9865,13 @@
     },
     "shadow": {
      "filename": "__GoldRush__/graphics/entity/headframe-shadow.png",
-     "height": 324,
-     "scale": 0.5,
+     "height": 36,
+     "scale": 1,
      "shift": [
-      1.3516,
-      -0.9688
+      0.875,
+      0.25
      ],
-     "width": 381
+     "width": 98
     },
     "title": "Mine head",
     "w": 3
@@ -9836,13 +9904,13 @@
     },
     "shadow": {
      "filename": "__GoldRush__/graphics/entity/hotel-shadow.png",
-     "height": 330,
-     "scale": 0.5,
+     "height": 108,
+     "scale": 1,
      "shift": [
-      1.1406,
-      -1.0156
+      1.0937,
+      -0.2812
      ],
-     "width": 418
+     "width": 186
     },
     "smoke": [
      [
@@ -9881,13 +9949,13 @@
     },
     "shadow": {
      "filename": "__GoldRush__/graphics/entity/lighthouse-shadow.png",
-     "height": 318,
-     "scale": 0.5,
+     "height": 41,
+     "scale": 1,
      "shift": [
-      1.5234,
-      -1.4219
+      1.4531,
+      -0.0156
      ],
-     "width": 339
+     "width": 117
     },
     "title": "Lighthouse",
     "w": 2
@@ -9906,13 +9974,13 @@
     },
     "shadow": {
      "filename": "__GoldRush__/graphics/entity/lumber-stack-shadow.png",
-     "height": 150,
-     "scale": 0.5,
+     "height": 37,
+     "scale": 1,
      "shift": [
-      0.4922,
-      -0.1094
+      0.4219,
+      0.1719
      ],
-     "width": 271
+     "width": 107
     },
     "title": "Lumber stack",
     "w": 3
@@ -9945,13 +10013,13 @@
     },
     "shadow": {
      "filename": "__GoldRush__/graphics/entity/miners-supply-shadow.png",
-     "height": 322,
-     "scale": 0.5,
+     "height": 102,
+     "scale": 1,
      "shift": [
-      0.7812,
-      -0.9531
+      0.75,
+      -0.1875
      ],
-     "width": 308
+     "width": 132
     },
     "smoke": [
      [
@@ -9976,13 +10044,13 @@
     },
     "shadow": {
      "filename": "__GoldRush__/graphics/entity/mission-shadow.png",
-     "height": 342,
-     "scale": 0.5,
+     "height": 133,
+     "scale": 1,
      "shift": [
-      0.6953,
-      -0.6094
+      0.6562,
+      -0.1563
      ],
-     "width": 361
+     "width": 158
     },
     "title": "Mission church",
     "w": 4
@@ -10015,13 +10083,13 @@
     },
     "shadow": {
      "filename": "__GoldRush__/graphics/entity/row-house-shadow.png",
-     "height": 204,
-     "scale": 0.5,
+     "height": 67,
+     "scale": 1,
      "shift": [
-      0.6094,
-      -0.5312
+      0.5782,
+      -0.1406
      ],
-     "width": 350
+     "width": 153
     },
     "smoke": [
      [
@@ -10064,13 +10132,13 @@
     },
     "shadow": {
      "filename": "__GoldRush__/graphics/entity/shack-shadow.png",
-     "height": 182,
-     "scale": 0.5,
+     "height": 64,
+     "scale": 1,
      "shift": [
-      0.4219,
-      -0.3594
+      0.4063,
+      -0.0938
      ],
-     "width": 198
+     "width": 78
     },
     "smoke": [
      [
@@ -10109,13 +10177,13 @@
     },
     "shadow": {
      "filename": "__GoldRush__/graphics/entity/sheriff-shadow.png",
-     "height": 202,
-     "scale": 0.5,
+     "height": 67,
+     "scale": 1,
      "shift": [
-      0.5938,
-      -0.5156
+      0.5625,
+      -0.1406
      ],
-     "width": 284
+     "width": 120
     },
     "title": "Sheriff's office",
     "w": 3
@@ -10134,13 +10202,13 @@
     },
     "shadow": {
      "filename": "__GoldRush__/graphics/entity/stable-shadow.png",
-     "height": 270,
-     "scale": 0.5,
+     "height": 100,
+     "scale": 1,
      "shift": [
-      0.625,
-      -0.5469
+      0.5938,
+      -0.1407
      ],
-     "width": 352
+     "width": 154
     },
     "title": "Livery stable",
     "w": 4
@@ -10173,13 +10241,13 @@
     },
     "shadow": {
      "filename": "__GoldRush__/graphics/entity/station-house-shadow.png",
-     "height": 196,
-     "scale": 0.5,
+     "height": 56,
+     "scale": 1,
      "shift": [
-      0.5391,
-      -0.4688
+      0.5157,
+      -0.2813
      ],
-     "width": 405
+     "width": 181
     },
     "smoke": [
      [
@@ -10218,13 +10286,13 @@
     },
     "shadow": {
      "filename": "__GoldRush__/graphics/entity/still-house-shadow.png",
-     "height": 318,
-     "scale": 0.5,
+     "height": 93,
+     "scale": 1,
      "shift": [
-      0.7812,
-      -0.9219
+      0.75,
+      -0.3282
      ],
-     "width": 372
+     "width": 164
     },
     "smoke": [
      [
@@ -10263,13 +10331,13 @@
     },
     "shadow": {
      "filename": "__GoldRush__/graphics/entity/telegraph-shadow.png",
-     "height": 244,
-     "scale": 0.5,
+     "height": 69,
+     "scale": 1,
      "shift": [
-      0.6953,
-      -0.8438
+      0.6562,
+      -0.1563
      ],
-     "width": 297
+     "width": 126
     },
     "smoke": [
      [
@@ -10294,13 +10362,13 @@
     },
     "shadow": {
      "filename": "__GoldRush__/graphics/entity/tent-shadow.png",
-     "height": 164,
-     "scale": 0.5,
+     "height": 41,
+     "scale": 1,
      "shift": [
-      0.3203,
-      -0.2188
+      0.2969,
+      -0.4063
      ],
-     "width": 185
+     "width": 65
     },
     "title": "Tent",
     "w": 2
@@ -10319,13 +10387,13 @@
     },
     "shadow": {
      "filename": "__GoldRush__/graphics/entity/tipple-shadow.png",
-     "height": 332,
-     "scale": 0.5,
+     "height": 54,
+     "scale": 1,
      "shift": [
-      1.5,
-      -0.5312
+      1.7188,
+      -0.0781
      ],
-     "width": 464
+     "width": 134
     },
     "title": "Coal tipple",
     "w": 4
@@ -10344,13 +10412,13 @@
     },
     "shadow": {
      "filename": "__GoldRush__/graphics/entity/town-pump-shadow.png",
-     "height": 174,
-     "scale": 0.5,
+     "height": 16,
+     "scale": 1,
      "shift": [
-      0.25,
-      -0.2969
+      0.2031,
+      0.3281
      ],
-     "width": 176
+     "width": 55
     },
     "title": "Town pump",
     "w": 2
@@ -10369,13 +10437,13 @@
     },
     "shadow": {
      "filename": "__GoldRush__/graphics/entity/wagon-shadow.png",
-     "height": 164,
-     "scale": 0.5,
+     "height": 27,
+     "scale": 1,
      "shift": [
-      0.6641,
-      -0.2188
+      0.5157,
+      0.2656
      ],
-     "width": 293
+     "width": 97
     },
     "title": "Wagon",
     "w": 3
@@ -10394,13 +10462,13 @@
     },
     "shadow": {
      "filename": "__GoldRush__/graphics/entity/warehouse-shadow.png",
-     "height": 296,
-     "scale": 0.5,
+     "height": 94,
+     "scale": 1,
      "shift": [
-      0.8516,
-      -0.75
+      0.8125,
+      -0.3438
      ],
-     "width": 445
+     "width": 200
     },
     "title": "Warehouse",
     "w": 5
@@ -10419,13 +10487,13 @@
     },
     "shadow": {
      "filename": "__GoldRush__/graphics/entity/windmill-shadow.png",
-     "height": 290,
-     "scale": 0.5,
+     "height": 28,
+     "scale": 1,
      "shift": [
-      1.0938,
-      -1.2031
+      1.0313,
+      0.2188
      ],
-     "width": 284
+     "width": 74
     },
     "title": "Windmill",
     "w": 2
@@ -10578,7 +10646,7 @@
   "homepage": "https://goldrush-factorio.netlify.app",
   "name": "GoldRush",
   "title": "Gold Rush",
-  "version": "0.7.1"
+  "version": "0.7.2"
  },
  "kinds": {
   "boomtown": {
@@ -18370,6 +18438,18 @@
   {
    "args": "town_id",
    "group": "The bank",
+   "name": "find_jams_at",
+   "note": ""
+  },
+  {
+   "args": "tick",
+   "group": "The bank",
+   "name": "jam_town_at",
+   "note": "The town whose station is looked over for jams on this tick of the game, if any."
+  },
+  {
+   "args": "town_id",
+   "group": "The bank",
    "name": "station_ends",
    "note": "The outermost rail of every way out of a town's station and of every way in."
   },
@@ -18458,6 +18538,12 @@
    "note": ""
   },
   {
+   "args": "train_ids",
+   "group": "The bank",
+   "name": "age_ways",
+   "note": ""
+  },
+  {
    "args": "train_id",
    "group": "The bank",
    "name": "standing",
@@ -18500,32 +18586,74 @@
    "note": ""
   },
   {
+   "args": "tower",
+   "group": "Tolls and steam",
+   "name": "tower_fee",
+   "note": "A water tower's fee: what it charges now, and a raise waiting out its notice."
+  },
+  {
+   "args": "tower, by, fee",
+   "group": "Tolls and steam",
+   "name": "set_tower_fee",
+   "note": ""
+  },
+  {
    "args": "loco",
    "group": "Tolls and steam",
+   "name": "top_up_water",
+   "note": ""
+  },
+  {
+   "args": "",
+   "group": "The ending",
+   "name": "goal_check",
+   "note": ""
+  },
+  {
+   "args": "train, town_id",
+   "group": "The ending",
+   "name": "goal_arrived",
+   "note": ""
+  },
+  {
+   "args": "",
+   "group": "The ending",
+   "name": "goal_won",
+   "note": ""
+  },
+  {
+   "args": "",
+   "group": "The ending",
+   "name": "goal_reset",
+   "note": ""
+  },
+  {
+   "args": "loco",
+   "group": "The ending",
    "name": "get_water",
    "note": ""
   },
   {
    "args": "loco, amount",
-   "group": "Tolls and steam",
+   "group": "The ending",
    "name": "set_water",
    "note": ""
   },
   {
    "args": "loco",
-   "group": "Tolls and steam",
+   "group": "The ending",
    "name": "register_locomotive",
    "note": ""
   },
   {
    "args": "loco, amount",
-   "group": "Tolls and steam",
+   "group": "The ending",
    "name": "pour_water",
    "note": ""
   },
   {
    "args": "surface, position, by",
-   "group": "Tolls and steam",
+   "group": "The ending",
    "name": "water_barrel",
    "note": ""
   },
@@ -18594,6 +18722,18 @@
    "group": "Industry",
    "name": "forget_parcel",
    "note": "for testing a save from an older version"
+  },
+  {
+   "args": "",
+   "group": "Industry",
+   "name": "add_missing_towns",
+   "note": ""
+  },
+  {
+   "args": "town_id",
+   "group": "For testing a save from a version without this town: everything of it is taken off the",
+   "name": "forget_town",
+   "note": "map, its companies' name boards with it, and only its prices and treasury are kept."
   },
   {
    "args": "force_index",
@@ -18722,6 +18862,18 @@
    "note": ""
   },
   {
+   "args": "turn, turns",
+   "group": "Scenery and wildlife",
+   "name": "wild_tend_turn",
+   "note": ""
+  },
+  {
+   "args": "",
+   "group": "Scenery and wildlife",
+   "name": "wild_bring_on",
+   "note": ""
+  },
+  {
    "args": "",
    "group": "Scenery and wildlife",
    "name": "wild_clear",
@@ -18789,7 +18941,7 @@
   },
   {
    "file": "settings.lua",
-   "summary": "Map settings: things to look at that a game can do without. Neither changes how it plays."
+   "summary": "Map settings. The first two are things to look at that a game can do without; neither changes how it plays. The rest are rules, each with the default the game is meant to be played with."
   },
   {
    "file": "scripts/companies.lua",
@@ -18814,6 +18966,10 @@
   {
    "file": "scripts/geo.lua",
    "summary": "North America: where the land, water and mountains are, and where a latitude and longitude fall on the map. One tile is one kilometre. The data comes from art/make_map.py."
+  },
+  {
+   "file": "scripts/goal.lua",
+   "summary": "The ending. A game can be given a goal in the map settings; with none it goes on for ever and the leaderboard is the only score."
   },
   {
    "file": "scripts/gui.lua",
@@ -18890,6 +19046,10 @@
   {
    "file": "art/make_scenery.py",
    "summary": "Draws what stands about the country and the towns that is not a building or a train."
+  },
+  {
+   "file": "art/make_signals.py",
+   "summary": "Draws the rail signals and the train stop, the way a western line had them."
   },
   {
    "file": "art/make_sound.py",
@@ -18969,7 +19129,7 @@
   },
   {
    "file": "tests/tools/perf_stats.py",
-   "summary": "Read the output of `factorio --benchmark ... --benchmark-verbose all` and say how long a tick took: the whole update, and the part spent in mod scripts."
+   "summary": "Read the output of `factorio --benchmark ... --benchmark-verbose all`, say how long a tick took (the whole update, and the part spent in mod scripts), and check it against a budget."
   },
   {
    "file": "tests/core/mods/gr-test/control.lua",

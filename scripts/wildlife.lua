@@ -209,6 +209,16 @@ local function tend(surf, herd, list)
   herd.members = kept
   local d = nearest_player(list, herd.x, herd.y)
   if #kept == 0 or (not herd.kept and (not d or d > K.despawn)) then remove_herd(herd) return end
+  -- Out of everyone's sight a herd stands where it is: nothing frightens it, it doesn't graze,
+  -- and nobody sees it not doing so. It is only settled again after a fright, so that whoever
+  -- comes near doesn't find it frozen at a gallop. (A herd kept for the tests is always watched.)
+  if not herd.kept and d > K.sight then
+    if herd.state == "flee" and game.tick >= herd.calm_at then
+      change(herd, false)
+      herd.state = "graze"
+    end
+    return
+  end
   local from = fright(surf, herd)
   if from then
     if herd.state ~= "flee" or game.tick > herd.calm_at - K.calm / 2 then Wl.scare(herd, from.x, from.y) end
@@ -256,19 +266,40 @@ local function count_near(st, x, y, far)
   return n
 end
 
--- Once every couple of seconds: look after the herds there are, and bring one on where a
--- player on the range has none in sight.
-function Wl.tick()
+-- Look after the herds whose turn it is: those whose number leaves `turn` over when divided
+-- by `turns`. Every herd has its turn once in C.WILDLIFE.check ticks, and a tick looks after
+-- one herd, or now and then two, never all of them at once.
+function Wl.tend_turn(turn, turns)
+  local st = storage.wild
+  if not (st and next(st.herds)) then return end
+  local surf = game.surfaces[1]
+  local list
+  for id, herd in pairs(st.herds) do
+    if id % turns == turn then
+      list = list or players(surf)
+      tend(surf, herd, list)
+    end
+  end
+end
+
+-- Once every couple of seconds: bring a herd on where a player on the range has none in sight.
+-- One herd at most each time, and never more than C.WILDLIFE.max_herds in all. (Each player
+-- used to be given one in the same tick, so that the herds could go past the limit by one for
+-- every player but the first.) The players are offered one in turn, so that nobody waits on
+-- another who is always given the first chance.
+function Wl.bring_on()
+  if not on() then return end
   local st = state()
+  local herds = 0
+  for _ in pairs(st.herds) do herds = herds + 1 end
+  if herds >= K.max_herds then return end
   local surf = game.surfaces[1]
   local list = players(surf)
-  local ids = {}
-  for id in pairs(st.herds) do ids[#ids + 1] = id end
-  table.sort(ids)
-  for _, id in ipairs(ids) do tend(surf, st.herds[id], list) end
-  if not on() then return end
-  if #ids >= K.max_herds then return end
-  for _, player in ipairs(list) do
+  local n = #list
+  if n == 0 then return end
+  local first = math.floor(game.tick / K.check) % n
+  for k = 0, n - 1 do
+    local player = list[(first + k) % n + 1]
     local p = player.position
     if count_near(st, p.x, p.y, K.despawn * 0.75) < K.herds_per_player and chance(0.35) then
       local a = roll(360) / 360 * TWO_PI
@@ -277,10 +308,24 @@ function Wl.tick()
       local kind = kind_for(x, y)
       if kind and open_range(surf, x, y) and not near_town(x, y, K.town_gap) and not near_works(surf, x, y, K.works_gap)
         and (nearest_player(list, x, y) or 0) >= K.spawn_min - 1 then
-        Wl.spawn(surf, kind, x, y)
+        if Wl.spawn(surf, kind, x, y) then return end
       end
     end
   end
+end
+
+-- Every herd looked after at once, and a herd brought on: for the tests.
+function Wl.tick()
+  local st = state()
+  local surf = game.surfaces[1]
+  local list = players(surf)
+  local ids = {}
+  for id in pairs(st.herds) do ids[#ids + 1] = id end
+  table.sort(ids)
+  for _, id in ipairs(ids) do
+    if st.herds[id] then tend(surf, st.herds[id], list) end
+  end
+  Wl.bring_on()
 end
 
 -- Take every animal away (the setting was switched off).

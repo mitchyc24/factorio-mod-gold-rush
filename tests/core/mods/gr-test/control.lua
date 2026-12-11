@@ -385,17 +385,23 @@ local function land_checks()
     and call("get_account", a).deeds == 250 and call("get_account", b).deeds == 400 and drill.force.index == b
     and call("can_build", b, cop.centre, "stone-furnace", "furnace") == true and call("can_build", a, cop.centre, "stone-furnace", "furnace") == false)
   drill.destroy()
-  check("the land office takes a deed back at half price", call("sell_parcel", b, "copperopolis") == true and call("get_balance", b) == 600 and call("get_account", b).deeds == 0)
+  -- Bob stands on the land he is handing back: a person is not a building
+  local bob = surf.create_entity{name = "character", position = {cop.centre.x + 4, cop.centre.y + 4}, force = game.forces[b]}
+  check("the land office takes a deed back at half price, its owner standing on it", bob ~= nil and call("sell_parcel", b, "copperopolis") == true
+    and call("get_balance", b) == 600 and call("get_account", b).deeds == 0)
+  if bob and bob.valid then bob.destroy() end
   check("a handed-back parcel is for sale again", call("can_build", b, cop.centre, "stone-furnace", "furnace") == false and call("buy_parcel", a, "copperopolis") == true)
   -- mined out and cleared: back to open range
   for _, e in pairs(surf.find_entities_filtered{type = "resource", area = {{cop.centre.x - cop.half, cop.centre.y - cop.half}, {cop.centre.x + cop.half, cop.centre.y + cop.half}}}) do e.destroy() end
   local rail = surf.create_entity{name = "straight-rail", position = {odd(cop.centre.x), odd(cop.centre.y)}, direction = defines.direction.east, force = game.forces[a]}
   check("worked-out land is kept while anything stands on it", rail ~= nil and #call("check_abandoned") == 0 and call("zone", cop.centre) == "parcel")
   rail.destroy()
+  local alice = surf.create_entity{name = "character", position = {cop.centre.x + 4, cop.centre.y + 4}, force = game.forces[a]}
   local gone = call("check_abandoned")
+  if alice and alice.valid then alice.destroy() end
   local now
   for _, p in ipairs(call("get_parcels")) do if p.id == "copperopolis" then now = p end end
-  check("worked-out, cleared land returns to the open range", #gone == 1 and gone[1].parcel_id == "copperopolis" and call("zone", cop.centre) == "range"
+  check("worked-out, cleared land returns to the open range, though its owner stands on it", alice ~= nil and #gone == 1 and gone[1].parcel_id == "copperopolis" and call("zone", cop.centre) == "range"
     and now.open == true and now.owner == nil and call("get_account", a).deeds == 250)
   check("open land can't be bought again, and track may cross it", call("buy_parcel", b, "copperopolis") == false and call("can_build", b, cop.centre, "straight-rail", "straight-rail") == true)
   reset_balance(a, 0); reset_balance(b, 0)
@@ -1156,6 +1162,35 @@ local function train_rule_checks()
     #engine.train.carriages .. " and " .. #theirs.train.carriages .. " cars; schedule " .. (sched and sched.records[1] and tostring(sched.records[1].station) or "none"))
   theirs.destroy(); link.destroy()
 
+  -- The same with Alice's engine in a train group that one more of her engines is in: the
+  -- group's schedule is not rewritten with Bob's, and Bob's train keeps his and no group
+  engine.train.group = "GR Test Alice Line"
+  -- (Stopped and started, as any running train is before long. The mod writes down what a
+  -- train is when the game says its state or its schedule has changed, and the game says
+  -- nothing when a train joins a group. Writing the schedule again, as this test once did,
+  -- takes the train out of its group in Factorio 2.1, so nothing of a group was tested.)
+  engine.train.manual_mode = true
+  engine.train.manual_mode = false
+  local other = surf.create_entity{name = "locomotive", position = {90, y}, direction = east, force = a}
+  other.train.group = "GR Test Alice Line"
+  local grouped = engine.train.group == "GR Test Alice Line" and other.train.group == "GR Test Alice Line"
+    and other.train.schedule ~= nil and other.train.schedule.records[1].station == "Rule Nowhere"
+  check("two trains of a train group share its schedule", grouped,
+    "the engine in '" .. tostring(engine.train.group) .. "', the other in '" .. tostring(other.train.group) .. "'")
+  theirs = surf.create_entity{name = "locomotive", position = {46, y}, direction = east, force = b}
+  theirs.train.schedule = {current = 1, records = {{station = "Toll East", wait_conditions = {{type = "time", ticks = 120}}}}}
+  link = surf.create_entity{name = "cargo-wagon", position = {53, y}, direction = east, force = b}
+  local function stop_of(tr) local s = tr.schedule; return s and s.records[1] and tostring(s.records[1].station) or "none" end
+  local mine, ours, his = stop_of(engine.train), stop_of(other.train), stop_of(theirs.train)
+  check("a rival coupled on to a train of a group rewrites neither the group's schedule nor his own",
+    #engine.train.carriages == 1 and engine.train.group == "GR Test Alice Line" and other.train.group == "GR Test Alice Line"
+    and mine == "Rule Nowhere" and ours == "Rule Nowhere" and his == "Toll East" and theirs.train.group == "",
+    "Alice's engine " .. mine .. ", her other engine " .. ours .. ", Bob's " .. his .. " in group '" .. tostring(theirs.train.group) .. "'")
+  theirs.destroy(); link.destroy(); other.destroy()
+  engine.train.group = ""
+  engine.train.schedule = {current = 1, records = {{station = "Rule Nowhere", wait_conditions = {{type = "time", ticks = 120}}}}}
+  engine.train.manual_mode = false
+
   -- Alice sets a car of her own down where it isn't allowed, and gets it back the same tick
   local own = surf.create_entity{name = "cargo-wagon", position = {53, y}, direction = east, force = a}
   local coupled = #engine.train.carriages == 2 and engine.train.manual_mode == true
@@ -1201,6 +1236,44 @@ local function train_rule_checks()
     and warned and free and near(b0 - call("get_balance", storage.b), 0.25) and #notices == 2,
     "warned " .. tostring(warned) .. ", free " .. tostring(free) .. ", paid " .. f(b0 - call("get_balance", storage.b)) .. ", state " .. lost.train.state)
   lost.destroy()
+  call("demurrage")
+  reset_balance(storage.a, a0); reset_balance(storage.b, b0)
+
+  -- What is found out about a standing train is kept, and read again every so often in case a
+  -- script has changed the track without saying so: a few trains a second, not all at once.
+  -- Six of Bob's cars stand on Alice's line, and the track under them is made Carol's.
+  local row, row_ids = {}, {}
+  for i, x in ipairs({-30, -20, -10, 0, 10, 20}) do
+    row[i] = surf.create_entity{name = "cargo-wagon", position = {x, y}, direction = east, force = b}
+    row_ids[i] = row[i].train.id
+  end
+  local function on_line_of(owner)
+    local n = 0
+    for _, tid in ipairs(row_ids) do
+      local s = call("standing", tid)
+      if s and s.owner == owner then n = n + 1 end
+    end
+    return n
+  end
+  local reads, owners = {}, {}
+  local function second()
+    local _, _, read = call("demurrage")
+    reads[#reads + 1] = tostring(read)
+    owners[#owners + 1] = on_line_of(storage.a) .. "/" .. on_line_of(storage.c)
+  end
+  second()                                   -- all six read: on Alice's line
+  local under = {}
+  for _, car in ipairs(row) do
+    for _, r in pairs(car.train.get_rails()) do under[#under + 1] = r; r.force = c end
+  end
+  second()                                   -- nothing read: what was kept is used
+  call("age_ways", row_ids)                  -- half a minute and more goes by
+  second(); second(); second(); second()     -- four take their turn, then two, then nobody
+  check("what is kept about standing trains is read again a few trains a second",
+    table.concat(reads, " ") == "6 0 4 2 0 0" and table.concat(owners, " ") == "6/0 6/0 6/0 2/4 0/6 0/6",
+    "read " .. table.concat(reads, " ") .. "; on Alice's/Carol's line " .. table.concat(owners, " "))
+  for _, r in ipairs(under) do r.force = a end
+  for _, car in ipairs(row) do car.destroy() end
   call("demurrage")
   reset_balance(storage.a, a0); reset_balance(storage.b, b0)
 
@@ -1319,6 +1392,29 @@ local function train_rule_checks()
   check("an older game's towns are rebuilt to the new plans", rebuilt == 28 and laid == 9 and left == 0 and not old_stop.valid and after == before
     and surf.count_entities_filtered{name = "gr-name-board", force = a} == 28 and call("refit_towns") == 0,
     tostring(rebuilt) .. " towns, " .. tostring(laid) .. " -> " .. tostring(left) .. " loose rails, " .. tostring(before) .. " -> " .. tostring(after) .. " buildings")
+
+  -- a town that a later version of the mod adds to a game already running
+  local hl = call("get_town", "helena").position
+  local hsq = {{hl.x - 21, hl.y - 21}, {hl.x + 21, hl.y + 21}}
+  local houses = surf.count_entities_filtered{type = "simple-entity-with-owner", force = "neutral", area = hsq}
+  call("forget_town", "helena")
+  local forgotten = call("get_town", "helena").position == nil and surf.count_entities_filtered{name = "gr-trading-post", area = hsq} == 0
+  local got = call("add_missing_towns")
+  local hn = call("get_town", "helena")
+  local boards = surf.count_entities_filtered{name = "gr-name-board", force = a, area = hsq}
+  check("a town added by a new version is built in a running game", forgotten and #got.added == 1 and got.added[1] == "helena" and #got.waiting == 0
+    and hn.position ~= nil and hn.position.x == hl.x and hn.position.y == hl.y and station_ways("helena") == nil and boards == 1
+    and surf.count_entities_filtered{name = "gr-trading-post", area = hsq} == 1
+    and surf.count_entities_filtered{type = "simple-entity-with-owner", force = "neutral", area = hsq} == houses
+    and #call("add_missing_towns").added == 0,
+    #got.added .. " added, " .. #got.waiting .. " waiting, " .. tostring(boards) .. " boards, " .. tostring(station_ways("helena")))
+  call("forget_town", "helena")
+  local squatter = surf.create_entity{name = "straight-rail", position = {odd(hl.x) + 8, odd(hl.y) + 8}, direction = east, force = a}
+  got = call("add_missing_towns")
+  check("but not on top of what a company has built", squatter ~= nil and #got.added == 0 and #got.waiting == 1 and call("get_town", "helena").position == nil)
+  if squatter then squatter.destroy() end
+  got = call("add_missing_towns")
+  check("and is built once the ground is clear", #got.added == 1 and call("get_town", "helena").position ~= nil and station_ways("helena") == nil)
 
   local stop = surf.create_entity{name = "train-stop", position = {41, y + 2}, direction = east, force = a}
   stop.backer_name = "Toll East"   -- Dave's
@@ -1928,6 +2024,24 @@ local function scenery_setup()
   -- (one more than before: the track alongside now carries the pole of the rail that was taken up)
   check("the map setting takes the telegraph down and puts it up again", off == 0 and before > 10 and back == before + 1 and unwired == 0,
     tostring(before) .. ", " .. tostring(off) .. ", " .. tostring(back) .. "; " .. tostring(unwired) .. " unwired")
+  -- the telegraph is the map's own: none beside track on another surface (a planet of the expansion)
+  local elsewhere = game.create_surface("gr-test-elsewhere")
+  elsewhere.request_to_generate_chunks({bx, by}, 2)
+  elsewhere.force_generate_chunk_requests()
+  local ground = {}
+  for x = bx - 4, bx + 4 do
+    for y = by - 4, by + 40 do ground[#ground + 1] = {name = "grass-1", position = {x, y}} end
+  end
+  elsewhere.set_tiles(ground)
+  for _, e in pairs(elsewhere.find_entities_filtered{area = {{bx - 4, by - 4}, {bx + 4, by + 40}}}) do e.destroy() end
+  local laid_there = 0
+  for k = 0, 17 do
+    local r = elsewhere.create_entity{name = "straight-rail", position = {bx, by + 2 * k}, direction = defines.direction.north, force = alice, raise_built = true}
+    if r and r.valid then laid_there = laid_there + 1 end
+  end
+  check("the telegraph follows track on the map's own surface only", laid_there == 18 and elsewhere.count_entities_filtered{name = POLES} == 0,
+    tostring(laid_there) .. " rails, " .. tostring(elsewhere.count_entities_filtered{name = POLES}) .. " poles")
+  game.delete_surface(elsewhere)
 
   -- the towns after dark
   local dim, crowded = {}, 0
@@ -1964,6 +2078,10 @@ local function scenery_setup()
   check("the redrawn drill, furnace, chest and track are what they were", near(drill.mining_speed, 0.25) and drill.tile_width == 2 and near(furnace.get_crafting_speed(), 1)
     and furnace.tile_width == 2 and crate.get_inventory_size(defines.inventory.chest) == 16 and rail.collision_mask.layers["rail"] == true,
     f(drill.mining_speed) .. " " .. f(furnace.get_crafting_speed()) .. " " .. tostring(crate.get_inventory_size(defines.inventory.chest)))
+  local semaphore, chain, halt = prototypes.entity["rail-signal"], prototypes.entity["rail-chain-signal"], prototypes.entity["train-stop"]
+  check("the redrawn signals and train stop are what they were", semaphore.type == "rail-signal" and chain.type == "rail-chain-signal"
+    and near(semaphore.collision_box.right_bottom.x, 0.2) and near(chain.collision_box.right_bottom.x, 0.2)
+    and halt.tile_width == 2 and halt.tile_height == 2 and near(halt.selection_box.right_bottom.x, 0.9))
 
   -- wildlife
   local beast = prototypes.entity["gr-buffalo"]
@@ -2028,6 +2146,21 @@ local function scenery_checks()
   call("wild_keep", sc.herd, false)
   call("wild_tick")
   check("a herd is taken away when nobody is near", call("wild_herd", sc.herd) == nil and call("wild_herds") == 0 and surf.count_entities_filtered{type = "unit"} == 0)
+  -- the herds are looked after in turns, by their numbers, not all on one tick
+  local h1, h2 = call("wild_spawn", "buffalo", sc.hx, sc.hy), call("wild_spawn", "horse", sc.hx, sc.hy - 30)
+  local turns_ok = false
+  if h1 and h2 then
+    call("wild_keep", h1); call("wild_keep", h2)
+    call("wild_scare", h1, sc.hx - 4, sc.hy); call("wild_scare", h2, sc.hx - 4, sc.hy - 30)
+    call("wild_calm", h1); call("wild_calm", h2)
+    call("wild_tend_turn", h1 % 12, 12)
+    local first = call("wild_herd", h1).state == "graze" and call("wild_herd", h2).state == "flee"
+    call("wild_tend_turn", h2 % 12, 12)
+    turns_ok = first and call("wild_herd", h2).state == "graze" and h1 % 12 ~= h2 % 12
+    call("wild_keep", h1, false); call("wild_keep", h2, false)
+    call("wild_tick")
+  end
+  check("the herds are looked after in turns", turns_ok and call("wild_herds") == 0, tostring(h1) .. " " .. tostring(h2))
   local id = call("wild_spawn", "horse", sc.hx, sc.hy)
   call("wild_keep", id)
   call("add_hawk", sc.hx, sc.hy)
@@ -2038,6 +2171,121 @@ local function scenery_checks()
 end
 
 -- Driver --------------------------------------------------------------------------------------
+
+-- A water tower's fee: Bob owns a tower between Dave's track and his own. Run in one tick, with
+-- every balance put back, so the toll tests' sums are untouched.
+local function fee_test()
+  local surf = game.surfaces[1]
+  local b, d = game.forces[storage.b], game.forces[storage.d]
+  -- a corner of the train tests' cleared ground that nothing else uses
+  local y, x = FIELD.y - 10, 117
+  line(surf, y, x - 10, x + 10, function() return d end)
+  line(surf, y - 8, x - 10, x + 10, function() return b end)
+  local theirs = surf.create_entity{name = "locomotive", position = {x, y}, direction = defines.direction.east, force = d}
+  local own = surf.create_entity{name = "locomotive", position = {x, y - 8}, direction = defines.direction.east, force = b}
+  local tower = surf.create_entity{name = "gr-water-tower", position = {x + 0.5, y - 4.5}, force = b}
+  call("register_locomotive", theirs); call("register_locomotive", own)
+  tower.insert_fluid{name = "water", amount = 5000}
+  local b0, d0 = call("get_balance", storage.b), call("get_balance", storage.d)
+  local ab0, ad0 = call("get_account", storage.b), call("get_account", storage.d)
+
+  local fee = call("tower_fee", tower)
+  check("a water tower charges the usual fee until its owner sets another", near(fee, 0.02, 0.0001), f(fee))
+  local ok, why = call("set_tower_fee", tower, storage.d, 0)
+  check("only a tower's owner sets its fee", ok == false and why == "not-your-tower" and near(call("tower_fee", tower), 0.02, 0.0001), tostring(why))
+
+  -- a cut is in force at once, and a rival's engine pays it for what it takes
+  call("set_tower_fee", tower, storage.b, 0.01)
+  reset_balance(storage.d, 100)
+  call("set_water", theirs, 0)
+  local paid = call("top_up_water", theirs)
+  local water = call("get_water", theirs)
+  local ad1, ab1 = call("get_account", storage.d), call("get_account", storage.b)
+  check("a rival's engine pays the tower's own fee for its water", near(water, 200, 0.01) and #paid == 1 and near(paid[1].cost, 2)
+    and near(call("get_balance", storage.d), 98) and near(ad1.water_paid - ad0.water_paid, 2) and near(ab1.water_earned - ab0.water_earned, 2),
+    f(water) .. " water for " .. f(paid[1] and paid[1].cost or 0) .. "; Dave has " .. f(call("get_balance", storage.d)))
+
+  -- the owner's own engines drink free
+  call("set_water", own, 0)
+  local before = call("get_balance", storage.b)
+  paid = call("top_up_water", own)
+  check("the owner's own engines pay nothing at its tower", near(call("get_water", own), 200, 0.01) and #paid == 0 and near(call("get_balance", storage.b), before))
+
+  -- a raise waits out its notice; the map setting caps it
+  call("set_tower_fee", tower, storage.b, 0.05)
+  local now, pending, from = call("tower_fee", tower)
+  check("a raise in a tower's fee waits out its notice", near(now, 0.01, 0.0001) and near(pending or 0, 0.05, 0.0001) and from == game.tick + 5 * 3600,
+    f(now) .. " now, " .. f(pending) .. " from tick " .. tostring(from))
+  call("set_tower_fee", tower, storage.b, 5)
+  now, pending = call("tower_fee", tower)
+  call("set_setting", "gr-water-fee-cap", 0.005)
+  local capped = call("tower_fee", tower)
+  call("set_setting", "gr-water-fee-cap", 0.1)
+  check("no tower charges more than the map setting allows", near(pending or 0, 0.1, 0.0001) and near(capped, 0.005, 0.0001), f(pending) .. ", then " .. f(capped))
+  call("set_tower_fee", tower, storage.b, 0.03)
+  now, pending = call("tower_fee", tower)
+  check("a raise set again replaces the one waiting", near(now, 0.01, 0.0001) and near(pending or 0, 0.03, 0.0001), f(now) .. " now, " .. f(pending))
+
+  -- leave nothing standing at the tower to drink from it later
+  theirs.destroy(); own.destroy()
+  tower.clear_fluid_inside()
+  storage.fee_tower = tower
+  reset_balance(storage.b, b0); reset_balance(storage.d, d0)
+end
+
+-- The ending: each goal is won once, by the right company, and the game goes on. Run in one
+-- tick, long after the start, with the goal set back to none afterwards.
+local function goal_test()
+  local function set(name, value) call("set_setting", name, value) end
+  call("goal_reset")
+  set("gr-goal", "none")
+  check("with no goal, nobody wins", call("goal_check") == nil)
+
+  local rank = call("ranking")
+  set("gr-goal-fortune", 1000000000)
+  set("gr-goal", "fortune")
+  local early = call("goal_check")
+  set("gr-goal-fortune", 1000)
+  local won = call("goal_check")
+  local again = call("goal_check")
+  check("a fortune is won by the first company to make it, once", early == nil and won ~= nil and won.name == rank[1].name and won.goal.kind == "fortune"
+    and #won.standings == #rank and again == nil and call("goal_won") ~= nil, won and won.name or "nobody")
+  set("gr-goal-fortune", 2000)
+  local fresh = call("goal_won") == nil
+  won = call("goal_check")
+  check("a goal set afresh is a new race", fresh and won ~= nil and won.goal.target == 2000)
+
+  set("gr-goal-hours", 1000)
+  set("gr-goal", "books-close")
+  local open = call("goal_check")
+  set("gr-goal-hours", 0.25)
+  won = call("goal_check")
+  check("when the books close, the richest company wins", open == nil and won ~= nil and won.name == rank[1].name and won.goal.kind == "books-close",
+    won and won.name or "nobody")
+
+  call("goal_reset")
+  set("gr-goal", "last-spike")
+  local tr, other = storage.t.toll.la.train, storage.t.thirst.la.train
+  if not (tr and tr.valid and other and other.valid) then
+    check("the last spike: the first train to run from one ocean to the other", false, "the test trains are gone")
+    tr = nil
+  end
+  if tr then
+    call("goal_arrived", tr, "los-angeles")
+    call("goal_arrived", tr, "seattle")
+    call("goal_arrived", other, "new-york")
+    local same_coast = call("goal_check")
+    call("goal_arrived", tr, "new-york")
+    won = call("goal_check")
+    check("the last spike: the first train to run from one ocean to the other", same_coast == nil and won ~= nil and won.force_index == storage.d
+      and won.from == "seattle" and won.to == "new-york", won and (won.name .. " from " .. tostring(won.from) .. " to " .. tostring(won.to)) or "nobody")
+  end
+
+  set("gr-goal", "none")
+  set("gr-goal-fortune", 100000)
+  set("gr-goal-hours", 6)
+  call("goal_reset")
+end
 
 script.on_event(defines.events.on_tick, function(e)
   local tick = e.tick
@@ -2071,6 +2319,7 @@ script.on_event(defines.events.on_tick, function(e)
   if tick == 520 then train_rule_checks() end
   if tick == 540 then rescue_setup() end
   if tick == 560 then rescue_checks() end
+  if tick == 590 then fee_test() end
   if tick == 600 then car_setup() end
   if tick == 1200 then car_checks() end
   if tick == 1300 then couple_setup(tick) end
@@ -2093,6 +2342,20 @@ script.on_event(defines.events.on_tick, function(e)
     local sig = game.surfaces[1].create_entity{name = "rail-signal", position = loc.position, direction = loc.direction, force = game.forces[storage.a]}
     jams = call("find_jams")
     check("a signal between them puts it right", sig ~= nil and jams.denver ~= nil and jams.denver[storage.a] == nil and jams.denver[storage.c] == true)
+    -- the game looks at one town's station a tick, and at every town once in thirty seconds
+    local seen, twice, clash = {}, 0, 0
+    for t = 0, 1799 do
+      local id = call("jam_town_at", t)
+      if id then
+        if seen[id] then twice = twice + 1 end
+        seen[id] = true
+        if t % 5 == 0 or t % 2 == 1 then clash = clash + 1 end   -- on a meter's tick, or on a tick of the jobs of the second
+      end
+    end
+    local one = call("find_jams_at", "denver")
+    check("each town's station is looked over once in thirty seconds, one town to a tick", table_size(seen) == #call("list_towns") and twice == 0 and clash == 0
+      and one ~= nil and one[storage.a] == nil and one[storage.c] == true and call("find_jams_at", "sacramento") == nil,
+      tostring(table_size(seen)) .. " towns, " .. tostring(twice) .. " twice, " .. tostring(clash) .. " on a busy tick")
   end
   if tick == 6600 then station_turn_checks() end
   if tick == 6500 then
@@ -2138,6 +2401,10 @@ script.on_event(defines.events.on_tick, function(e)
     end
     check("five claims sit close together without overlapping", #cl == 6 and far < 150, "farthest " .. f(far) .. " km from the first")
   check("leaderboard counts land and railroad property", rank[1].name == "Alice" and rank[1].worth.land == 250 and rank[1].worth.property > 1000)
+  elseif tick == 60000 then
+    goal_test()
+    local fee, pending = call("tower_fee", storage.fee_tower)
+    check("a raise comes into force once its notice is up", near(fee, 0.03, 0.0001) and pending == nil, f(fee))
   elseif tick == 78000 then
     local t = call("get_town", "los-angeles")
     check("a supplied town grows", t.level == 2, "Los Angeles is level " .. tostring(t.level) .. " after " .. f(tick / 3600) .. " minutes")

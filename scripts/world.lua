@@ -9,6 +9,8 @@ local W = {}
 local REMOVED_CONTROLS = {"iron-ore", "copper-ore", "coal", "stone", "uranium-ore", "crude-oil", "enemy-base", "water"}
 local NATURAL_WATER = {"water", "deepwater", "water-green", "deepwater-green"}
 local ENEMY_TYPES = {"unit-spawner", "turret", "unit", "segmented-unit", "spider-unit"}
+local CLEANED = {"resource"}
+for _, t in ipairs(ENEMY_TYPES) do CLEANED[#CLEANED + 1] = t end
 local FOR_SALE = {r = 0.9, g = 0.9, b = 0.9, a = 0.7}
 local OWNED = {r = 1, g = 0.8, b = 0.1, a = 0.8}
 
@@ -117,13 +119,17 @@ local function on_deeded_land(pos)
 end
 
 -- Remove anything the map generator placed that Gold Rush doesn't allow. Ore we placed
--- ourselves is always on a claim or a parcel, and is left alone.
+-- ourselves is always on a claim or a parcel, and is left alone. The map generator is told not
+-- to make ore or biters on Nauvis at all (data-final-fixes.lua, W.init), so this finds nothing
+-- as a rule: it is one search of the chunk, for a game set up otherwise.
 function W.clean_area(surf, area)
-  for _, e in pairs(surf.find_entities_filtered{area = area, type = "resource"}) do
-    if not on_deeded_land(e.position) then e.destroy() end
+  for _, e in pairs(surf.find_entities_filtered{area = area, type = CLEANED}) do
+    if e.type == "resource" then
+      if not on_deeded_land(e.position) then e.destroy() end
+    elseif e.force.name == "enemy" then
+      e.destroy()   -- (the wildlife of scripts/wildlife.lua belongs to nobody, and stays)
+    end
   end
-  -- (the wildlife of scripts/wildlife.lua belongs to nobody, and stays)
-  for _, e in pairs(surf.find_entities_filtered{area = area, type = ENEMY_TYPES, force = "enemy"}) do e.destroy() end
 end
 
 local function place_vein(surf, name, left, top, w, h, amount)
@@ -284,10 +290,15 @@ end
 -- ports, unless it has been turned round since (W.turn_stations).
 function W.clockwise() return storage.station_hand == "left" end
 
+-- Where a town stands: at its place on the map, or the nearest dry ground to it.
+local function town_site(def)
+  local pos = find_land(Geo.tile(def.lat, def.lon), math.ceil(C.TOWN_HALF))
+  return {x = odd(pos.x), y = odd(pos.y)}   -- station track sits on the rail grid
+end
+
 local function build_town(surf, def)
   local reach = math.ceil(C.TOWN_HALF)
-  local pos = find_land(Geo.tile(def.lat, def.lon), reach)
-  pos = {x = odd(pos.x), y = odd(pos.y)}   -- station track sits on the rail grid
+  local pos = town_site(def)
   generate(surf, pos, St.reach())
   clear_area(surf, {{pos.x - reach, pos.y - reach}, {pos.x + reach, pos.y + reach}})
   fill_water(surf, pos, reach + 1)
@@ -482,16 +493,21 @@ end
 
 -- Lay whatever ports the towns lack and can have. Returns how many pieces were laid, and how
 -- many wait for a company to clear the ground.
+local function lay_town_ports(town)
+  local surf, pos = game.surfaces[town.surface_index], town.position
+  local a, b = St.add_ports(surf, pos, W.clockwise(), function(areas) return port_ground_taken(surf, town, areas) end,
+    function(areas) clear_port_ground(surf, areas) end)
+  town.ports = St.ports(surf, pos)
+  town.ends = nil
+  return a, b
+end
+
 local function lay_ports()
   local laid, left = 0, 0
   for _, def in ipairs(C.TOWNS) do
     local town = storage.towns[def.id]
     if town.position then
-      local surf, pos = game.surfaces[town.surface_index], town.position
-      local a, b = St.add_ports(surf, pos, W.clockwise(), function(areas) return port_ground_taken(surf, town, areas) end,
-        function(areas) clear_port_ground(surf, areas) end)
-      town.ports = St.ports(surf, pos)
-      town.ends = nil
+      local a, b = lay_town_ports(town)
       laid, left = laid + a, left + b
     end
   end
@@ -544,32 +560,37 @@ function W.turn_stations(hand)
   return true
 end
 
--- Companies whose track would jam a town's station, by town.
-function W.find_jams()
-  local out = {}
-  for id, town in pairs(storage.towns) do
-    if town.position then
-      local surf = game.surfaces[town.surface_index]
-      -- The station's rail ends are looked up once and kept: town track is never taken up, and
-      -- when ports are added the list is made again.
-      local ends = town.ends
-      if ends then
-        for _, list in pairs(ends) do
-          for _, rail in pairs(list) do
-            if not rail.valid then ends = nil break end
-          end
-          if not ends then break end
-        end
+-- Companies whose track would jam this town's station, as a set of force indexes, or nil.
+function W.find_jams_at(id)
+  local town = storage.towns[id]
+  if not (town and town.position) then return nil end
+  local surf = game.surfaces[town.surface_index]
+  -- The station's rail ends are looked up once and kept: town track is never taken up, and
+  -- when ports are added the list is made again.
+  local ends = town.ends
+  if ends then
+    for _, list in pairs(ends) do
+      for _, rail in pairs(list) do
+        if not rail.valid then ends = nil break end
       end
-      if not ends then
-        local outs, ins = St.ends(surf, town.position, W.clockwise())
-        ends = {outs = outs, ins = ins}
-        town.ends = ends
-      end
-      local forces = St.find_jams(surf, ends.outs, ends.ins)
-      if next(forces) then out[id] = forces end
+      if not ends then break end
     end
   end
+  if not ends then
+    local outs, ins = St.ends(surf, town.position, W.clockwise())
+    ends = {outs = outs, ins = ins}
+    town.ends = ends
+  end
+  local forces = St.find_jams(surf, ends.outs, ends.ins)
+  if next(forces) then return forces end
+  return nil
+end
+
+-- The same for every town at once, by town (for the tests: the game looks at one town a tick,
+-- control.lua).
+function W.find_jams()
+  local out = {}
+  for id in pairs(storage.towns) do out[id] = W.find_jams_at(id) end
   return out
 end
 
@@ -634,7 +655,7 @@ local function parcel_site(def)
     end
     -- Being moved off another parcel must not put it across a town's station or waiting bays.
     for _, town in pairs(storage.towns) do
-      if St.touches(town.position, pos, h, 6) then
+      if town.position and St.touches(town.position, pos, h, 6) then
         pos = {x = pos.x + ((pos.x >= town.position.x) and 6 or -6), y = pos.y}
         moved = true
       end
@@ -872,25 +893,95 @@ function W.on_chunk_generated(e)
   if e.surface.index == 1 then shape_chunk(e.surface, e.position.x, e.position.y) end
 end
 
+local function tag_town(force, def)
+  local town = storage.towns[def.id]
+  local p, r = town.position, St.reach() + 4
+  force.chart(town.surface_index, {{p.x - r, p.y - r}, {p.x + r, p.y + r}})
+  storage.pending_tags[#storage.pending_tags + 1] = {
+    force_index = force.index, surface_index = town.surface_index, position = p,
+    text = def.name .. " (" .. def.kind_label .. ")", icon = def.bank and C.GOLD_BAR or "gr-trading-post",
+  }
+end
+
 -- Reveal the towns and parcels on a force's map and queue a map tag for each.
 function W.reveal_map(force)
   if storage.charted_forces[force.index] then return end
   storage.charted_forces[force.index] = true
   for _, def in ipairs(C.TOWNS) do
-    local town = storage.towns[def.id]
-    if town.position then
-      local p, r = town.position, St.reach() + 4
-      force.chart(town.surface_index, {{p.x - r, p.y - r}, {p.x + r, p.y + r}})
-      storage.pending_tags[#storage.pending_tags + 1] = {
-        force_index = force.index, surface_index = town.surface_index, position = p,
-        text = def.name .. " (" .. def.kind_label .. ")", icon = def.bank and C.GOLD_BAR or "gr-trading-post",
-      }
-    end
+    if storage.towns[def.id].position then tag_town(force, def) end
   end
   for _, def in ipairs(C.PARCELS) do
     local p = storage.parcels[def.id]
     if p and not p.open then tag_parcel(force, def) end
   end
+end
+
+-- Towns added by a later version of the mod ----------------------------------------------------
+-- A game already running has the new town's prices and treasury (scripts/economy.lua) but not
+-- the town. It is built as it would have been at the start of the game, with its station turned
+-- the way the game's other stations run, a name board for every company and a tag on every
+-- company's map. Only where nothing a company has built stands and no claim or parcel lies:
+-- building a town clears the ground it stands on.
+
+-- Why a new town can't be built here yet, or nil if it can.
+local function town_ground_taken(surf, pos)
+  for _, c in ipairs(storage.claims) do
+    if St.touches(pos, c.centre, c.half, 2) then return "claim" end
+  end
+  for _, p in pairs(storage.parcels) do
+    if not p.open and St.touches(pos, p.centre, p.half, 2) then return "parcel" end
+  end
+  local t = math.ceil(C.TOWN_HALF) + 1
+  local areas = {{{pos.x - t, pos.y - t}, {pos.x + t, pos.y + t}}}
+  for _, area in ipairs(St.bay_areas(pos)) do areas[#areas + 1] = area end
+  for _, area in ipairs(areas) do
+    for _, e in pairs(surf.find_entities_filtered{area = area}) do
+      if e.force.name == "neutral" then
+        if OF_A_TOWN[e.type] then return "town" end   -- another town's track or buildings
+      elseif not NATURAL[e.type] then
+        return "built"
+      end
+    end
+  end
+  return nil
+end
+
+-- Returns the ids of the towns built, and of those that wait for their ground to be cleared.
+-- (Those are tried again whenever the mod or the game's other mods change.)
+function W.add_missing_towns()
+  local surf = game.surfaces[1]
+  local added, waiting = {}, {}
+  for _, def in ipairs(C.TOWNS) do
+    local town = storage.towns[def.id]
+    if town and not town.position then
+      local pos = town_site(def)
+      generate(surf, pos, St.reach())
+      if town_ground_taken(surf, pos) then
+        waiting[#waiting + 1] = def.id
+      else
+        build_town(surf, def)
+        lay_town_ports(town)
+        -- Nobody is left standing inside a wall.
+        local reach = C.STATION.half - 1
+        for _, c in pairs(surf.find_entities_filtered{type = "character", area = {{pos.x - reach, pos.y - reach}, {pos.x + reach, pos.y + reach}}}) do
+          local free = surf.find_non_colliding_position(c.name, c.position, 12, 0.25)
+          if free then c.teleport(free) end
+        end
+        for index in pairs(storage.companies or {}) do
+          local force = game.forces[index]
+          if force then W.add_company_stops(force) end
+        end
+        for fi in pairs(storage.charted_forces) do
+          local force = game.forces[fi]
+          if force and force.valid then tag_town(force, def) end
+        end
+        added[#added + 1] = def.id
+      end
+    end
+  end
+  -- Track has been laid: what was remembered about the trains standing near it is stale.
+  if #added > 0 then storage.rail_epoch = (storage.rail_epoch or 0) + 1 end
+  return added, waiting
 end
 
 -- A tag can only be placed once its chunk has been charted, which takes a moment.
