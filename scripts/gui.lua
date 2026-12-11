@@ -47,9 +47,21 @@ local function seen_prices(player, key)
   return seen.items
 end
 
+-- How a store's prices for a good slide with its stock, as text: "" where they don't slide. The
+-- window shows the price of one, but a batch of ten or a hundred is priced one at a time along
+-- this curve, so an owner who sets a price sliding, or changes how far it slides, has changed
+-- what a batch costs even where the price of the first one is the same.
+local function slide_of(key, item)
+  local d = M.depot(key)
+  local p = d and d.prices[item]
+  if p and p.slide and p.want and p.want > 0 then return tostring(p.want) end
+  return ""
+end
+
 local function show_prices(player, key, item, ask, bid)
   local items = seen_prices(player, key)
   local s = items[item]
+  local slide = slide_of(key, item)
   if not s then
     s = {}
     items[item] = s
@@ -57,8 +69,9 @@ local function show_prices(player, key, item, ask, bid)
     -- Worse for the visitor than what was showing, or a price where there was none.
     if ask and (not s.ask or ask > s.ask + 0.005) then s.ask_tick = game.tick end
     if bid and (not s.bid or bid < s.bid - 0.005) then s.bid_tick = game.tick end
+    if s.slide and s.slide ~= slide then s.slide_tick = game.tick end
   end
-  s.ask, s.bid = ask, bid
+  s.ask, s.bid, s.slide = ask, bid, slide
 end
 
 -- A number typed into a field, or nil. Anything that isn't a sensible amount counts as nothing.
@@ -1341,6 +1354,10 @@ function G.hand_trade(player, tags)
       local shown, since
       if seen and buying then shown, since = seen.ask, seen.ask_tick elseif seen then shown, since = seen.bid, seen.bid_tick end
       local worse = not shown or (buying and now > shown + 0.005) or (not buying and now < shown - 0.005)
+      -- A batch is priced one at a time as the price slides: it waits, as a worse price does,
+      -- when the way the price slides is not the way it slid when the window showed it.
+      if tags.n ~= 1 and seen and (seen.slide ~= slide_of(key, item)
+        or (seen.slide_tick and game.tick - seen.slide_tick < C.DEPOT.settle)) then worse = true end
       if worse or (since and game.tick - since < C.DEPOT.settle) then
         G.refresh_market(key)
         complain(player, "price-changed")

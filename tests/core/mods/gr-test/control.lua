@@ -385,17 +385,23 @@ local function land_checks()
     and call("get_account", a).deeds == 250 and call("get_account", b).deeds == 400 and drill.force.index == b
     and call("can_build", b, cop.centre, "stone-furnace", "furnace") == true and call("can_build", a, cop.centre, "stone-furnace", "furnace") == false)
   drill.destroy()
-  check("the land office takes a deed back at half price", call("sell_parcel", b, "copperopolis") == true and call("get_balance", b) == 600 and call("get_account", b).deeds == 0)
+  -- Bob stands on the land he is handing back: a person is not a building
+  local bob = surf.create_entity{name = "character", position = {cop.centre.x + 4, cop.centre.y + 4}, force = game.forces[b]}
+  check("the land office takes a deed back at half price, its owner standing on it", bob ~= nil and call("sell_parcel", b, "copperopolis") == true
+    and call("get_balance", b) == 600 and call("get_account", b).deeds == 0)
+  if bob and bob.valid then bob.destroy() end
   check("a handed-back parcel is for sale again", call("can_build", b, cop.centre, "stone-furnace", "furnace") == false and call("buy_parcel", a, "copperopolis") == true)
   -- mined out and cleared: back to open range
   for _, e in pairs(surf.find_entities_filtered{type = "resource", area = {{cop.centre.x - cop.half, cop.centre.y - cop.half}, {cop.centre.x + cop.half, cop.centre.y + cop.half}}}) do e.destroy() end
   local rail = surf.create_entity{name = "straight-rail", position = {odd(cop.centre.x), odd(cop.centre.y)}, direction = defines.direction.east, force = game.forces[a]}
   check("worked-out land is kept while anything stands on it", rail ~= nil and #call("check_abandoned") == 0 and call("zone", cop.centre) == "parcel")
   rail.destroy()
+  local alice = surf.create_entity{name = "character", position = {cop.centre.x + 4, cop.centre.y + 4}, force = game.forces[a]}
   local gone = call("check_abandoned")
+  if alice and alice.valid then alice.destroy() end
   local now
   for _, p in ipairs(call("get_parcels")) do if p.id == "copperopolis" then now = p end end
-  check("worked-out, cleared land returns to the open range", #gone == 1 and gone[1].parcel_id == "copperopolis" and call("zone", cop.centre) == "range"
+  check("worked-out, cleared land returns to the open range, though its owner stands on it", alice ~= nil and #gone == 1 and gone[1].parcel_id == "copperopolis" and call("zone", cop.centre) == "range"
     and now.open == true and now.owner == nil and call("get_account", a).deeds == 250)
   check("open land can't be bought again, and track may cross it", call("buy_parcel", b, "copperopolis") == false and call("can_build", b, cop.centre, "straight-rail", "straight-rail") == true)
   reset_balance(a, 0); reset_balance(b, 0)
@@ -1156,6 +1162,27 @@ local function train_rule_checks()
     #engine.train.carriages .. " and " .. #theirs.train.carriages .. " cars; schedule " .. (sched and sched.records[1] and tostring(sched.records[1].station) or "none"))
   theirs.destroy(); link.destroy()
 
+  -- The same with Alice's engine in a train group that one more of her engines is in: the
+  -- group's schedule is not rewritten with Bob's, and Bob's train keeps his and no group
+  engine.train.group = "GR Test Alice Line"
+  -- (written again, so that the mod hears of the change and the group is in its record)
+  engine.train.schedule = {current = 1, records = {{station = "Rule Nowhere", wait_conditions = {{type = "time", ticks = 120}}}}}
+  local other = surf.create_entity{name = "locomotive", position = {90, y}, direction = east, force = a}
+  other.train.group = "GR Test Alice Line"
+  theirs = surf.create_entity{name = "locomotive", position = {46, y}, direction = east, force = b}
+  theirs.train.schedule = {current = 1, records = {{station = "Toll East", wait_conditions = {{type = "time", ticks = 120}}}}}
+  link = surf.create_entity{name = "cargo-wagon", position = {53, y}, direction = east, force = b}
+  local function stop_of(tr) local s = tr.schedule; return s and s.records[1] and tostring(s.records[1].station) or "none" end
+  local mine, ours, his = stop_of(engine.train), stop_of(other.train), stop_of(theirs.train)
+  check("a rival coupled on to a train of a group rewrites neither the group's schedule nor his own",
+    #engine.train.carriages == 1 and engine.train.group == "GR Test Alice Line" and other.train.group == "GR Test Alice Line"
+    and mine == "Rule Nowhere" and ours == "Rule Nowhere" and his == "Toll East" and theirs.train.group == "",
+    "Alice's engine " .. mine .. ", her other engine " .. ours .. ", Bob's " .. his .. " in group '" .. tostring(theirs.train.group) .. "'")
+  theirs.destroy(); link.destroy(); other.destroy()
+  engine.train.group = ""
+  engine.train.schedule = {current = 1, records = {{station = "Rule Nowhere", wait_conditions = {{type = "time", ticks = 120}}}}}
+  engine.train.manual_mode = false
+
   -- Alice sets a car of her own down where it isn't allowed, and gets it back the same tick
   local own = surf.create_entity{name = "cargo-wagon", position = {53, y}, direction = east, force = a}
   local coupled = #engine.train.carriages == 2 and engine.train.manual_mode == true
@@ -1319,6 +1346,29 @@ local function train_rule_checks()
   check("an older game's towns are rebuilt to the new plans", rebuilt == 28 and laid == 9 and left == 0 and not old_stop.valid and after == before
     and surf.count_entities_filtered{name = "gr-name-board", force = a} == 28 and call("refit_towns") == 0,
     tostring(rebuilt) .. " towns, " .. tostring(laid) .. " -> " .. tostring(left) .. " loose rails, " .. tostring(before) .. " -> " .. tostring(after) .. " buildings")
+
+  -- a town that a later version of the mod adds to a game already running
+  local hl = call("get_town", "helena").position
+  local hsq = {{hl.x - 21, hl.y - 21}, {hl.x + 21, hl.y + 21}}
+  local houses = surf.count_entities_filtered{type = "simple-entity-with-owner", force = "neutral", area = hsq}
+  call("forget_town", "helena")
+  local forgotten = call("get_town", "helena").position == nil and surf.count_entities_filtered{name = "gr-trading-post", area = hsq} == 0
+  local got = call("add_missing_towns")
+  local hn = call("get_town", "helena")
+  local boards = surf.count_entities_filtered{name = "gr-name-board", force = a, area = hsq}
+  check("a town added by a new version is built in a running game", forgotten and #got.added == 1 and got.added[1] == "helena" and #got.waiting == 0
+    and hn.position ~= nil and hn.position.x == hl.x and hn.position.y == hl.y and station_ways("helena") == nil and boards == 1
+    and surf.count_entities_filtered{name = "gr-trading-post", area = hsq} == 1
+    and surf.count_entities_filtered{type = "simple-entity-with-owner", force = "neutral", area = hsq} == houses
+    and #call("add_missing_towns").added == 0,
+    #got.added .. " added, " .. #got.waiting .. " waiting, " .. tostring(boards) .. " boards, " .. tostring(station_ways("helena")))
+  call("forget_town", "helena")
+  local squatter = surf.create_entity{name = "straight-rail", position = {odd(hl.x) + 8, odd(hl.y) + 8}, direction = east, force = a}
+  got = call("add_missing_towns")
+  check("but not on top of what a company has built", squatter ~= nil and #got.added == 0 and #got.waiting == 1 and call("get_town", "helena").position == nil)
+  if squatter then squatter.destroy() end
+  got = call("add_missing_towns")
+  check("and is built once the ground is clear", #got.added == 1 and call("get_town", "helena").position ~= nil and station_ways("helena") == nil)
 
   local stop = surf.create_entity{name = "train-stop", position = {41, y + 2}, direction = east, force = a}
   stop.backer_name = "Toll East"   -- Dave's
@@ -1928,6 +1978,24 @@ local function scenery_setup()
   -- (one more than before: the track alongside now carries the pole of the rail that was taken up)
   check("the map setting takes the telegraph down and puts it up again", off == 0 and before > 10 and back == before + 1 and unwired == 0,
     tostring(before) .. ", " .. tostring(off) .. ", " .. tostring(back) .. "; " .. tostring(unwired) .. " unwired")
+  -- the telegraph is the map's own: none beside track on another surface (a planet of the expansion)
+  local elsewhere = game.create_surface("gr-test-elsewhere")
+  elsewhere.request_to_generate_chunks({bx, by}, 2)
+  elsewhere.force_generate_chunk_requests()
+  local ground = {}
+  for x = bx - 4, bx + 4 do
+    for y = by - 4, by + 40 do ground[#ground + 1] = {name = "grass-1", position = {x, y}} end
+  end
+  elsewhere.set_tiles(ground)
+  for _, e in pairs(elsewhere.find_entities_filtered{area = {{bx - 4, by - 4}, {bx + 4, by + 40}}}) do e.destroy() end
+  local laid_there = 0
+  for k = 0, 17 do
+    local r = elsewhere.create_entity{name = "straight-rail", position = {bx, by + 2 * k}, direction = defines.direction.north, force = alice, raise_built = true}
+    if r and r.valid then laid_there = laid_there + 1 end
+  end
+  check("the telegraph follows track on the map's own surface only", laid_there == 18 and elsewhere.count_entities_filtered{name = POLES} == 0,
+    tostring(laid_there) .. " rails, " .. tostring(elsewhere.count_entities_filtered{name = POLES}) .. " poles")
+  game.delete_surface(elsewhere)
 
   -- the towns after dark
   local dim, crowded = {}, 0

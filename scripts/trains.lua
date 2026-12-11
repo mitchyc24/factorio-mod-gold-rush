@@ -68,6 +68,11 @@ local function put_back(train, was)
   if was.group and was.group ~= "" then
     if train.group ~= was.group then train.group = was.group end
   else
+    -- The trains of a group share one schedule, and a train made by coupling, or a piece
+    -- parted from it, can be left in a group that was not its own: a rival's, or another of
+    -- its company's. Writing its schedule then would rewrite every train of that group's. So
+    -- it leaves the group first, and the schedule written is its own.
+    if train.group and train.group ~= "" then train.group = "" end
     train.schedule = was.schedule
   end
   if was.auto and train.manual_mode and has_engine(train) then train.manual_mode = false end

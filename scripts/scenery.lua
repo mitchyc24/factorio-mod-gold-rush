@@ -244,6 +244,9 @@ end
 -- Give a newly laid rail its pole, if it is due one and there is room.
 function Sc.rail_built(rail)
   if not (rail and rail.valid and rail.type == "straight-rail") then return nil end
+  -- The telegraph belongs to the map of North America, the mod's own surface (scripts/world.lua
+  -- shapes surface 1 alone). A planet or a space platform of the expansion has none.
+  if rail.surface_index ~= 1 then return nil end
   if not poles_on() or not (storage.companies and storage.companies[rail.force.index]) then return nil end
   local st = state()
   if st.poles[rail.unit_number] then return nil end
@@ -372,6 +375,19 @@ function Sc.upgrade()
     st.strung = true
     poles = Sc.string_all()
   end
+  if not st.home_only then
+    -- An older version strung poles beside track on any surface: they are taken down from all
+    -- but the map's own, and forgotten.
+    st.home_only = true
+    for _, surf in pairs(game.surfaces) do
+      if surf.index ~= 1 then
+        for _, pole in pairs(surf.find_entities_filtered{name = POLES}) do pole.destroy() end
+      end
+    end
+    for unit, pole in pairs(st.poles) do
+      if not pole.valid then st.poles[unit] = nil end
+    end
+  end
   if not st.lit then
     st.lit = true
     for _, town in pairs(storage.towns or {}) do
@@ -384,7 +400,7 @@ end
 -- `new`: a game begun with this version has nothing to catch up on.
 function Sc.init(new)
   local st = state()
-  if new then st.caught_up, st.strung, st.lit = true, true, true end
+  if new then st.caught_up, st.strung, st.lit, st.home_only = true, true, true, true end
 end
 
 Sc.POLES, Sc.PROPS, Sc.DECOR, Sc.GROUND = POLES, PROPS, DECOR, GROUND

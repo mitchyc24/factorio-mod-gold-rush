@@ -395,9 +395,29 @@ return function(m)
       Depot.set_price(td, "coal", "want", nil); Depot.set_price(td, "coal", "slide", nil)
       G.refresh_player(player)
       seen().ask_tick = nil
-      return ok and far and unseen and fresh and waited and better and level and slid and own,
+      -- the owner sets the price sliding, which leaves the price of one as it was but not what
+      -- ten cost: no batch until that has been on show a while, though one can be bought
+      local b0, c0 = E.balance(fi), theirs.get_item_count("coal")
+      Depot.set_price(td, "coal", "want", c0); Depot.set_price(td, "coal", "slide", true)
+      m = #Mock.used.flying
+      buy(10)
+      local batch_unseen = Mock.used.flying[m + 1] == "gold-rush.price-changed" and E.balance(fi) == b0
+      G.refresh_player(player)
+      buy(10)
+      local batch_fresh = Mock.used.flying[m + 2] == "gold-rush.price-changed" and E.balance(fi) == b0 and st.rows["coal"].ask.caption == "$2.00"
+      buy(1)
+      local one = theirs.get_item_count("coal") == c0 - 1 and math.abs(b0 - E.balance(fi) - 2) < 0.006
+      seen().slide_tick = game.tick - C.DEPOT.settle
+      local b1 = E.balance(fi)
+      buy(10)
+      local batch = theirs.get_item_count("coal") == c0 - 11 and b1 - E.balance(fi) > 20
+      Depot.set_price(td, "coal", "want", nil); Depot.set_price(td, "coal", "slide", nil)
+      G.refresh_player(player)
+      seen().ask_tick = nil; seen().slide_tick = nil
+      return ok and far and unseen and fresh and waited and better and level and slid and own and batch_unseen and batch_fresh and one and batch,
         "shown " .. tostring(ok) .. ", out of reach " .. tostring(far) .. ", unseen " .. tostring(unseen) .. ", fresh " .. tostring(fresh)
         .. ", waited " .. tostring(waited) .. ", better " .. tostring(better) .. ", level " .. tostring(level) .. ", slid " .. tostring(slid) .. ", own " .. tostring(own)
+        .. ", batch unseen " .. tostring(batch_unseen) .. ", batch fresh " .. tostring(batch_fresh) .. ", one " .. tostring(one) .. ", batch " .. tostring(batch)
     end)
 
     test("windows: the store window follows the owner's price list", function()

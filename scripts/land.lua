@@ -166,6 +166,15 @@ local function buildings(p, force_index)
   return surf.find_entities_filtered{area = parcel_area(p), force = game.forces[force_index]}
 end
 
+-- Has the company anything standing on a parcel? Its people don't count: a player standing on
+-- their own land to hand it back, or wandering over it, has built nothing there.
+local function built_on(p, force_index)
+  local surf = game.surfaces[p.surface_index]
+  local area, force = parcel_area(p), game.forces[force_index]
+  return surf.count_entities_filtered{area = area, force = force}
+    > surf.count_entities_filtered{area = area, force = force, type = "character"}
+end
+
 function Land.tax(def) return E.round2(def.price * C.DEED.tax_rate) end
 function Land.sell_back_price(def) return E.round2(def.price * C.DEED.sell_back) end
 
@@ -212,7 +221,7 @@ end
 function Land.sell_parcel(force_index, parcel_id)
   local p, def = storage.parcels[parcel_id], C.PARCEL_BY_ID[parcel_id]
   if not p or p.open or p.owner ~= force_index then return false, "not-yours" end
-  if #buildings(p, force_index) > 0 then return false, "clear-first" end
+  if built_on(p, force_index) then return false, "clear-first" end
   local a = E.account(force_index)
   a.deeds = math.max(0, a.deeds - def.price)
   E.credit(force_index, Land.sell_back_price(def))
@@ -259,7 +268,7 @@ function Land.check_abandoned()
       local surf = game.surfaces[p.surface_index]
       local area = parcel_area(p)
       if surf.count_entities_filtered{area = area, type = (def.kind == "timber") and "tree" or "resource", limit = 1} == 0
-        and surf.count_entities_filtered{area = area, force = game.forces[p.owner], limit = 1} == 0 then
+        and not built_on(p, p.owner) then
         local owner = p.owner
         local a = E.account(owner)
         a.deeds = math.max(0, a.deeds - def.price)
