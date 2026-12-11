@@ -376,6 +376,8 @@ def gather():
                   "gold_mining_time": gold["mining_time"], "gold_per_minute": drill["mining_speed"] / gold["mining_time"] * 60},
         "names": {k: item_name(k) for k in sorted(set(C["GOODS_ORDER"]) | set(C["START_ITEMS"]) | {"gr-gold-ore", "gr-gold-bar", "stone", "water"})},
         "water_tower": raw["storage-tank"]["gr-water-tower"]["fluid_box"]["volume"],
+        "conveyor": {"per_second": raw["transport-belt"]["transport-belt"]["speed"] * 480, "price": C["GOODS"]["transport-belt"],
+                     "sold_in": sellers("transport-belt")},
         "depot_slots": raw["container"]["gr-depot"]["inventory_size"],
         "coal_mj": coal_j / 1e6, "sources": read_sources(),
     }

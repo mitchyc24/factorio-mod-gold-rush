@@ -315,3 +315,22 @@ Implemented since your first test (for reference):
         after a tower is built next to it starts filling at once;
       - a train left on a rival's track is still charged after 30 seconds.
     - tests/perf/run.sh times that test game again, for comparing builds.
+
+
+    VERSION 0.8.0 — conveyor belts (Dec 11)
+    - New: the conveyor belt. $3 a length in boomtowns and ports, or four from a smithy for one
+      iron plate and one lumber. Only on your own claim and parcels. Half the base belt's speed.
+    - Checked without a window: it loads with and without Space Age, the land rule, the speed,
+      the price, the smithy recipe, that it carries ore to an inserter, and that a rival's
+      inserter takes nothing off it.
+    - Please check, since I can't see a window:
+      - the pictures: a straight run each way, all four bends both ways round, and the drum
+        and sill where a run starts and where it stops (the end piece sits on the tile after
+        the last one). art/make_belts.py look DIR shows what I expect it to look like;
+      - the canvas moves the way the goods go, at the goods' pace, with no jump as it repeats;
+      - ore riding on it sits on the canvas, not on the timbers;
+      - the icon in the trading post and in your pockets;
+      - with a second player: one picking goods up off the other's conveyor (F) should get
+        "Those goods are another company's" and see them put back. I could only test the rule
+        itself, not the key press;
+      - it still makes the base game's belt hum. Say if that should be another sound, or none.

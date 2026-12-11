@@ -183,6 +183,30 @@ script.on_event(defines.events.on_player_mined_entity, function(e)
   end
   mined(e)
 end)
+-- Goods picked up off another company's land or conveyor are put back: out of the pockets of
+-- whoever took them and on to the ground where they stand, or the conveyor beside them. `taker`
+-- is a player or a character. Returns how many were put back.
+local function guard_goods(taker, stack)
+  if not (taker and taker.valid and stack and stack.name) then return 0 end
+  if not Land.goods_kept_from(taker.force.index, taker.surface, taker.position) then return 0 end
+  local taken = taker.remove_item(stack)
+  if taken > 0 then
+    taker.surface.spill_item_stack{position = taker.position, stack = {name = stack.name, count = taken, quality = stack.quality}}
+  end
+  return taken
+end
+script.on_event(defines.events.on_picked_up_item, function(e)
+  local player = game.get_player(e.player_index)
+  if player and guard_goods(player, e.item_stack) > 0 then
+    -- told once every two seconds: someone holding the key down picks up many times a second
+    local told = storage.goods_told or {}
+    storage.goods_told = told
+    if (told[e.player_index] or -120) + 120 <= e.tick then
+      told[e.player_index] = e.tick
+      player.create_local_flying_text{text = {"gold-rush.not-your-goods"}, position = player.position}
+    end
+  end
+end)
 script.on_event(defines.events.on_robot_mined_entity, mined)
 script.on_event(defines.events.on_entity_died, removed)
 script.on_event(defines.events.script_raised_destroy, removed)
@@ -682,6 +706,8 @@ remote.add_interface("GoldRush", {
   update_camps = function() I.update() end,
   camp_timber = function(entity) return I.timber(entity) end,
   guard_timber = function(force_index, tree, buffer) return guard_timber(force_index, tree, buffer) end,
+  guard_goods = function(taker, stack) return guard_goods(taker, stack) end,
+  goods_kept_from = function(force_index, position) return Land.goods_kept_from(force_index, game.surfaces[1], position) end,
   holding_at = function(position) return Land.holding_at(position) end,
   add_missing_parcels = function() return W.add_missing_parcels() end,
   forget_parcel = function(parcel_id) storage.parcels[parcel_id] = nil end,   -- for testing a save from an older version

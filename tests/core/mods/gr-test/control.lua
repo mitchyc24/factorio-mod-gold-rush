@@ -210,7 +210,7 @@ local function company_checks()
   local enabled = {}
   for name, r in pairs(game.forces[a].recipes) do if r.enabled then enabled[#enabled + 1] = name end end
   table.sort(enabled)
-  check("only smelting and a company's own works can make anything", table.concat(enabled, ",") == "copper-plate,gr-felling,gr-gold-bar,gr-lumber,gr-rail,gr-tools,iron-plate", table.concat(enabled, ","))
+  check("only smelting and a company's own works can make anything", table.concat(enabled, ",") == "copper-plate,gr-conveyor,gr-felling,gr-gold-bar,gr-lumber,gr-rail,gr-tools,iron-plate", table.concat(enabled, ","))
   local by_hand = prototypes.entity["character"].crafting_categories
   check("and nothing but smelting recipes are in reach of a pair of hands", not (by_hand["gr-felling"] or by_hand["gr-sawing"] or by_hand["gr-smithing"]))
 end
@@ -351,6 +351,45 @@ local function land_checks()
   check("a furnace placed on the open range is removed", stayed == false and not furnace.valid)
   local chest = surf.create_entity{name = "wooden-chest", position = {5.5, 5.5}, force = game.forces[a]}
   check("a chest placed on your own claim stays", chest ~= nil and call("check_built", chest) == true and chest.valid)
+
+  -- the conveyor: on your own land and nowhere else
+  local belt = prototypes.entity["transport-belt"]
+  check("the conveyor carries 7.5 things a second, half the base game's belt, and there is nothing to upgrade it to",
+    near(belt.belt_speed * 480, 7.5) and belt.next_upgrade == nil and prototypes.item["transport-belt"].place_result.name == "transport-belt", f(belt.belt_speed * 480))
+  local function conveyor(fi, pos) return call("can_build", fi, pos, "transport-belt", "transport-belt") end
+  check("a conveyor is allowed on your own claim and your own parcel", conveyor(a, {x = 5, y = 5}) == true and conveyor(a, parcel.centre) == true)
+  check("and not on the open range, in town, or on anyone else's land", conveyor(a, RANGE) == false and conveyor(a, {x = t.position.x + 3, y = t.position.y + 3}) == false
+    and conveyor(b, {x = 5, y = 5}) == false and conveyor(b, parcel.centre) == false)
+  local stray = surf.create_entity{name = "transport-belt", position = {RANGE.x + 0.5, RANGE.y + 2.5}, force = game.forces[a]}
+  check("a conveyor set down on the open range is removed", stray ~= nil and call("check_built", stray) == false and not stray.valid)
+  local made = {}
+  for i = 0, 3 do
+    made[#made + 1] = surf.create_entity{name = "transport-belt", position = {12.5 + i, -14.5}, direction = defines.direction.east, force = game.forces[a]}
+  end
+  check("a conveyor set down on your own claim stays", #made == 4 and call("check_built", made[1]) == true and made[1].valid)
+  -- what lies on a company's land or rides on its conveyors is the company's
+  check("goods on a claim are kept from a rival standing on it, and not from its holder",
+    call("goods_kept_from", b, {x = 5, y = 5}) == true and call("goods_kept_from", a, {x = 5, y = 5}) == false)
+  check("goods on the open range are anybody's", call("goods_kept_from", b, RANGE) == false and call("goods_kept_from", a, RANGE) == false)
+  local edge = {x = parcel.centre.x + parcel.half - 0.5, y = parcel.centre.y + 0.5}
+  made[#made + 1] = surf.create_entity{name = "transport-belt", position = edge, force = game.forces[a]}
+  check("a rival standing just off a parcel is in reach of the conveyor at its edge, and four tiles off is not",
+    call("goods_kept_from", b, {x = edge.x + 1.6, y = edge.y}) == true and call("goods_kept_from", b, {x = edge.x + 4.5, y = edge.y}) == false
+    and call("goods_kept_from", a, {x = edge.x + 1.6, y = edge.y}) == false)
+  local thief = surf.create_entity{name = "character", position = {13.5, -13.5}, force = game.forces[b]}
+  local owner = surf.create_entity{name = "character", position = {15.5, -13.5}, force = game.forces[a]}
+  thief.insert{name = "gr-gold-ore", count = 5}; owner.insert{name = "gr-gold-ore", count = 5}
+  local back, kept = call("guard_goods", thief, {name = "gr-gold-ore", count = 3}), call("guard_goods", owner, {name = "gr-gold-ore", count = 3})
+  local lying = 0
+  for _, e in pairs(surf.find_entities_filtered{type = "item-entity", position = {13.5, -13.5}, radius = 6}) do
+    if e.stack.name == "gr-gold-ore" then lying = lying + e.stack.count; e.destroy() end
+  end
+  for i = 1, 4 do lying = lying + made[i].get_item_count("gr-gold-ore") end
+  check("gold a rival picks up beside a company's conveyor is put back, and the company's own people keep what they pick up",
+    back == 3 and thief.get_item_count("gr-gold-ore") == 2 and kept == 0 and owner.get_item_count("gr-gold-ore") == 5 and lying == 3,
+    tostring(back) .. " put back, " .. tostring(lying) .. " lying there")
+  thief.destroy(); owner.destroy()
+  for _, e in ipairs(made) do e.destroy() end
   reset_balance(a, 0); reset_balance(b, 0)
 
   -- holding, selling and leaving land
@@ -619,9 +658,13 @@ local function industry_setup()
   local fixed = mill.get_recipe() and mill.get_recipe().name
   forge.set_recipe("gr-rail")
   local rails_ok = forge.get_recipe() and forge.get_recipe().name == "gr-rail"
+  forge.set_recipe("gr-conveyor")
+  local belts_ok = forge.get_recipe() and forge.get_recipe().name == "gr-conveyor" and forge.get_recipe().products[1].name == "transport-belt"
+    and forge.get_recipe().products[1].amount == 4
   forge.set_recipe("gr-tools")
   forge.insert{name = "coal", count = 5}; forge.insert{name = "iron-plate", count = 4}; forge.insert{name = "gr-lumber", count = 2}
-  check("a camp takes tools, a sawmill saws, and a smithy can be set to tools or rails", fed == 1 and fixed == "gr-lumber" and rails_ok and forge.get_recipe().name == "gr-tools",
+  check("a camp takes tools, a sawmill saws, and a smithy can be set to tools, rails or conveyor belts", fed == 1 and fixed == "gr-lumber" and rails_ok and belts_ok
+    and forge.get_recipe().name == "gr-tools",
     fed .. " tools taken, sawmill makes " .. tostring(fixed))
   local camp_fuel, engine_fuel = prototypes.entity["gr-logging-camp"].burner_prototype.fuel_categories, prototypes.entity["locomotive"].burner_prototype.fuel_categories
   check("tools are no use in a firebox, nor coal in a camp", camp_fuel["gr-tools"] == true and not camp_fuel["chemical"] and not engine_fuel["gr-tools"])
@@ -630,6 +673,57 @@ local function industry_setup()
   local bare = surf.create_entity{name = "gr-logging-camp", position = {cal.centre.x, cal.centre.y}, force = fb, raise_built = true}
   bare.insert{name = "gr-tools", count = 1}
   storage.works = {camp = camp, unfed = unfed, mill = mill, forge = forge, bare = bare, tick = game.tick}
+end
+
+-- A conveyor at work, out on the range where nothing else is (set down by the test, which no
+-- rule stops). Ore put on at one end is carried along and taken off by the company's inserter.
+-- A second run ends beside a rival's inserter, as it could where two parcels touch.
+local function conveyor_setup()
+  local surf = game.surfaces[1]
+  local x, y = RANGE.x + 30.5, RANGE.y + 30.5
+  for _, e in pairs(surf.find_entities_filtered{area = {{x - 3, y - 3}, {x + 9, y + 12}}, type = {"tree", "simple-entity", "cliff"}}) do e.destroy() end
+  local function run_to(y0, taker)
+    local fa = game.forces[storage.a]
+    local run = {}
+    for i = 0, 5 do run[#run + 1] = surf.create_entity{name = "transport-belt", position = {x + i, y0}, direction = defines.direction.east, force = fa} end
+    local arm
+    for _, dir in ipairs({defines.direction.north, defines.direction.south}) do
+      arm = surf.create_entity{name = "burner-inserter", position = {x + 5, y0 + 1}, direction = dir, force = taker}
+      if arm and arm.pickup_position.y < arm.position.y then break end
+      if arm then arm.destroy(); arm = nil end
+    end
+    local box = arm and surf.create_entity{name = "wooden-chest", position = {x + 5, y0 + 2}, force = taker}
+    if arm then arm.get_fuel_inventory().insert{name = "coal", count = 2} end
+    local put = 0
+    for _, at in ipairs({0.1, 0.4, 0.7}) do
+      for lane = 1, 2 do
+        if run[1].get_transport_line(lane).insert_at(at, {name = "gr-gold-ore", count = 1}) then put = put + 1 end
+      end
+    end
+    return {run = run, arm = arm, box = box, put = put}
+  end
+  storage.conveyor = {own = run_to(y, game.forces[storage.a]), rival = run_to(y + 6, game.forces[storage.b])}
+end
+
+local function conveyor_checks()
+  local own, rival = storage.conveyor.own, storage.conveyor.rival
+  local function riding(c)
+    local n = 0
+    for _, e in ipairs(c.run) do n = n + e.get_item_count("gr-gold-ore") end
+    return n
+  end
+  local boxed = own.box and own.box.valid and own.box.get_item_count("gr-gold-ore") or -1
+  check("a conveyor carries ore along, and the company's inserter takes it off at the far end",
+    own.put == 6 and own.run[1].get_item_count("gr-gold-ore") == 0 and boxed == 6, tostring(own.put) .. " put on, " .. tostring(boxed) .. " in the crate")
+  local theirs = rival.box and rival.box.valid and rival.box.get_item_count("gr-gold-ore") or -1
+  local held = rival.arm and rival.arm.valid and rival.arm.held_stack.valid_for_read and rival.arm.held_stack.count or 0
+  check("a rival's inserter takes nothing off a company's conveyor", rival.put == 6 and theirs == 0 and held == 0 and riding(rival) == 6
+    and rival.run[6].get_item_count("gr-gold-ore") > 0, tostring(theirs) .. " in the rival's crate, " .. tostring(riding(rival)) .. " still riding")
+  for _, c in ipairs({own, rival}) do
+    for _, e in ipairs(c.run) do if e.valid then e.destroy() end end
+    if c.arm and c.arm.valid then c.arm.destroy() end
+    if c.box and c.box.valid then c.box.destroy() end
+  end
 end
 
 local function industry_checks()
@@ -2325,6 +2419,8 @@ script.on_event(defines.events.on_tick, function(e)
   if tick == 1300 then couple_setup(tick) end
   if tick == 1400 then scenery_setup() end
   if tick == 1700 then scenery_checks() end
+  if tick == 1750 then conveyor_setup() end
+  if tick == 2800 then conveyor_checks() end
   if storage.couple and not storage.couple.done then couple_test(tick) end
   if storage.works and tick == storage.works.tick + 3720 then industry_checks() end
   if tick == 400 then
