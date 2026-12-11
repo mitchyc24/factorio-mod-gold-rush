@@ -11,6 +11,8 @@ They need Python 3 with pycairo and Pillow; `make_sound.py` also needs ffmpeg, a
     as the building is drawn. Each building with lit windows gets a `-glow` picture of the
     windows alone, cut to the box around them, which the game draws unlit by the night, and its entry says where its smoke
     rises and where its light falls. The same goes for the buildings in `make_towns.py`.
+  - Shadows (`shadow_for`, `save_shadow`) are drawn full size, cut to the box around the shadow
+    and kept at half the size, for the game to draw at scale 1 (`half_size`).
 - `make_towns.py` — the towns. It draws 38 more buildings in the same style (hotels, shops,
   church, stable, depot, tents, and a landmark for each kind of town such as the mine head, the
   tipple and the iron works) and writes `graphics/towns.lua`. It also lays out every town:
@@ -26,8 +28,11 @@ They need Python 3 with pycairo and Pillow; `make_sound.py` also needs ffmpeg, a
   the American 4-4-0, `switcher`, `consolidation`, `mastodon`), the `tender`, the `boxcar`, the
   `ore-car` and the `express-car`.
   For each it writes the body, a paint mask, a shadow and an icon, and lists them in
-  `graphics/rolling-stock.lua`. With names it redraws only those. The shadow is drawn full size
-  and kept at half the size (one file), which the game draws at scale 1.
+  `graphics/rolling-stock.lua`. With names it redraws only those. The shadow and the paint mask
+  are drawn full size and kept at half the size (one file each), which the game draws at scale 1.
+  The mask only lays a colour over parts that are black in the body; over the body at the game's
+  zoom a half-size mask can't be told from a full one (checked at two and four times zoom: the
+  most any pixel differed was 58 of 255, on a few pixels at the edge of a window frame).
   - An engine is one call to `engine(...)` with its wheel arrangement, boiler, cab, smokestack
     and so on, so a new class is a few lines.
   - Colours made with `P(...)` or `paints(...)` are paint: black in the body sheet, white in the
@@ -38,7 +43,7 @@ They need Python 3 with pycairo and Pillow; `make_sound.py` also needs ffmpeg, a
   how far he leans), and the arms and legs bend themselves to reach. Writes the sheets
   `graphics/entity/baron-*.png` (body, paint mask and shadow for each), the icon and
   `graphics/character.lua`. `baron.py look DIR` writes review pictures only. Takes about half a
-  minute on all cores.
+  minute on all cores. The shadow sheets are kept at half the size and drawn at scale 1.
   - `standing`, `running`, `swinging` and `lying` are the poses; `figure` is the man; `ANIMS`
     lists frames, directions and speeds. The paint colours near the top are what the player's
     colour replaces.
@@ -60,6 +65,15 @@ They need Python 3 with pycairo and Pillow; `make_sound.py` also needs ffmpeg, a
   at each moment; the legs bend themselves to reach. Writes `graphics/entity/wildlife/` and
   `graphics/wildlife.lua`, which also gives the distance each animal covers in one picture, so
   that feet don't slide. About twenty seconds on all cores.
+- `make_signals.py [look DIR]` — the rail signals and the train stop, with `train3d.py`'s
+  renderer. The rail signal is a semaphore (timber mast, red blade with a white band: level for
+  red, 45 degrees up for yellow, straight up for green, and a picture with the lamp out for a
+  signal that shows nothing); the chain signal has the yellow fishtail blade, and blue holds it
+  at 45 degrees. Each is 16 ways (a row each) by its states, with the lit lamp as a glow layer
+  drawn on every side so that the colour always reads, and a half-size shadow. The train stop is
+  a plank halt beside the track (shelter, water barrel, mail crane, two lanterns) four ways, its
+  roof also in a white mask for the stop's colour. Writes `graphics/entity/signals/`, three icons
+  and `graphics/signals.lua`; `prototypes/signals.lua` uses them.
 - `make_rails.py [look DIR]` — the track. The base game keeps every piece of rail in a few big
   sheets, one per layer. This reads those sheets for the outline of each layer and nothing
   else, fills the outlines with its own roadbed, timber and iron, and works the lit and shaded

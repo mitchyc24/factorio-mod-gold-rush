@@ -389,6 +389,14 @@ map generator makes are not touched (wood is a trade good).
 - *The works.* The track, the burner mining drill (a churn drill under a timber derrick with a
   small upright boiler), the stone furnace (brick, with an arched mouth and a chimney) and the
   wooden chest (a strapped crate) are redrawn. What each does is unchanged.
+- *Signals and stops.* The rail signal is a semaphore: a timber mast whose red blade stands out
+  level for stop, raised halfway for caution and straight up for clear, with a lamp beside it
+  that shows the same colour, lit at night. The chain signal carries a distant signal's yellow
+  fishtail blade, and its fourth state (blue) holds the blade at caution with a blue lamp. The
+  train stop is a water-and-mail halt: a plank platform beside the track, an open shelter whose
+  roof takes the stop's colour, a water barrel, a mail crane and two lanterns (lit, or red). Every
+  rail signal and train stop in the game is drawn this way; what they do is unchanged. Signals on
+  elevated rails keep the base game's pictures.
 
 Two map settings switch the wildlife (with the hawks, tumbleweed and night sounds) and the
 telegraph poles off, for anyone who would rather not have them.
@@ -551,9 +559,15 @@ Per-force data and deterministic scripting are in place from step 1.
   material. The stops at the ends of a line are drawn from nothing.
   `make_art.py` and `make_towns.py` also write, for each building, a picture of its lit windows
   alone (the game draws it unlit by the night), where its chimney smoke rises and where its
-  light falls.
-  Signals, the train stop, the pump, pipes and the burner inserter are still the base game's,
-  and so are elevated rails and the character's reflection in water.
+  light falls. `make_signals.py` draws the semaphore signals (16 ways, a picture for each state,
+  with the lit lamp as a glow layer) and the train stop (4 ways) with `train3d.py`'s renderer;
+  `prototypes/signals.lua` puts them in place of the base game's structure pictures in
+  `data-final-fixes.lua`, keeping the rest of the base picture set (which picture each place on
+  the track uses, the rail piece, the lights, the circuit connector).
+  Shadows and paint masks are kept at half the size and drawn at twice the scale (a soft shadow
+  or a colour laid over black loses nothing), and building shadows are cut to what they cover.
+  The pump, pipes, the burner inserter, signals on elevated rails, elevated rails themselves and
+  the character's reflection in water are still the base game's.
 - **Scenery and wildlife** — section 11. `scripts/scenery.lua` dresses each chunk as it is
   shaped (and, for a game begun with an older version, the chunks it already has, six a second,
   putting nothing where anything stands), clears whatever of it is built over, keeps the
@@ -615,7 +629,7 @@ Per-force data and deterministic scripting are in place from step 1.
 
 Not built yet: circuit-driven store prices, the telegraph as a rule (section 11), a still
 (whiskey is only traded), shared companies, a water fee setting per tower, an ending, a custom
-menu screen, townsfolk, and western signals, train stops, pumps and pipes.
+menu screen, townsfolk, and western pumps and pipes.
 
 Known limits: a company can lay track
 right up against another's rail end and so stop it being extended that way; nothing prevents it.

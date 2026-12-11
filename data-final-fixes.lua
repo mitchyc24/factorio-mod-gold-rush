@@ -88,3 +88,7 @@ for _, tile in pairs(data.raw.tile) do
     mask.layers.gr_wildlife = true
   end
 end
+
+-- The rail signals and the train stop are redrawn last, so that every one in the game gets the
+-- western pictures (prototypes/signals.lua).
+require("prototypes.signals")

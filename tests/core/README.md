@@ -37,8 +37,8 @@ country where it is on the map and growing its own plants, nothing scattered ove
 claim or a parcel, nothing of it in the way of a building, cleared when built over; a telegraph
 pole every 16 tiles beside straight track, wired from end to end, shared by two tracks side by
 side, gone with its rail, none on a town's track, the map setting; street lamps in every town;
-an older save dressed, strung and lit once; the redrawn drill, furnace, chest and track
-unchanged in what they do; a herd that blocks no building and no track, cannot be hurt, runs
+an older save dressed, strung and lit once; the redrawn drill, furnace, chest, track, signals
+and train stop unchanged in what they do; a herd that blocks no building and no track, cannot be hurt, runs
 from what frightens it, settles again and is taken away when nobody is near; the hawk and the
 tumbleweed). The map generator's ground differs from game to game, so the plants are checked on
 ground the test lays itself.
@@ -64,7 +64,7 @@ After the run (`tests/tools/`):
 - `check_locale.py` — every `gold-rush.*` key the code names, and every key the windows showed,
   has text with enough parameters; every `gr-` prototype has a name.
 - `check_sprites.py` — every picture a prototype points at exists and is at least as big as the
-  prototype says, every character and animal sheet holds a row of frames for each direction,
+  prototype says, every character, animal and signal sheet holds a row of frames for each direction,
   every track sheet is exactly the size of the base game's sheet it stands in for, every colour
   table is 256 by 16, every sound file named is there, and every icon is 64 pixels square. The headless game never loads a picture,
   so without this a wrong size would only show as an error in the real game.
