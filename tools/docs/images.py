@@ -215,16 +215,23 @@ def on_ground(images, gap=16, pad=14, colour=GROUND):
 
 # ---------------------------------------------------------------------------- country, track, night
 
-def cell(spec, index, shadow=None):
-    """Picture `index` of a scenery or wildlife sheet, trimmed, with its shadow under it."""
+def cell(spec, index, shadow=None, tint=None):
+    """Picture `index` of a scenery or wildlife sheet, trimmed, with its shadow under it. tint: a
+    colour the game multiplies the picture by (the horses' coats)."""
     body = frame(spec, index)
+    if tint:
+        r, g, b, a = body.split()
+        body = Image.merge("RGBA", [ch.point(lambda v, k=tint[c]: round(v * k)) for ch, c in zip((r, g, b), "rgb")] + [a])
     if not shadow:
         return trim(body)
     sh = frame(shadow, index)
+    k = shadow["scale"] / spec["scale"]           # a shadow may be kept at half the size, drawn at twice the scale
+    if k != 1:
+        sh = sh.resize((round(sh.width * k), round(sh.height * k)), Image.BILINEAR)
     sh.putalpha(sh.getchannel("A").point(lambda a: a // 2))
     # each sheet is centred on its own shift (in tiles, 64 pixels to the tile at this size)
-    dx = round((shadow["shift"][0] - spec["shift"][0]) * 64 + (spec["width"] - shadow["width"]) / 2)
-    dy = round((shadow["shift"][1] - spec["shift"][1]) * 64 + (spec["height"] - shadow["height"]) / 2)
+    dx = round((shadow["shift"][0] - spec["shift"][0]) * 64 + (spec["width"] - sh.width) / 2)
+    dy = round((shadow["shift"][1] - spec["shift"][1]) * 64 + (spec["height"] - sh.height) / 2)
     left, top = max(0, -dx), max(0, -dy)
     w = max(left + body.width, left + dx + sh.width)
     h = max(top + body.height, top + dy + sh.height)
@@ -387,8 +394,9 @@ def export(facts, out):
     line += [cell(sc["furnace"], 0, sc["furnace-shadow"]), cell(sc["crate"], 0, sc["crate-shadow"])]
     made["fittings"] = save(on_ground(line, gap=22), out, "img/fittings.png")
     herd = []
-    for key, way in (("buffalo-grazing", 4), ("buffalo-running", 4), ("buffalo-grazing", 7), ("horse-bay-grazing", 12), ("horse-dun-running", 4), ("horse-bay-running", 9)):
-        herd.append(cell(wl[key], way * wl[key]["line_length"] + 2, wl[key + "-shadow"]))
+    for key, way, coat in (("buffalo-grazing", 4, None), ("buffalo-running", 4, None), ("buffalo-grazing", 7, None),
+                           ("horse-grazing", 12, "bay"), ("horse-running", 4, "dun"), ("horse-running", 9, "bay")):
+        herd.append(cell(wl[key], way * wl[key]["line_length"] + 2, wl[key + "-shadow"], coat and wl[f"horse-{coat}-tint"]))
     herd.append(trim(frame(wl["hawk"], 2)))
     made["wildlife"] = save(on_ground(herd, gap=18), out, "img/wildlife.png")
     made["track"] = save(track_picture(), out, "img/track.png")
