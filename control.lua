@@ -66,6 +66,8 @@ script.on_configuration_changed(function()
     return table.concat(out, ", ")
   end
   if #towns > 0 then game.print({"gold-rush.towns-added", tostring(#towns), names(towns)}) end
+  -- Every town's badge and map tag (a game from before 0.7.3 has neither).
+  W.relabel_towns()
   if #waiting > 0 then game.print({"gold-rush.towns-waiting", names(waiting)}) end
   -- Land that this version of the mod adds to the map.
   local added = W.add_missing_parcels()
@@ -352,6 +354,7 @@ local function ten_seconds()
   for _, g in ipairs(E.update()) do
     local name = C.TOWN_BY_ID[g.id].name
     game.print({"gold-rush.town-grew", name, tostring(g.level)})
+    W.town_grew(g.id)   -- its badge and map tag show the new level and population
     -- The town's purse, shared among the companies that kept it supplied.
     for _, s in ipairs(g.shares) do
       local force = game.forces[s.force_index]

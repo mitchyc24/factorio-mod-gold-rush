@@ -4,6 +4,7 @@ local Geo = require("scripts.geo")
 local St = require("scripts.station")
 local PLANS = require("scripts.townplans")
 local Sc = require("scripts.scenery")
+local E = require("scripts.economy")
 local W = {}
 
 local REMOVED_CONTROLS = {"iron-ore", "copper-ore", "coal", "stone", "uranium-ore", "crude-oil", "enemy-base", "water"}
@@ -296,6 +297,51 @@ local function town_site(def)
   return {x = odd(pos.x), y = odd(pos.y)}   -- station track sits on the rail grid
 end
 
+-- A town's label in the world: its name (drawn once, when the town is built), and under it a
+-- badge with the town's level and a line with how many live there. The badge and the population
+-- are drawn again only when the town grows (W.town_grew), never on a timer.
+local BADGE = {r = 0.45, g = 0.3, b = 0.05, a = 0.95}
+local BADGE_RIM = {r = 1, g = 0.8, b = 0.3}
+local LABEL_TEXT = {r = 1, g = 0.9, b = 0.6}
+
+local function thousands(n)
+  local s = tostring(math.floor(n))
+  return (s:reverse():gsub("(%d%d%d)", "%1,"):reverse():gsub("^,", ""))
+end
+W.thousands = thousands
+
+local function draw_badge(def, town)
+  for _, obj in pairs(town.badge or {}) do
+    if obj.valid then obj.destroy() end
+  end
+  local surf, pos = game.surfaces[town.surface_index], town.position
+  if not (surf and pos) then town.badge = nil return end
+  local x, y = pos.x + 0.5, pos.y + 6.9
+  town.badge = {
+    rendering.draw_circle{surface = surf, target = {x, y}, radius = 0.9, color = BADGE, filled = true},
+    rendering.draw_circle{surface = surf, target = {x, y}, radius = 0.9, color = BADGE_RIM, width = 3, filled = false},
+    rendering.draw_text{surface = surf, target = {x, y}, text = tostring(town.level), color = {r = 1, g = 1, b = 1},
+      scale = 1.8, alignment = "center", vertical_alignment = "middle"},
+    rendering.draw_text{surface = surf, target = {x, y + 1.1}, color = LABEL_TEXT, scale = 1.4, alignment = "center",
+      text = {"gold-rush.town-label-population", thousands(E.population(def.id))}},
+  }
+end
+
+-- The text and icon of a town's tag on the map: its level is the icon, a number on a signal.
+local function town_tag(def)
+  local town = storage.towns[def.id]
+  local level = math.max(1, math.min(9, town.level))
+  local text = def.name .. " (" .. def.kind_label .. (def.bank and ", bank" or "") .. ") · pop. " .. thousands(E.population(def.id))
+  return text, {type = "virtual", name = "signal-" .. level}
+end
+
+-- Is this a town's map tag? Older versions marked them with the trading post or a gold bar.
+local function is_town_icon(icon)
+  if not icon then return false end
+  if icon.type == "virtual" then return icon.name ~= nil and icon.name:match("^signal%-%d$") ~= nil end
+  return icon.name == "gr-trading-post" or icon.name == C.GOLD_BAR
+end
+
 local function build_town(surf, def)
   local reach = math.ceil(C.TOWN_HALF)
   local pos = town_site(def)
@@ -335,6 +381,7 @@ local function build_town(surf, def)
     surface = surf, target = {pos.x + 0.5, pos.y + 4}, text = def.name, color = {r = 1, g = 0.9, b = 0.6},
     scale = 3, alignment = "center",
   }
+  draw_badge(def, town)
 
   town.post = post
   storage.post_town[post.unit_number] = def.id
@@ -897,10 +944,50 @@ local function tag_town(force, def)
   local town = storage.towns[def.id]
   local p, r = town.position, St.reach() + 4
   force.chart(town.surface_index, {{p.x - r, p.y - r}, {p.x + r, p.y + r}})
+  local text, icon = town_tag(def)
   storage.pending_tags[#storage.pending_tags + 1] = {
     force_index = force.index, surface_index = town.surface_index, position = p,
-    text = def.name .. " (" .. def.kind_label .. ")", icon = def.bank and C.GOLD_BAR or "gr-trading-post",
+    text = text, icon = icon.name, icon_type = icon.type, town = def.id,
   }
+end
+
+-- Bring a town's labels into line with its level: the badge in the world and its tag on every
+-- company's map, and any tag still waiting for its chunk. Only a handful of tags near the town
+-- are looked at, so this costs little, and it is only done when a town grows.
+local function relabel_town(def)
+  local town = storage.towns[def.id]
+  if not town.position then return end
+  draw_badge(def, town)
+  local text, icon = town_tag(def)
+  local p = town.position
+  local area = {{p.x - 1, p.y - 1}, {p.x + 1, p.y + 1}}
+  for fi in pairs(storage.charted_forces or {}) do
+    local force = game.forces[fi]
+    if force and force.valid then
+      for _, tag in pairs(force.find_chart_tags(town.surface_index, area)) do
+        if tag.valid and is_town_icon(tag.icon) then
+          tag.icon = icon
+          tag.text = text
+        end
+      end
+    end
+  end
+  for _, t in ipairs(storage.pending_tags or {}) do
+    if t.town == def.id or (t.position.x == p.x and t.position.y == p.y and is_town_icon({type = t.icon_type or "item", name = t.icon})) then
+      t.text, t.icon, t.icon_type, t.town = text, icon.name, icon.type, def.id
+    end
+  end
+end
+
+-- A town has grown.
+function W.town_grew(town_id)
+  local def = C.TOWN_BY_ID[town_id]
+  if def then relabel_town(def) end
+end
+
+-- Every town's labels, drawn afresh: for a game saved before towns had a badge.
+function W.relabel_towns()
+  for _, def in ipairs(C.TOWNS) do relabel_town(def) end
 end
 
 -- Reveal the towns and parcels on a force's map and queue a map tag for each.
@@ -992,7 +1079,7 @@ function W.place_pending_tags()
   for _, p in ipairs(pending) do
     local force = game.forces[p.force_index]
     if force and force.valid then
-      local tag = force.add_chart_tag(p.surface_index, {position = p.position, text = p.text, icon = {type = "item", name = p.icon}})
+      local tag = force.add_chart_tag(p.surface_index, {position = p.position, text = p.text, icon = {type = p.icon_type or "item", name = p.icon}})
       p.tries = (p.tries or 0) + 1
       if not tag and p.tries < 120 then still[#still + 1] = p end
     end

@@ -8,7 +8,7 @@
 local Mock = require("__gr-test__/guimock")
 
 return function(m)
-  local C, E, F, G, Land, Depot, M, T, S = m.C, m.E, m.F, m.G, m.Land, m.Depot, m.M, m.T, m.S
+  local C, E, F, G, Land, Depot, M, T, S, W = m.C, m.E, m.F, m.G, m.Land, m.Depot, m.M, m.T, m.S, m.W
   local results
   local function check(name, ok, detail) results[#results + 1] = {name = name, ok = ok and true or false, detail = detail} end
   -- Run one test; an error inside it is a failure with the error as its detail.
@@ -573,7 +573,7 @@ return function(m)
       -- towns
       st.tabs.selected_tab_index = 4
       G.on_gui_selected_tab_changed({element = st.tabs, player_index = player.index})
-      local towns = #st.towns_table.children / 8 - 1
+      local towns = #st.towns_table.children / 9 - 1
       -- stores
       st.tabs.selected_tab_index = 5
       G.on_gui_selected_tab_changed({element = st.tabs, player_index = player.index})
@@ -719,7 +719,104 @@ return function(m)
       return shut and again, "shut " .. tostring(shut) .. ", opens again " .. tostring(again)
     end)
 
+    test("windows: the ledger opens again on the tab last looked at", function()
+      G.open_ledger(player, 5)
+      G.close_ledger(player)
+      G.on_gui_click({element = player.gui.top.gr_hud.gr_ledger_button, player_index = player.index})
+      local st = storage.gui_ledger[player.index]
+      local kept = st and st.tabs.selected_tab_index == 5
+      G.close_ledger(player)
+      G.open_ledger(player, 1)   -- a tab asked for is the one shown
+      local asked = storage.gui_ledger[player.index].tabs.selected_tab_index == 1
+      G.close_ledger(player)
+      return kept and asked, "kept " .. tostring(kept) .. ", asked " .. tostring(asked)
+    end)
+
+    test("windows: the leaderboard opens on your company's figures", function()
+      F.update_net_worth()
+      G.open_ledger(player, 1)
+      G.refresh_player(player)
+      local st = storage.gui_ledger[player.index]
+      local c = st.company
+      local town = storage.towns["sacramento"]
+      local had = town.suppliers[fi]
+      town.suppliers[fi] = 1e9   -- the tester supplies Sacramento more than anyone
+      G.refresh_player(player)
+      local led = c.led.caption[1] == "gold-rush.company-leads" and c.led.caption[3]:find("Sacramento") ~= nil
+      town.suppliers[fi] = had
+      local ok = c.title.caption[1] == "gold-rush.company-title" and c.title.caption[2] == "Window Tester"
+        and c.cash.caption == "$" .. G.money(E.balance(fi)) and c.loan.caption == "$" .. G.money(E.account(fi).loan)
+        and c.holds.caption[1] == "gold-rush.company-holds" and led
+      local rows = #st.board.children / 8 - 1
+      G.close_ledger(player)
+      return ok and rows == table_size(storage.companies), "card " .. tostring(ok) .. ", leads " .. tostring(led) .. ", " .. rows .. " companies"
+    end)
+
+    test("windows: a town's window shows its level, people, shortages and suppliers", function()
+      stand_at("sacramento")
+      local def, town = C.TOWN_BY_ID["sacramento"], storage.towns["sacramento"]
+      local used
+      for item, dg in pairs(def.goods) do
+        if dg.rate < 0 and not used then used = item end
+      end
+      local was_stock, was_suppliers = town.goods[used].stock, town.suppliers
+      town.goods[used].stock = 0
+      town.suppliers = {[fi] = 30, [fi + 1000] = 70}
+      G.open_post(player, "sacramento")
+      G.refresh_player(player)
+      local st = storage.gui[player.index]
+      local level = st.level.caption[1] == "gold-rush.town-badge-level" and st.level.caption[2] == tostring(town.level)
+      local people = st.population.caption[1] == "gold-rush.town-population"
+        and st.population.caption[2] == G.money(E.population("sacramento")):gsub("%.%d+$", "")
+      local short = st.short.caption[1] == "gold-rush.town-short" and st.short.caption[2]:find("[item=" .. used .. "]", 1, true) ~= nil
+        and st.rows[used].stock.style.font_color.g < 0.5
+      local share = st.share.caption[2] == "30" and st.chief.caption[1] == "gold-rush.town-chief" and st.chief.caption[3] == "70"
+      local bar = st.growth.value >= 0 and st.growth.value <= 1
+      town.goods[used].stock, town.suppliers = was_stock, was_suppliers
+      G.refresh_player(player)
+      local back = st.rows[used].stock.style.font_color.g == 1
+      G.close_post(player)
+      return level and people and short and share and bar and back,
+        "level " .. tostring(level) .. ", people " .. tostring(people) .. ", short " .. tostring(short) .. ", share " .. tostring(share)
+        .. ", bar " .. tostring(bar) .. ", back " .. tostring(back)
+    end)
+
+    test("towns: the badge and map tag follow a town's level", function()
+      local town = storage.towns["sacramento"]
+      local level = town.level
+      -- people, for show: a town twice the size has twice as many, and more as it grows
+      local chicago = storage.towns["chicago"]
+      local chicago_level = chicago.level
+      chicago.level = 1
+      local pop1 = E.population("chicago") == 2 * C.POPULATION.base
+      chicago.level = 3
+      pop1 = pop1 and E.population("chicago") == 2 * C.POPULATION.base * C.POPULATION.levels[3]
+      chicago.level = chicago_level
+      local badge = town.badge and town.badge[3] and town.badge[3].valid and town.badge[3].text == tostring(level)
+      town.level = level + 1
+      W.town_grew("sacramento")
+      local grown = town.badge[3].valid and town.badge[3].text == tostring(level + 1)
+        and town.badge[4].text[2] == W.thousands(E.population("sacramento"))
+      local want = "signal-" .. (level + 1)
+      local tagged = false
+      local p = town.position
+      for index in pairs(storage.charted_forces) do
+        local f = game.forces[index]
+        for _, tag in pairs(f and f.find_chart_tags(town.surface_index, {{p.x - 1, p.y - 1}, {p.x + 1, p.y + 1}}) or {}) do
+          if tag.icon and tag.icon.name == want and tag.text:find("Sacramento", 1, true) then tagged = true end
+        end
+      end
+      for _, t in ipairs(storage.pending_tags) do
+        if t.town == "sacramento" and t.icon == want then tagged = true end
+      end
+      town.level = level
+      W.town_grew("sacramento")
+      return pop1 and badge and grown and tagged, "population " .. tostring(pop1) .. ", badge " .. tostring(badge) .. ", grown "
+        .. tostring(grown) .. ", tagged " .. tostring(tagged)
+    end)
+
     test("windows: the ledger opens, refreshes and sets a toll", function()
+      storage.gui_ledger_tab[player.index] = nil   -- opens on the leaderboard
       G.on_gui_click({element = player.gui.top.gr_hud.gr_ledger_button, player_index = player.index})
       if not ledger() then return false, "did not open" end
       G.refresh_player(player)

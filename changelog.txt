@@ -1,4 +1,25 @@
 ---------------------------------------------------------------------------------------------------
+Version: 0.7.3
+Date: 2026-12-11
+  Breaking changes:
+    - None. A game saved with 0.7.2 loads and plays as before. When it loads, every town gets its level badge and its map tag is rewritten with the town's level and population; any trading window or ledger left open in the save is closed, as with every update.
+  Features:
+    - Every town has a level badge under its name: a gold disc with the town's level on it, and how many people live there written beneath. Both change when the town grows.
+    - A town's tag on the map shows its level as its icon, and its kind and population in its text. Towns with a bank say so in the text (the gold bar icon used to say it).
+    - Towns have a population. It is for show only: it goes up with a town's size and its level, and nothing in trade, growth or the leaderboard depends on it.
+    - A town's trading window opens on a card of the town at a glance: its level, a bar showing how near it is to the next one, its population, its treasury and your cash, what it is short of, its chief supplier, your share of what has been delivered since it last grew, and the purse it will pay when it next grows.
+    - The leaderboard opens with a card of your own company: your place, net worth, cash, land, railroad property, bank loan, what you owe, what you have supplied, the purses you have won, your deeds and depots, and the towns where you are the chief supplier.
+  Changes:
+    - In a town's trading window, a good the town is short of has its stock shown in red, and pointing at a good says whether the town makes it, uses it or banks it.
+    - The Towns tab of the ledger has a Population column, and its summary line gives how many people live in all the towns.
+    - The Railroad tab is set out under headings: tolls, water, and debts and dues.
+    - Help text in every window is grey, so the figures stand out, and parts of a window have headings.
+    - The trading window and the ledger open where you last left them, and the ledger opens on the tab you last looked at.
+    - The Markets tab says so when nobody trades the chosen good.
+    - The Ledger button says what the ledger holds when you point at it.
+  Optimizations:
+    - The new figures in the windows are only written when they change. A town's badge and map tag are only redrawn when it grows, never on a timer.
+---------------------------------------------------------------------------------------------------
 Version: 0.7.2
 Date: 2026-12-11
   Breaking changes:

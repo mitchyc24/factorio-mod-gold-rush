@@ -235,6 +235,31 @@ function E.scale(town_id)
   return 1 + C.GROWTH.per_level * (storage.towns[town_id].level - 1)
 end
 
+-- How many people live in a town (C.POPULATION): for show only, never used in trade or growth.
+function E.population(town_id)
+  local P, def, town = C.POPULATION, C.TOWN_BY_ID[town_id], storage.towns[town_id]
+  local times = P.levels[town.level] or P.levels[#P.levels]
+  return math.floor(P.base * (def.size or 1) * times / P.round + 0.5) * P.round
+end
+
+-- A company's share of what has been delivered to a town since it last grew, 0 to 1. The purse a
+-- town pays when it grows is shared out by these.
+function E.supply_share(town_id, force_index)
+  local total, mine = 0, 0
+  for fi, v in pairs(storage.towns[town_id].suppliers) do
+    total = total + v
+    if fi == force_index then mine = v end
+  end
+  return total > 0 and mine / total or 0
+end
+
+-- What a town pays out when it next grows, or nil at the top level.
+function E.next_purse(town_id)
+  local town = storage.towns[town_id]
+  local purse = C.GROWTH.purse[town.level + 1]
+  return purse and purse * (C.TOWN_BY_ID[town_id].size or 1) or nil
+end
+
 local function mid_at(target, base, stock)
   local floor_stock = target * 0.05
   if stock < floor_stock then stock = floor_stock end
