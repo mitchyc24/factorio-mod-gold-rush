@@ -1018,7 +1018,7 @@ def write_sprites():
         def pic(name):
             sp = M.SPRITES[name]
             return (f'{{filename = "__GoldRush__/graphics/{sp["file"]}", width = {sp["width"]}, height = {sp["height"]}, '
-                    f'shift = {{{sp["shift"][0]:.4f}, {sp["shift"][1]:.4f}}}, scale = 0.5}}')
+                    f'shift = {{{sp["shift"][0]:.4f}, {sp["shift"][1]:.4f}}}, scale = {sp.get("scale", 0.5):g}}}')
         w, d = SIZES[key]
         lines.append(f'  ["{key}"] = {{w = {w}, d = {d}, title = "{TITLES[key]}",')
         lines.append(f'    picture = {pic(key)},')
@@ -1274,10 +1274,10 @@ def picture(t, plan, scale=0.5):
         if path is None:
             path = os.path.join(ROOT, "graphics", "entity", name + ".png")
         return Image.open(path).convert("RGBA")
-    def paste(name, cx, cy, shift_from):
+    def paste(name, cx, cy, shift_from, k):
         sp = shift_from
         pic = sprite(name)
-        pic = pic.resize((pic.width // 2, pic.height // 2), Image.LANCZOS)
+        pic = pic.resize((max(1, round(pic.width * k)), max(1, round(pic.height * k))), Image.LANCZOS)   # 32 px to the tile
         x, y = at(cx + sp[0], cy + sp[1])
         im.alpha_composite(pic, (int(x - pic.width / 2), int(y - pic.height / 2)))
     items = []
@@ -1290,19 +1290,20 @@ def picture(t, plan, scale=0.5):
     for kind in ("-shadow", ""):
         for _, art, cx, cy in items:
             name = art + kind
-            sh = M.SPRITES[name]["shift"] if name in M.SPRITES else shifts[name]
-            paste(name, cx, cy, sh)
+            sh, k = (M.SPRITES[name]["shift"], M.SPRITES[name].get("scale", 0.5)) if name in M.SPRITES else shifts[name]
+            paste(name, cx, cy, sh, k)
     if scale != 1:
         im = im.resize((int(size * scale), int(size * scale)), Image.LANCZOS)
     return im.convert("RGB")
 
 
 def old_shifts():
+    """The shift and scale of each picture make_art.py drew, from graphics/sprites.lua."""
     out = {}
     for line in open(os.path.join(ROOT, "graphics", "sprites.lua"), encoding="utf-8"):
-        m = re.match(r'\s*\["([a-z-]+)"\] = .*shift = \{([-\d.]+), ([-\d.]+)\}', line)
+        m = re.match(r'\s*\["([a-z-]+)"\] = .*shift = \{([-\d.]+), ([-\d.]+)\}, scale = ([\d.]+)', line)
         if m:
-            out[m.group(1)] = (float(m.group(2)), float(m.group(3)))
+            out[m.group(1)] = ((float(m.group(2)), float(m.group(3))), float(m.group(4)))
     return out
 
 

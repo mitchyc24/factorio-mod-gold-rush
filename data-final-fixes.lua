@@ -105,3 +105,7 @@ end
 
 -- The main menu shows Gold Rush scenes in place of the base game's (prototypes/menu.lua).
 require("prototypes.menu")
+
+-- The rail signals and the train stop are redrawn last, so that every one in the game gets the
+-- western pictures (prototypes/signals.lua).
+require("prototypes.signals")

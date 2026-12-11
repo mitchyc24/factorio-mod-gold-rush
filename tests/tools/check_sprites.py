@@ -115,6 +115,24 @@ def main():
                 bad.append(f"{m.group(1)} is {w}x{h}, needs {per_line} across and {rows} down of {fw}x{fh}")
             if w > 8192 or h > 8192:
                 bad.append(f"{m.group(1)} is {w}x{h}, more than the game will load")
+    # Signals and the train stop: graphics/signals.lua, a row of states for each way a signal faces,
+    # and the stop's four ways in one row
+    for line in open(os.path.join(ROOT, "graphics", "signals.lua"), encoding="utf-8"):
+        m = re.search(r'filename = "([^"]+)"', line)
+        if not m:
+            continue
+        n += 1
+        path = local(m.group(1))
+        if not os.path.exists(path):
+            bad.append(m.group(1) + " is missing")
+            continue
+        w, h = png_size(path)
+        fw, fh = num(line, "width"), num(line, "height")
+        per_line, rows = num(line, "line_length") or 1, num(line, "direction_count") or 1
+        if w < fw * per_line or h < fh * rows:
+            bad.append(f"{m.group(1)} is {w}x{h}, needs {per_line} across and {rows} down of {fw}x{fh}")
+        if num(line, "frame_count") and num(line, "frame_count") != per_line:
+            bad.append(f"{m.group(1)}: each way's pictures should be one row")
     # Track: each sheet is a copy of one of the base game's, and must be the same size to the pixel
     base = os.environ.get("FACTORIO_DATA") or os.path.expanduser("~/.local/share/Steam/steamapps/common/Factorio/data")
     for m in re.finditer(r'\["([^"]+\.png)"\]', open(os.path.join(ROOT, "graphics", "rails.lua"), encoding="utf-8").read()):

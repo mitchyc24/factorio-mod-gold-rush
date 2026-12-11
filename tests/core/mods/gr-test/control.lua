@@ -2032,6 +2032,10 @@ local function scenery_setup()
   check("the redrawn drill, furnace, chest and track are what they were", near(drill.mining_speed, 0.25) and drill.tile_width == 2 and near(furnace.get_crafting_speed(), 1)
     and furnace.tile_width == 2 and crate.get_inventory_size(defines.inventory.chest) == 16 and rail.collision_mask.layers["rail"] == true,
     f(drill.mining_speed) .. " " .. f(furnace.get_crafting_speed()) .. " " .. tostring(crate.get_inventory_size(defines.inventory.chest)))
+  local semaphore, chain, halt = prototypes.entity["rail-signal"], prototypes.entity["rail-chain-signal"], prototypes.entity["train-stop"]
+  check("the redrawn signals and train stop are what they were", semaphore.type == "rail-signal" and chain.type == "rail-chain-signal"
+    and near(semaphore.collision_box.right_bottom.x, 0.2) and near(chain.collision_box.right_bottom.x, 0.2)
+    and halt.tile_width == 2 and halt.tile_height == 2 and near(halt.selection_box.right_bottom.x, 0.9))
 
   -- wildlife
   local beast = prototypes.entity["gr-buffalo"]

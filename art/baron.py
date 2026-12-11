@@ -539,7 +539,10 @@ def strip(job):
 
 
 def pack(name, rows, ox, oy):
-    """Rows of (image, box) into one sheet whose frames all share a size. Returns its Lua entry."""
+    """Rows of (image, box) into one sheet whose frames all share a size. Returns its Lua entry.
+    A shadow sheet is kept at half the size (an exact 2x2 average; every frame is an even number of
+    pixels each way) and drawn at scale 1: a soft shadow loses nothing and takes a quarter of the
+    memory."""
     boxes = [b for row in rows for _, b in row]
     x0, y0 = min(b[0] for b in boxes), min(b[1] for b in boxes)
     x1, y1 = max(b[2] for b in boxes), max(b[3] for b in boxes)
@@ -549,10 +552,13 @@ def pack(name, rows, ox, oy):
         for f, (im, b) in enumerate(row):
             sheet.paste(im, (f * fw + b[0] - x0, r * fh + b[1] - y0))
     rel = f"entity/baron-{name}.png"
-    sheet.save(os.path.join(ROOT, "graphics", rel), optimize=True)
     sx, sy = (x0 + fw / 2 - ox) / TILE, (y0 + fh / 2 - oy) / TILE
-    return (f'  ["{name}"] = {{filename = "__GoldRush__/graphics/{rel}", width = {fw}, height = {fh}, frame_count = {len(rows[0])}, '
-            f'direction_count = {len(rows)}, line_length = {len(rows[0])}, shift = {{{sx:.4f}, {sy:.4f}}}, scale = 0.5}},')
+    k = 2 if name.endswith("-shadow") else 1
+    if k == 2:
+        sheet = sheet.convert("RGBa").reduce(2).convert("RGBA")
+    sheet.save(os.path.join(ROOT, "graphics", rel), optimize=True)
+    return (f'  ["{name}"] = {{filename = "__GoldRush__/graphics/{rel}", width = {fw // k}, height = {fh // k}, frame_count = {len(rows[0])}, '
+            f'direction_count = {len(rows)}, line_length = {len(rows[0])}, shift = {{{sx:.4f}, {sy:.4f}}}, scale = {0.5 * k:g}}},')
 
 
 def dead():

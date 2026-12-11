@@ -7,11 +7,12 @@ Usage: python3 art/train3d.py [name ...]   (no names: everything)
 Writes the sprite sheets, the icons and graphics/rolling-stock.lua (sizes used by data.lua).
 Model units are tiles: x to the right, y towards the rear (the front is at -y), z up.
 
-Every vehicle is drawn three times: the body, its ground shadow, and a paint mask. The mask
-holds only the painted parts (cab, wheels, tank sides), in shades of white, and the game
-multiplies it by the colour the player picks for that engine or car. In the body sheet the
-painted parts are black, so the paint looks the same whether the game lays it on solid or
-half see-through (it does both, depending on where the colour came from).
+Every vehicle is drawn three times: the body, its ground shadow, and a paint mask (the last two
+kept at half the size and drawn at twice the scale). The mask holds only the painted parts
+(cab, wheels, tank sides), in shades of white, and the game multiplies it by the colour the
+player picks for that engine or car. In the body sheet the painted parts are black, so the
+paint looks the same whether the game lays it on solid or half see-through (it does both,
+depending on where the colour came from).
 """
 import math, os
 import cairo
@@ -560,7 +561,9 @@ def draw_shadow(c, model, orient, ox, oy):
 
 def sheets(name, model, fw, fh, ox, oy, line, lines, kind="body", half=False):
     """With half, each file is drawn full size and saved at half the size (an exact 2x2 average),
-    for the game to draw at scale 1: a soft shadow loses nothing and takes a quarter of the memory."""
+    for the game to draw at scale 1: it takes a quarter of the memory. A soft shadow loses nothing;
+    the paint mask only lays a colour over parts that are black in the body sheet, and drawn over
+    the body at the game's zoom it can't be told from a full-size one (art/README.md)."""
     per_file = line * lines
     files = []
     for start in range(0, DIRECTIONS, per_file):
@@ -631,14 +634,14 @@ def main():
         model = build()
         if not only or name in only:
             body = sheets(name, model, 480, 448, 240, 262, 8, 4)
-            mask = sheets(name + "-mask", model, 480, 448, 240, 262, 8, 4, kind="mask")
+            mask = sheets(name + "-mask", model, 480, 448, 240, 262, 8, 8, kind="mask", half=True)
             shadow = sheets(name + "-shadow", model, 608, 384, 240, 192, 8, 8, kind="shadow", half=True)
             icon(name, model)
             print("rendered", name)
         else:   # sizes only; the files are already there
             body = dict(files=[f"entity/{name}-{i}.png" for i in (1, 2)], width=480, height=448, line_length=8, lines_per_file=4,
                         direction_count=DIRECTIONS, shift=((480 / 2 - 240) / TILE, (448 / 2 - 262) / TILE))
-            mask = dict(body, files=[f"entity/{name}-mask-{i}.png" for i in (1, 2)])
+            mask = dict(body, files=[f"entity/{name}-mask-1.png"], width=240, height=224, lines_per_file=8, scale=1.0)
             shadow = dict(files=[f"entity/{name}-shadow-1.png"], width=304, height=192, line_length=8, lines_per_file=8,
                           direction_count=DIRECTIONS, shift=((608 / 2 - 240) / TILE, (384 / 2 - 192) / TILE), scale=1.0)
         lines.append(entry(name, body))
