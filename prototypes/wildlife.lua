@@ -11,13 +11,15 @@ local function ogg(name) return "__GoldRush__/sound/" .. name .. ".ogg" end
 -- walk on (data-final-fixes.lua) and on nothing else, so nothing else in the game is affected.
 data:extend({{type = "collision-layer", name = "gr_wildlife"}})
 
-local function pictures(key, size)
+-- tint: the colour of the coat, for the horses, whose pictures are drawn in grey (art/wildlife.py).
+local function pictures(key, size, tint)
   local function layer(def, shadow)
     return {
       filename = def.filename, width = def.width, height = def.height,
       frame_count = def.frame_count, direction_count = def.direction_count, line_length = def.line_length,
       shift = {def.shift[1] * size, def.shift[2] * size}, scale = def.scale * size,
       draw_as_shadow = shadow or nil,
+      tint = (not shadow) and tint or nil,
     }
   end
   return {layers = {layer(art[key]), layer(art[key .. "-shadow"], true)}}
@@ -29,12 +31,13 @@ local hooves = {
   audible_distance_modifier = 0.45,
 }
 
--- name: what it is called; look: which pictures; size: 1 for a grown animal; voice: its sound.
-local function animal(name, look, size, graze_speed, run_speed, voice, icon_name, order)
+-- name: what it is called; look: which pictures; size: 1 for a grown animal; voice: its sound;
+-- coat: for a horse, which coat's tint its pictures take.
+local function animal(name, look, size, graze_speed, run_speed, voice, icon_name, order, coat)
   for _, state in ipairs({"grazing", "running"}) do
     local key = look .. "-" .. state
     local running = state == "running"
-    local animation = pictures(key, size)
+    local animation = pictures(key, size, coat and art["horse-" .. coat .. "-tint"])
     data:extend({{
       type = "unit", name = name .. (running and "-running" or ""),
       localised_name = {"entity-name." .. name},
@@ -80,9 +83,9 @@ local function animal(name, look, size, graze_speed, run_speed, voice, icon_name
 end
 animal("gr-buffalo", "buffalo", 1, 0.010, 0.135, "grunt", "buffalo", "a")
 animal("gr-buffalo-calf", "buffalo", 0.58, 0.012, 0.135, "grunt", "buffalo", "b")
-animal("gr-wild-horse", "horse-bay", 1, 0.012, 0.17, "snort", "wild-horse", "c")
-animal("gr-wild-horse-dun", "horse-dun", 1, 0.012, 0.17, "snort", "wild-horse", "d")
-animal("gr-foal", "horse-bay", 0.6, 0.014, 0.17, "snort", "wild-horse", "e")
+animal("gr-wild-horse", "horse", 1, 0.012, 0.17, "snort", "wild-horse", "c", "bay")
+animal("gr-wild-horse-dun", "horse", 1, 0.012, 0.17, "snort", "wild-horse", "d", "dun")
+animal("gr-foal", "horse", 0.6, 0.014, 0.17, "snort", "wild-horse", "e", "bay")
 
 -- The hawk: turned and moved by the script as it circles.
 local hawk, hawk_shadow = art["hawk"], art["hawk-shadow"]

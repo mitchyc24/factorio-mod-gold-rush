@@ -211,7 +211,14 @@ def register(name, rel, w, h, px, py):
         if stacks:
             sp["smoke"] = [((x - px) / TILE, (y - py) / TILE) for x, y in stacks]
         if lit:
-            s, c = new(w, h)
+            # The glow is cut to the box around the windows: the game draws the whole picture
+            # every frame, and the windows are a few hundredths of the building's.
+            x0 = max(0, math.floor(min(x for x, y, ww, hh in lit)) - 1)
+            y0 = max(0, math.floor(min(y for x, y, ww, hh in lit)) - 1)
+            x1 = min(int(w), math.ceil(max(x + ww for x, y, ww, hh in lit)) + 1)
+            y1 = min(int(h), math.ceil(max(y + hh for x, y, ww, hh in lit)) + 1)
+            s, c = new(x1 - x0, y1 - y0)
+            c.translate(-x0, -y0)
             for x, y, ww, hh in lit:
                 c.rectangle(x, y, ww, hh)
             c.clip()
@@ -219,7 +226,8 @@ def register(name, rel, w, h, px, py):
             c.paint()
             grel = rel.replace(".png", "-glow.png")
             s.write_to_png(os.path.join(OUT, grel))
-            SPRITES[name + "-glow"] = dict(file=grel, width=int(w), height=int(h), shift=sp["shift"])
+            SPRITES[name + "-glow"] = dict(file=grel, width=x1 - x0, height=y1 - y0,
+                                           shift=((x0 + (x1 - x0) / 2 - px) / TILE, (y0 + (y1 - y0) / 2 - py) / TILE))
             mx = sum(x + ww / 2 for x, y, ww, hh in lit) / len(lit)
             my = max(y + hh for x, y, ww, hh in lit)
             sp["light"] = ((mx - px) / TILE, (my - py) / TILE + 0.6)
