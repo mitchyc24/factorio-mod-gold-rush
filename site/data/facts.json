@@ -553,6 +553,24 @@
    "sections": [
     {
      "items": [
+      "None. A game saved with 0.8.1 loads and plays as before."
+     ],
+     "title": "Breaking changes"
+    },
+    {
+     "items": [
+      "The main menu's scenes had every rail lying across the line instead of along it, side by side, so there was no track and no train. The rails now make one line and the train runs along it to its stops."
+     ],
+     "title": "Bugfixes"
+    }
+   ],
+   "version": "0.8.2"
+  },
+  {
+   "date": "2026-12-11",
+   "sections": [
+    {
+     "items": [
       "None. A game saved with 0.8.0 loads and plays as before, except that a standing order with both boxes ticked now buys as well as sells."
      ],
      "title": "Breaking changes"
@@ -10781,7 +10799,7 @@
   "homepage": "https://goldrush-factorio.netlify.app",
   "name": "GoldRush",
   "title": "Gold Rush",
-  "version": "0.8.1"
+  "version": "0.8.2"
  },
  "kinds": {
   "boomtown": {

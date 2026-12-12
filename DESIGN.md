@@ -590,7 +590,8 @@ Per-force data and deterministic scripting are in place from step 1.
   job just after net worth is counted; the last spike is noticed as a train stops at a town,
   which the game already reports. Announced once, with the standings, and play goes on
   (`scripts/goal.lua`). The leaderboard and the guide say what the goal is.
-- **Main menu** — section 11 (`prototypes/menu.lua`). The scenes need no save: each one's init
+- **Main menu** — section 11 (`prototypes/menu.lua`, and the scenes in `prototypes/menu_scenes.lua`,
+  which the headless tests build too). The scenes need no save: each one's init
   script makes the chunks, lays the ground and puts everything down, looking up every name first.
 - **Tolls** — metered every 5 ticks from the owner of the rail under the front of the train.
   Default $0.05 a tile, capped at $0.25; a cut is immediate, a raise takes 5 minutes.
@@ -672,7 +673,7 @@ Per-force data and deterministic scripting are in place from step 1.
   sends the homepage, the summary and the long description (`tools/portal-description.md`),
   `python3 tools/portal.py pictures` makes and uploads the gallery pictures, and
   `python3 tools/portal.py show` says what differs. After a release, deploy `site/` again too.
-- **Tests** — `tests/core/run.sh 78100` runs 410 headless checks over about 22 game minutes.
+- **Tests** — `tests/core/run.sh 78100` runs 423 headless checks over about 22 game minutes.
   That includes a stand-in player that opens every window and uses every control, checked against
   the game's own API description, plus static checks of the locale file, the picture sizes and the documentation
   (see `tests/core/README.md`).

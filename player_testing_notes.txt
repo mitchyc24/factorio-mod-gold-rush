@@ -348,3 +348,16 @@ Implemented since your first test (for reference):
     - Please check in your game: load the save again, send the train to San Francisco on its
       schedule (not driven by hand: a train trades only when it stops at the platform on
       automatic), and it should take on dynamite up to the 100 you asked for.
+
+
+    VERSION 0.8.2 — the main menu's track (Dec 11)
+    - Reported: in the menu's scenes the rails were not in line: each one lay across the line,
+      side by side, and made no track.
+    - Cause: the scenes set each rail down without saying which way it lies, and a rail then
+      lies north to south. With no track there was no train either.
+    - Fixed, and checked without a window by building each scene on a spare surface: the rails
+      make one line with two ends, the stops stand beside it, and one whole train has a path
+      to its first stop. The same check fails on the old scenes.
+    - Please check in the menu, since I can't see a window: all three scenes (Virginia City,
+      the prairie, the desert water stop) show a train running along the track and calling at
+      its stop, and the train is in view for most of the clip. Restart Factorio first.

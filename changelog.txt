@@ -1,4 +1,11 @@
 ---------------------------------------------------------------------------------------------------
+Version: 0.8.2
+Date: 2026-12-11
+  Breaking changes:
+    - None. A game saved with 0.8.1 loads and plays as before.
+  Bugfixes:
+    - The main menu's scenes had every rail lying across the line instead of along it, side by side, so there was no track and no train. The rails now make one line and the train runs along it to its stops.
+---------------------------------------------------------------------------------------------------
 Version: 0.8.1
 Date: 2026-12-11
   Breaking changes:

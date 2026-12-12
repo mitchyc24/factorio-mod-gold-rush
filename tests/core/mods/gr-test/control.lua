@@ -2425,6 +2425,57 @@ local function goal_test()
   call("goal_reset")
 end
 
+-- The main menu's scenes can only be seen in a window, but what they are made of can be checked
+-- here: each scene's own script is run on a spare surface, and its track, stops and train looked
+-- at before anything moves. The surface is thrown away again in the same tick.
+local MENU_SCENES = require("__GoldRush__.prototypes.menu_scenes")
+local function menu_checks()
+  local scenes = MENU_SCENES
+  local cars = {gr_virginia_city = 6, gr_prairie = 6, gr_water_stop = 4}
+  local stops = {gr_virginia_city = 2, gr_prairie = 1, gr_water_stop = 2}
+  local surf = game.create_surface("gr-menu-test")
+  local names = {}
+  for name in pairs(scenes) do names[#names + 1] = name end
+  table.sort(names)
+  check("the main menu has its three scenes", #names == 3, table.concat(names, ", "))
+  local RD, RC = defines.rail_direction, defines.rail_connection_direction
+  for _, name in ipairs(names) do
+    local src, swapped = scenes[name]:gsub("game%.surfaces%[1%]", 'game.surfaces["gr-menu-test"]')
+    local run, err = load(src, "=" .. name)
+    local ok, why = false, err
+    if run then ok, why = pcall(run) end
+    check("menu scene " .. name .. " builds without an error", swapped == 1 and ok, tostring(why))
+    local rails = surf.find_entities_filtered{type = "straight-rail"}
+    local level, open_ends, row = 0, 0, {}
+    for _, r in pairs(rails) do
+      if r.direction == defines.direction.east then level = level + 1 end
+      row[r.position.y] = true
+      for _, d in ipairs({RD.front, RD.back}) do
+        if not r.get_connected_rail{rail_direction = d, rail_connection_direction = RC.straight} then open_ends = open_ends + 1 end
+      end
+    end
+    check("menu scene " .. name .. ": the rails make one line from end to end", #rails > 100 and level == #rails and open_ends == 2 and table_size(row) == 1,
+      #rails .. " rails, " .. level .. " lying east to west, " .. open_ends .. " open ends, " .. table_size(row) .. " rows")
+    local on_track = 0
+    local found = surf.find_entities_filtered{type = "train-stop"}
+    for _, st in pairs(found) do
+      if st.connected_rail then on_track = on_track + 1 end
+    end
+    check("menu scene " .. name .. ": its stops stand beside the track", #found == stops[name] and on_track == #found, #found .. " stops, " .. on_track .. " beside track")
+    local trains = game.train_manager.get_trains{surface = surf}
+    local t = trains[1]
+    local first = t and t.schedule and t.schedule.records[1] and t.schedule.records[1].station
+    local bound = t and t.path_end_stop and t.path_end_stop.backer_name
+    check("menu scene " .. name .. ": one whole train, under way to its first stop",
+      #trains == 1 and #t.carriages == cars[name] and not t.manual_mode and t.has_path and t.state == defines.train_state.on_the_path and bound == first,
+      #trains .. " trains" .. (t and (", " .. #t.carriages .. " cars, state " .. t.state .. ", path " .. tostring(t.has_path) .. ", bound for " .. tostring(bound) .. ", first stop " .. tostring(first)) or ""))
+    for _, e in pairs(surf.find_entities_filtered{}) do
+      if e.valid then e.destroy() end
+    end
+  end
+  game.delete_surface(surf)
+end
+
 script.on_event(defines.events.on_tick, function(e)
   local tick = e.tick
   if storage.gui_player then gui_test(tick) end
@@ -2438,6 +2489,7 @@ script.on_event(defines.events.on_tick, function(e)
     store_checks()
     industry_setup()
     train_setup()
+    menu_checks()
     return
   end
   if storage.water.phase ~= "done" then water_test(tick) end
