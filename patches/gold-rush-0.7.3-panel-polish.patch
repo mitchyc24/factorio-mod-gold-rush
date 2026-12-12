@@ -1,0 +1,1103 @@
+From f01f9ece285772ebdae46ea6f531b6776593d2c6 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Fri, 11 Dec 2026 17:38:32 +0000
+Subject: [PATCH] 0.7.3: town and company panels, window polish, town level
+ badges
+
+Town trading window opens on a town card (level, growth bar, population,
+treasury, shortages, chief supplier, your share, next purse). Leaderboard
+opens on your own company's figures. Help text is grey, windows have
+headings and reopen where they were left, the ledger reopens on its last
+tab. Towns get a level badge with a display-only population under their
+name, and their map tag shows the level; both redraw only when a town grows.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ changelog.txt                       |  21 ++
+ control.lua                         |   3 +
+ info.json                           |   2 +-
+ locale/en/goldrush.cfg              |  47 +++-
+ scripts/config.lua                  |   9 +
+ scripts/economy.lua                 |  25 +++
+ scripts/gui.lua                     | 329 +++++++++++++++++++++++-----
+ scripts/world.lua                   |  91 +++++++-
+ tests/core/mods/gr-test/guitest.lua | 101 ++++++++-
+ 9 files changed, 573 insertions(+), 55 deletions(-)
+
+diff --git a/changelog.txt b/changelog.txt
+index 79ab541..96e14b9 100644
+--- a/changelog.txt
++++ b/changelog.txt
+@@ -1,4 +1,25 @@
+ ---------------------------------------------------------------------------------------------------
++Version: 0.7.3
++Date: 2026-12-11
++  Breaking changes:
++    - None. A game saved with 0.7.2 loads and plays as before. When it loads, every town gets its level badge and its map tag is rewritten with the town's level and population; any trading window or ledger left open in the save is closed, as with every update.
++  Features:
++    - Every town has a level badge under its name: a gold disc with the town's level on it, and how many people live there written beneath. Both change when the town grows.
++    - A town's tag on the map shows its level as its icon, and its kind and population in its text. Towns with a bank say so in the text (the gold bar icon used to say it).
++    - Towns have a population. It is for show only: it goes up with a town's size and its level, and nothing in trade, growth or the leaderboard depends on it.
++    - A town's trading window opens on a card of the town at a glance: its level, a bar showing how near it is to the next one, its population, its treasury and your cash, what it is short of, its chief supplier, your share of what has been delivered since it last grew, and the purse it will pay when it next grows.
++    - The leaderboard opens with a card of your own company: your place, net worth, cash, land, railroad property, bank loan, what you owe, what you have supplied, the purses you have won, your deeds and depots, and the towns where you are the chief supplier.
++  Changes:
++    - In a town's trading window, a good the town is short of has its stock shown in red, and pointing at a good says whether the town makes it, uses it or banks it.
++    - The Towns tab of the ledger has a Population column, and its summary line gives how many people live in all the towns.
++    - The Railroad tab is set out under headings: tolls, water, and debts and dues.
++    - Help text in every window is grey, so the figures stand out, and parts of a window have headings.
++    - The trading window and the ledger open where you last left them, and the ledger opens on the tab you last looked at.
++    - The Markets tab says so when nobody trades the chosen good.
++    - The Ledger button says what the ledger holds when you point at it.
++  Optimizations:
++    - The new figures in the windows are only written when they change. A town's badge and map tag are only redrawn when it grows, never on a timer.
++---------------------------------------------------------------------------------------------------
+ Version: 0.7.2
+ Date: 2026-12-11
+   Breaking changes:
+diff --git a/control.lua b/control.lua
+index c5522e1..3ae5ad6 100644
+--- a/control.lua
++++ b/control.lua
+@@ -66,6 +66,8 @@ script.on_configuration_changed(function()
+     return table.concat(out, ", ")
+   end
+   if #towns > 0 then game.print({"gold-rush.towns-added", tostring(#towns), names(towns)}) end
++  -- Every town's badge and map tag (a game from before 0.7.3 has neither).
++  W.relabel_towns()
+   if #waiting > 0 then game.print({"gold-rush.towns-waiting", names(waiting)}) end
+   -- Land that this version of the mod adds to the map.
+   local added = W.add_missing_parcels()
+@@ -352,6 +354,7 @@ local function ten_seconds()
+   for _, g in ipairs(E.update()) do
+     local name = C.TOWN_BY_ID[g.id].name
+     game.print({"gold-rush.town-grew", name, tostring(g.level)})
++    W.town_grew(g.id)   -- its badge and map tag show the new level and population
+     -- The town's purse, shared among the companies that kept it supplied.
+     for _, s in ipairs(g.shares) do
+       local force = game.forces[s.force_index]
+diff --git a/info.json b/info.json
+index 68ab09c..eda37b5 100644
+--- a/info.json
++++ b/info.json
+@@ -1,6 +1,6 @@
+ {
+   "name": "GoldRush",
+-  "version": "0.7.2",
++  "version": "0.7.3",
+   "title": "Gold Rush",
+   "author": "neo2488",
+   "homepage": "https://goldrush-factorio.netlify.app",
+diff --git a/locale/en/goldrush.cfg b/locale/en/goldrush.cfg
+index a5c2a09..8f9f0c0 100644
+--- a/locale/en/goldrush.cfg
++++ b/locale/en/goldrush.cfg
+@@ -179,6 +179,7 @@ no-treasury=They can't afford to buy that right now.
+ no-room=You have no room to carry that.
+ none-to-sell=You have none to sell.
+ ledger=Ledger
++ledger-tooltip=Your company, the leaderboard, your railroad, every market and town, and how to play.
+ water-title=Water
+ water-amount=Tanks __1__% full
+ water-range=__1__ km left of __2__
+@@ -187,6 +188,23 @@ ran-dry=An engine has run out of water and stopped __1__. Carry water barrels to
+ ran-dry-alert=An engine has run out of water. Throw it a water barrel, or get it beside a water tower.
+ town-level=Town level __1__ — __2__% of the way to the next
+ town-level-max=Town level __1__
++town-badge-level=Level __1__
++town-growth=__1__% of the way to the next level
++town-grown=Fully grown
++town-population=Population __1__
++town-population-tooltip=How many people live here. It goes up with the town's size and level. It is for show only: nothing in trade depends on it.
++town-label-population=Population __1__
++town-short=Short of __1__: the town won't grow until these are back in stock.
++town-stocked=Every good it uses is in stock, so it is growing.
++town-stocked-max=Every good it uses is in stock. It is as big as a town gets.
++town-chief=Chief supplier: __1__ (__2__% of deliveries)
++town-no-chief=Nobody has supplied it since it last grew.
++town-chief-tooltip=Shares of what has been delivered to this town since it last grew. When it grows, its purse is shared out by these.
++town-your-share=Your share of deliveries: __1__%. Its next purse: $__2__
++town-your-share-max=Your share of deliveries: __1__%
++good-made-here=This town makes it.
++good-used-here=This town uses it, and grows while it is kept in stock.
++good-at-bank=The bank buys and sells it.
+ town-level-tooltip=A town grows while every good it uses is kept in stock. A bigger town makes and uses more, and has more money to spend.
+ town-grew=__1__ has grown to level __2__.
+ tab-land=Land office
+@@ -283,6 +301,32 @@ demurrage-earn=__1__'s train at __3__ is standing on your track. It pays you $__
+ demurrage-long=__1__'s train has stood on __2__'s track for __3__ minutes. __4__
+ cant-build-range=On the open range you may only lay track, signals, stations and water towers.
+ tab-board=Leaderboard
++board-title=All companies
++company-title=__1__: number __2__ of __3__ on the leaderboard
++company-title-new=__1__: on the leaderboard within ten seconds
++company-worth=Net worth
++company-worth-tooltip=Cash less debts and bank loans, plus land and railroad property at fixed prices.
++company-cash=Cash in hand
++company-cash-tooltip=Your balance, before what you owe is taken off.
++company-land=Land
++company-land-tooltip=What your deeds cost.
++company-property=Railroad property
++company-property-tooltip=Your track, trains, stations and buildings, at fixed prices.
++company-loan=Bank loan
++company-loan-tooltip=What you owe the bank.
++company-owed=Owed to others
++company-owed-tooltip=Unpaid tolls and fees you owe other companies.
++company-supplied=Supplied to towns
++company-supplied-tooltip=The value of the goods you have delivered to towns that use them.
++company-purses=Purses won
++company-purses-tooltip=What towns have paid you for helping them grow.
++company-holds=Deeds held: __1__. Freight depots: __2__.
++company-leads=Towns where you are the chief supplier (__1__): __2__
++company-leads-none=You aren't the chief supplier of any town yet.
++railroad-tolls=Tolls
++railroad-water=Water
++railroad-debts=Debts and dues
++markets-none=Nobody trades this good right now.
+ tab-railroad=Railroad
+ board-help=Net worth is cash less debts and bank loans, plus land and railroad property at fixed prices. Supplied is the value of the goods you have delivered to towns that use them. Purses are what towns have paid you for helping them grow.
+ col-rank=#
+@@ -372,10 +416,11 @@ role-depot=depot
+ depot-of=__1__ — __2__
+ no-station=no station
+ towns-help=A town grows while every good it uses is stocked to at least __1__% of what it wants. A bigger town makes and uses more and has more to spend, which means more trade for everyone. When a town grows it pays a purse, shared among the companies that supplied it in proportion to what each delivered.
+-nation=__1__ towns, __2__ of them grown. Levels gained across the country: __3__.
++nation=__1__ towns, __2__ of them grown. Levels gained across the country: __3__. __4__ people live in them.
+ col-town=Town
+ col-town-kind=Kind
+ col-level=Level
++col-population=Population
+ col-growing=To next
+ col-short=Short of
+ col-treasury=Treasury
+diff --git a/scripts/config.lua b/scripts/config.lua
+index ac86772..0c54503 100644
+--- a/scripts/config.lua
++++ b/scripts/config.lua
+@@ -104,6 +104,15 @@ C.GROWTH = {
+   purse = {[2] = 400, [3] = 800, [4] = 1500, [5] = 2500},
+ }
+ 
++-- How many people live in a town, for show only: on its map label and in its windows. Nothing in
++-- the economy reads it. It goes up with the town's size and its level, and only when the town
++-- grows, so the labels that show it are only redrawn then.
++C.POPULATION = {
++  base = 400,                        -- a level 1 town of size 1
++  levels = {1, 1.8, 3, 4.5, 6.5},    -- times the base, by level
++  round = 50,
++}
++
+ C.NETWORTH_INTERVAL = 600
+ 
+ -- The ending: what a game is played for, if the map settings give it a goal (scripts/goal.lua).
+diff --git a/scripts/economy.lua b/scripts/economy.lua
+index 3cae1dc..9430dd4 100644
+--- a/scripts/economy.lua
++++ b/scripts/economy.lua
+@@ -235,6 +235,31 @@ function E.scale(town_id)
+   return 1 + C.GROWTH.per_level * (storage.towns[town_id].level - 1)
+ end
+ 
++-- How many people live in a town (C.POPULATION): for show only, never used in trade or growth.
++function E.population(town_id)
++  local P, def, town = C.POPULATION, C.TOWN_BY_ID[town_id], storage.towns[town_id]
++  local times = P.levels[town.level] or P.levels[#P.levels]
++  return math.floor(P.base * (def.size or 1) * times / P.round + 0.5) * P.round
++end
++
++-- A company's share of what has been delivered to a town since it last grew, 0 to 1. The purse a
++-- town pays when it grows is shared out by these.
++function E.supply_share(town_id, force_index)
++  local total, mine = 0, 0
++  for fi, v in pairs(storage.towns[town_id].suppliers) do
++    total = total + v
++    if fi == force_index then mine = v end
++  end
++  return total > 0 and mine / total or 0
++end
++
++-- What a town pays out when it next grows, or nil at the top level.
++function E.next_purse(town_id)
++  local town = storage.towns[town_id]
++  local purse = C.GROWTH.purse[town.level + 1]
++  return purse and purse * (C.TOWN_BY_ID[town_id].size or 1) or nil
++end
++
+ local function mid_at(target, base, stock)
+   local floor_stock = target * 0.05
+   if stock < floor_stock then stock = floor_stock end
+diff --git a/scripts/gui.lua b/scripts/gui.lua
+index fc22e78..9ce4be8 100644
+--- a/scripts/gui.lua
++++ b/scripts/gui.lua
+@@ -33,6 +33,8 @@ function G.init()
+   storage.gui_edits = storage.gui_edits or {}    -- player index -> what they have typed but not yet settled on
+   storage.gui_seen = storage.gui_seen or {}      -- player index -> the prices a store's window has shown them
+   storage.gui_tower = storage.gui_tower or {}    -- player index -> the fee panel beside an open water tower
++  storage.gui_where = storage.gui_where or {}    -- player index -> where they last left each window, by name
++  storage.gui_ledger_tab = storage.gui_ledger_tab or {}   -- player index -> the ledger tab they last looked at
+ end
+ 
+ -- What a store's window has shown a player. A store's prices are its owner's to move, by
+@@ -103,6 +105,13 @@ local function money(x)
+ end
+ G.money = money
+ 
++-- A whole number with thousands marked: "2,400".
++local function count(n) return (money(n):gsub("%.%d+$", "")) end
++
++local WHITE = {r = 1, g = 1, b = 1}
++local SHORT = {r = 1, g = 0.45, b = 0.35}
++local GOLD = {r = 1, g = 0.8, b = 0.3}
++
+ local function complain(player, key)
+   player.create_local_flying_text{text = {"gold-rush." .. key}, create_at_cursor = true}
+ end
+@@ -129,6 +138,63 @@ local function wrapped(parent, caption, width)
+   return l
+ end
+ 
++-- How a window explains itself: a paragraph of help, in grey, so that the figures stand out.
++local HELP = {r = 0.7, g = 0.7, b = 0.7}
++local function help_text(parent, caption, width)
++  local l = wrapped(parent, caption, width)
++  l.style.font_color = HELP
++  return l
++end
++
++-- A bold heading over a part of a window.
++local function heading(parent, caption)
++  local l = parent.add{type = "label", style = "bold_label", caption = caption}
++  l.style.top_margin = 6
++  return l
++end
++
++-- Set a label's caption only when what it says has changed. `said` is the caption as a plain
++-- string, kept in `st.said` under `key`: a caption set every second that says the same thing
++-- is wasted work, and costs more as players open more windows.
++local function show(st, key, label, caption, said)
++  st.said = st.said or {}
++  if st.said[key] == said then return end
++  st.said[key] = said
++  label.caption = caption
++end
++
++-- A figure with a small caption over it, as in a card of figures.
++local function figure(parent, caption, tooltip)
++  local flow = parent.add{type = "flow", direction = "vertical"}
++  flow.style.vertical_spacing = 0
++  local head = flow.add{type = "label", caption = caption, tooltip = tooltip}
++  head.style.font_color = HELP
++  local value = flow.add{type = "label", style = "heading_2_label", caption = "", tooltip = tooltip}
++  return value
++end
++
++-- A window opens where the player last left it, or in the middle of the screen the first time.
++local function put_where_left(player, frame)
++  local where = storage.gui_where and storage.gui_where[player.index]
++  local at = where and where[frame.name]
++  -- Only where it can still be seen: the screen may have been made smaller since.
++  local screen = player.display_resolution
++  if at and screen and at.x >= 0 and at.y >= 0 and at.x < screen.width - 120 and at.y < screen.height - 80 then
++    frame.location = at
++  else
++    frame.auto_center = true
++  end
++end
++
++-- Remember where a window was before it is taken away.
++local function note_where(player, frame)
++  if not (frame and frame.valid and frame.location) then return end
++  storage.gui_where = storage.gui_where or {}
++  local where = storage.gui_where[player.index] or {}
++  storage.gui_where[player.index] = where
++  where[frame.name] = {x = frame.location.x, y = frame.location.y}
++end
++
+ local function small_button(parent, caption, tags, width)
+   local b = parent.add{type = "button", caption = caption, tags = tags}
+   b.style.minimal_width = 0
+@@ -139,11 +205,11 @@ local function small_button(parent, caption, tags, width)
+   return b
+ end
+ 
+-local function good_cell(parent, item)
++local function good_cell(parent, item, tooltip)
+   local flow = parent.add{type = "flow", direction = "horizontal"}
+   flow.style.vertical_align = "center"
+-  flow.add{type = "sprite", sprite = "item/" .. item}
+-  flow.add{type = "label", caption = prototypes.item[item].localised_name}
++  flow.add{type = "sprite", sprite = "item/" .. item, tooltip = tooltip}
++  flow.add{type = "label", caption = prototypes.item[item].localised_name, tooltip = tooltip}
+   return flow
+ end
+ 
+@@ -219,7 +285,8 @@ function G.create_hud(player)
+   frame.style.vertical_align = "center"
+   frame.add{type = "label", name = "gr_balance", style = "heading_2_label", tooltip = {"gold-rush.balance-tooltip"},
+     caption = {"gold-rush.balance", money(E.balance(player.force.index))}}
+-  frame.add{type = "button", name = "gr_ledger_button", caption = {"gold-rush.ledger"}, tags = {gr = "ledger"}}
++  frame.add{type = "button", name = "gr_ledger_button", caption = {"gold-rush.ledger"}, tooltip = {"gold-rush.ledger-tooltip"},
++    tags = {gr = "ledger"}}
+ 
+   -- Beside the train window: the water gauge, and a list of places to send the train.
+   local rel = player.gui.relative
+@@ -505,7 +572,10 @@ end
+ function G.close_post(player)
+   drop_edits(player, "order")
+   local frame = player.gui.screen.gr_post
+-  if frame then frame.destroy() end
++  if frame then
++    note_where(player, frame)
++    frame.destroy()
++  end
+   storage.gui[player.index] = nil
+ end
+ 
+@@ -522,17 +592,52 @@ function G.refresh_post(player)
+   end
+   local fi = player.force.index
+   local inv = player.get_main_inventory()
+-  st.balance.caption = {"gold-rush.your-balance", money(E.balance(fi))}
++  local cash = money(E.balance(fi))
++  show(st, "balance", st.balance, {"gold-rush.your-balance", cash}, cash)
+   refresh_order_notes(fi, st.order_notes)
+   local def = C.TOWN_BY_ID[key]
++  local short = {}
+   if def then
+     local town = storage.towns[key]
+-    st.treasury.caption = {"gold-rush.treasury", money(town.treasury)}
++    local treasury = money(town.treasury)
++    show(st, "treasury", st.treasury, {"gold-rush.treasury", treasury}, treasury)
+     local need = C.GROWTH.minutes[town.level]
++    local level = tostring(town.level)
++    show(st, "level", st.level, {"gold-rush.town-badge-level", level}, level)
+     if need then
+-      st.level.caption = {"gold-rush.town-level", tostring(town.level), tostring(math.floor(100 * town.progress / need))}
++      local share = math.min(1, town.progress / need)
++      local pct = tostring(math.floor(100 * share))
++      if st.said.growth_bar ~= pct then st.growth.value = share end
++      show(st, "growth_bar", st.growth_pct, {"gold-rush.town-growth", pct}, pct)
++    else
++      if st.said.growth_bar ~= "max" then st.growth.value = 1 end
++      show(st, "growth_bar", st.growth_pct, {"gold-rush.town-grown"}, "max")
++    end
++    local people = count(E.population(key))
++    show(st, "population", st.population, {"gold-rush.town-population", people}, people)
++    local missing = E.shortages(key)
++    for _, item in ipairs(missing) do short[item] = true end
++    if #missing > 0 then
++      local icons_said = table.concat(missing, " ")
++      local list = {}
++      for i, item in ipairs(missing) do list[i] = "[item=" .. item .. "]" end
++      show(st, "short", st.short, {"gold-rush.town-short", table.concat(list, " ")}, icons_said)
++    else
++      show(st, "short", st.short, need and {"gold-rush.town-stocked"} or {"gold-rush.town-stocked-max"}, need and "ok" or "ok-max")
++    end
++    local chief, chief_share = E.chief_supplier(key)
++    if chief then
++      local name, pct = F.name(chief), tostring(math.floor(100 * chief_share + 0.5))
++      show(st, "chief", st.chief, {"gold-rush.town-chief", name, pct}, name .. ":" .. pct)
++    else
++      show(st, "chief", st.chief, {"gold-rush.town-no-chief"}, "")
++    end
++    local mine = tostring(math.floor(100 * E.supply_share(key, fi) + 0.5))
++    local purse = E.next_purse(key)
++    if purse then
++      show(st, "share", st.share, {"gold-rush.town-your-share", mine, money(purse)}, mine .. ":" .. purse)
+     else
+-      st.level.caption = {"gold-rush.town-level-max", tostring(town.level)}
++      show(st, "share", st.share, {"gold-rush.town-your-share-max", mine}, mine)
+     end
+   else
+     local name = M.station_name(key)
+@@ -560,6 +665,12 @@ function G.refresh_post(player)
+     local stock = M.stock(key, item)
+     local ask, bid = M.ask(key, item), M.bid(key, item)
+     row.stock.caption = stock and tostring(math.floor(stock)) or "—"
++    -- A good the town is short of, and won't grow without, is shown in red.
++    local is_short = short[item] == true
++    if row.short ~= is_short then
++      row.short = is_short
++      row.stock.style.font_color = is_short and SHORT or WHITE
++    end
+     row.ask.caption = price_text(ask)
+     row.bid.caption = price_text(bid)
+     row.have.caption = tostring(inv and inv.get_item_count(item) or 0)
+@@ -580,7 +691,7 @@ local SIZE_KEYS = {"size-small", "size-medium", "size-large"}
+ 
+ local function land_office_page(page, player, town_id, st)
+   local fi = player.force.index
+-  wrapped(page, {"gold-rush.land-help", tostring(C.DEED.tax_rate * 100), tostring(C.DEED.tax_period / 3600), tostring(C.DEED.sell_back * 100)})
++  help_text(page, {"gold-rush.land-help", tostring(C.DEED.tax_rate * 100), tostring(C.DEED.tax_period / 3600), tostring(C.DEED.sell_back * 100)})
+ 
+   -- Your own deeds
+   local mine = {}
+@@ -590,7 +701,7 @@ local function land_office_page(page, player, town_id, st)
+   end
+   st.ask_fields = {}
+   if #mine > 0 then
+-    page.add{type = "label", style = "bold_label", caption = {"gold-rush.your-deeds"}}
++    heading(page, {"gold-rush.your-deeds"})
+     local own = page.add{type = "table", column_count = 5}
+     own.style.horizontal_spacing = 16
+     header(own, {"col-parcel", "col-tax", "col-hand-back", "col-asking", "col-deed"})
+@@ -650,7 +761,7 @@ local function land_office_page(page, player, town_id, st)
+ end
+ 
+ local function bank_page(page, st)
+-  wrapped(page, {"gold-rush.loan-help", tostring(C.LOAN.rate * 100), tostring(C.LOAN.period / 3600), money(C.LOAN.base_limit), tostring(C.LOAN.collateral * 100)})
++  help_text(page, {"gold-rush.loan-help", tostring(C.LOAN.rate * 100), tostring(C.LOAN.period / 3600), money(C.LOAN.base_limit), tostring(C.LOAN.collateral * 100)})
+   st.bank = {}
+   st.bank.owed = page.add{type = "label", style = "bold_label", caption = ""}
+   st.bank.limit = page.add{type = "label", caption = ""}
+@@ -671,29 +782,52 @@ function G.open_post(player, key, tab)
+   local def = C.TOWN_BY_ID[key]   -- nil for a depot
+   local fi = player.force.index
+   local frame = player.gui.screen.add{type = "frame", name = "gr_post", direction = "vertical"}
+-  frame.auto_center = true
++  put_where_left(player, frame)
+   if def then
+     titlebar(frame, def.name .. " — " .. def.kind_label)
+   else
+     titlebar(frame, {"gold-rush.depot-title", F.name(M.owner(key))})
+   end
+   local goods = M.goods(key)
+-  local st = {market = key, frame = frame, rows = {}, goods = table.concat(goods, ",")}
++  local st = {market = key, frame = frame, rows = {}, goods = table.concat(goods, ","), said = {}}
+ 
+-  local info = frame.add{type = "flow", direction = "horizontal"}
+-  info.style.horizontal_spacing = 24
+-  if def then st.treasury = info.add{type = "label", style = "bold_label", caption = ""} end
+-  st.balance = info.add{type = "label", style = "bold_label", caption = ""}
+   if def then
+-    st.level = info.add{type = "label", caption = "", tooltip = {"gold-rush.town-level-tooltip"}}
++    -- The town at a glance: its level and how near it is to the next, how many live there, its
++    -- money and yours, what it is short of, and who has been keeping it supplied.
++    local card = frame.add{type = "frame", direction = "vertical", style = "inside_shallow_frame_with_padding"}
++    card.style.horizontally_stretchable = true
++    local top = card.add{type = "flow", direction = "horizontal"}
++    top.style.vertical_align = "center"
++    top.style.horizontal_spacing = 12
++    st.level = top.add{type = "label", style = "heading_2_label", caption = "", tooltip = {"gold-rush.town-level-tooltip"}}
++    st.level.style.font_color = GOLD
++    st.growth = top.add{type = "progressbar", value = 0, tooltip = {"gold-rush.town-level-tooltip"}}
++    st.growth.style.width = 180
++    st.growth.style.color = GOLD
++    st.growth_pct = top.add{type = "label", caption = ""}
++    local gap = top.add{type = "empty-widget"}
++    gap.style.horizontally_stretchable = true
++    st.population = top.add{type = "label", style = "bold_label", caption = "", tooltip = {"gold-rush.town-population-tooltip"}}
++    local facts = card.add{type = "table", column_count = 2}
++    facts.style.horizontal_spacing = 32
++    facts.style.vertical_spacing = 2
++    facts.style.top_margin = 4
++    st.treasury = facts.add{type = "label", caption = ""}
++    st.balance = facts.add{type = "label", caption = ""}
++    st.chief = facts.add{type = "label", caption = "", tooltip = {"gold-rush.town-chief-tooltip"}}
++    st.share = facts.add{type = "label", caption = "", tooltip = {"gold-rush.town-chief-tooltip"}}
++    st.short = wrapped(card, "", 640)
++    st.short.style.top_margin = 2
+     local hand = storage.station_hand or "left"
+-    wrapped(frame, {"gold-rush.station-note", def.name, money(def.dues), {"gold-rush.hand-" .. hand}, {"gold-rush.round-" .. hand}})
++    help_text(frame, {"gold-rush.station-note", def.name, money(def.dues), {"gold-rush.hand-" .. hand}, {"gold-rush.round-" .. hand}})
+     -- Anything of this company's that was towed here waits in the town's yard.
+     st.yard = frame.add{type = "flow", direction = "horizontal"}
+     st.yard.style.vertical_align = "center"
+     st.yard_label = wrapped(st.yard, "", 560)
+     small_button(st.yard, {"gold-rush.yard-collect"}, {gr = "collect", market = key}, 110)
+   else
++    local info = frame.add{type = "flow", direction = "horizontal"}
++    st.balance = info.add{type = "label", style = "bold_label", caption = ""}
+     st.note = wrapped(frame, "")
+   end
+ 
+@@ -704,8 +838,8 @@ function G.open_post(player, key, tab)
+   local tab1 = tabs.add{type = "tab", caption = {"gold-rush.tab-trade"}}
+   local page1 = tabs.add{type = "flow", direction = "vertical"}
+   tabs.add_tab(tab1, page1)
+-  if def and def.bank then wrapped(page1, {"gold-rush.bank-note"}) end
+-  if #goods == 0 then wrapped(page1, {"gold-rush.depot-empty"}) end
++  if def and def.bank then help_text(page1, {"gold-rush.bank-note"}) end
++  if #goods == 0 then help_text(page1, {"gold-rush.depot-empty"}) end
+   local scroll1 = page1.add{type = "scroll-pane"}
+   scroll1.style.maximal_height = 520
+   local tbl = scroll1.add{type = "table", column_count = 7}
+@@ -713,7 +847,12 @@ function G.open_post(player, key, tab)
+   header(tbl, {"col-good", def and "col-stock" or "col-depot-stock", def and "col-ask" or "col-depot-ask",
+     def and "col-bid" or "col-depot-bid", "col-have", "col-buy", "col-sell"})
+   for _, item in ipairs(goods) do
+-    good_cell(tbl, item)
++    local role
++    if def then
++      local dg = def.goods[item]
++      role = {"gold-rush." .. ((not dg) and "good-at-bank" or (dg.rate > 0 and "good-made-here" or "good-used-here"))}
++    end
++    good_cell(tbl, item, role)
+     local row = {}
+     row.stock = tbl.add{type = "label", caption = ""}
+     row.ask = tbl.add{type = "label", caption = ""}
+@@ -731,7 +870,7 @@ function G.open_post(player, key, tab)
+   local tab2 = tabs.add{type = "tab", caption = {"gold-rush.tab-orders"}}
+   local page2 = tabs.add{type = "flow", direction = "vertical"}
+   tabs.add_tab(tab2, page2)
+-  wrapped(page2, {def and "gold-rush.orders-help" or "gold-rush.depot-orders-help"})
++  help_text(page2, {def and "gold-rush.orders-help" or "gold-rush.depot-orders-help"})
+   local scroll2 = page2.add{type = "scroll-pane"}
+   scroll2.style.maximal_height = 480
+   st.order_notes = orders_table(scroll2, fi, key, goods)
+@@ -791,8 +930,8 @@ function G.open_depot_panel(player, d)
+   local panel = player.gui.relative.add{type = "frame", name = "gr_depot", direction = "vertical", caption = {"gold-rush.price-list"},
+     anchor = {gui = defines.relative_gui_type.container_gui, position = defines.relative_gui_position.right, name = C.DEPOT.name}}
+   local inner = panel.add{type = "frame", direction = "vertical", style = "inside_shallow_frame_with_padding"}
+-  wrapped(inner, {"gold-rush.price-help", tostring(C.DEPOT.reach)}, 600)
+-  wrapped(inner, {"gold-rush.price-slide-help", tostring(C.PRICE_CEILING), tostring(C.PRICE_FLOOR)}, 600)
++  help_text(inner, {"gold-rush.price-help", tostring(C.DEPOT.reach)}, 600)
++  help_text(inner, {"gold-rush.price-slide-help", tostring(C.PRICE_CEILING), tostring(C.PRICE_FLOOR)}, 600)
+   local station = wrapped(inner, "", 600)
+   station.style.font = "default-bold"
+   local takings = inner.add{type = "label", caption = ""}
+@@ -851,7 +990,7 @@ function G.open_tower_panel(player, tower)
+     anchor = {gui = defines.relative_gui_type.storage_tank_gui, position = defines.relative_gui_position.right, name = "gr-water-tower"}}
+   panel.style.width = 300
+   local inner = panel.add{type = "frame", direction = "vertical", style = "inside_shallow_frame_with_padding"}
+-  wrapped(inner, {"gold-rush.tower-help", tostring(C.WATER.notice / 3600)}, 260)
++  help_text(inner, {"gold-rush.tower-help", tostring(C.WATER.notice / 3600)}, 260)
+   local fee = inner.add{type = "label", style = "bold_label", caption = ""}
+   fee.style.single_line = false
+   fee.style.maximal_width = 260
+@@ -979,7 +1118,15 @@ end
+ 
+ function G.close_ledger(player)
+   local frame = player.gui.screen.gr_ledger
+-  if frame then frame.destroy() end
++  local st = storage.gui_ledger[player.index]
++  if frame then
++    note_where(player, frame)
++    if st and st.tabs and st.tabs.valid then
++      storage.gui_ledger_tab = storage.gui_ledger_tab or {}
++      storage.gui_ledger_tab[player.index] = st.tabs.selected_tab_index
++    end
++    frame.destroy()
++  end
+   storage.gui_ledger[player.index] = nil
+ end
+ 
+@@ -1055,10 +1202,65 @@ local function grid(st, name, tbl, heads, ident, rows)
+   return false
+ end
+ 
++-- The card at the top of the leaderboard: the player's own company in figures. Each figure is
++-- only written when it has changed.
++local function refresh_company(player, st, ranking)
++  local fi = player.force.index
++  local c = st.company
++  local rank, worth = nil, nil
++  for i, entry in ipairs(ranking) do
++    if entry.force_index == fi then rank, worth = i, entry.worth end
++  end
++  local name = F.name(fi)
++  if rank then
++    local said = name .. ":" .. rank .. ":" .. #ranking
++    show(st, "company_title", c.title, {"gold-rush.company-title", name, tostring(rank), tostring(#ranking)}, said)
++  else
++    show(st, "company_title", c.title, {"gold-rush.company-title-new", name}, name)
++  end
++  local a = E.account(fi)
++  local function put(key, value)
++    local text = "$" .. money(value or 0)
++    show(st, "company_" .. key, c[key], text, text)
++  end
++  put("worth", worth and worth.total)
++  put("cash", E.balance(fi))
++  put("land", worth and worth.land)
++  put("property", worth and worth.property)
++  put("loan", a.loan)
++  put("owed", E.total_debt(fi))
++  put("supplied", a.supplied)
++  put("purses", a.bonus_earned)
++  -- What it holds, and the towns it leads in supplying.
++  local deeds, stores, led = 0, 0, {}
++  for _, def in ipairs(C.PARCELS) do
++    local p = storage.parcels[def.id]
++    if p and not p.open and p.owner == fi then deeds = deeds + 1 end
++  end
++  for _, d in ipairs(Depot.list()) do
++    if Depot.owner(d) == fi then stores = stores + 1 end
++  end
++  for _, def in ipairs(C.TOWNS) do
++    if E.chief_supplier(def.id) == fi then led[#led + 1] = def.name end
++  end
++  local holds = deeds .. ":" .. stores
++  show(st, "company_holds", c.holds, {"gold-rush.company-holds", tostring(deeds), tostring(stores)}, holds)
++  local towns = table.concat(led, ", ")
++  if #led > 0 then
++    show(st, "company_led", c.led, {"gold-rush.company-leads", tostring(#led), towns}, towns)
++  else
++    show(st, "company_led", c.led, {"gold-rush.company-leads-none"}, "")
++  end
++end
++
+ local function refresh_board(player, st)
+   local fi = player.force.index
+-  if st.goal and st.goal.valid then st.goal.caption = goal_text() end
++  if st.goal and st.goal.valid then
++    local goal = goal_text()
++    show(st, "goal", st.goal, goal, serpent.line(goal))
++  end
+   local ranking = F.ranking()
++  refresh_company(player, st, ranking)
+   local sig = {fi}
+   for _, entry in ipairs(ranking) do
+     local a, w = E.account(entry.force_index), entry.worth
+@@ -1180,6 +1382,7 @@ local function refresh_markets(player, st)
+     end
+   end
+   table.sort(rows, function(a, b) return a.km < b.km end)
++  if st.markets_none.visible ~= (#rows == 0) then st.markets_none.visible = #rows == 0 end
+   for _, r in ipairs(rows) do
+     local stock, ask, bid = r.stock and tostring(math.floor(r.stock)) or "—", price_text(r.ask), price_text(r.bid)
+     r.cells = {{r.name, r.key}, {r.role, r.role[1]}, {r.where, r.where[2] .. r.where[3]}, {stock, stock}, {ask, ask}, {bid, bid}}
+@@ -1198,18 +1401,19 @@ end
+ 
+ -- Every town: how big it is, what it is short of, and who is supplying it.
+ local function refresh_towns(player, st)
+-  local grown, levels = 0, 0
++  local grown, levels, people = 0, 0, 0
+   local origin = player.position
+   local rows = {}
+   for _, def in ipairs(C.TOWNS) do
+     local town = storage.towns[def.id]
+     levels = levels + town.level
++    people = people + E.population(def.id)
+     if town.level > 1 then grown = grown + 1 end
+     if town.position then
+       local where, km = where_from(origin, town.position)
+       local need = C.GROWTH.minutes[town.level]
+       local chief, share = E.chief_supplier(def.id)
+-      rows[#rows + 1] = {def = def, town = town, where = where, km = km,
++      rows[#rows + 1] = {def = def, town = town, where = where, km = km, people = count(E.population(def.id)),
+         growing = need and (tostring(math.floor(100 * town.progress / need)) .. "%") or "—",
+         short = icons(E.shortages(def.id)), treasury = "$" .. money(town.treasury),
+         chief = chief, share = chief and tostring(math.floor(100 * share + 0.5)) or ""}
+@@ -1220,14 +1424,16 @@ local function refresh_towns(player, st)
+     local def, level = r.def, tostring(r.town.level)
+     local chief = r.chief and F.name(r.chief) or ""
+     r.key = def.id
+-    r.cells = {{def.name, def.name}, {def.kind_label, def.kind_label}, {level, level}, {r.growing, r.growing}, {r.short, r.short},
++    r.cells = {{def.name, def.name}, {def.kind_label, def.kind_label}, {level, level}, {r.people, r.people}, {r.growing, r.growing},
++      {r.short, r.short},
+       {r.treasury, r.treasury}, {r.chief and {"gold-rush.chief", chief, r.share} or "", chief .. ":" .. r.share},
+       {r.where, r.where[2] .. r.where[3]}}
+   end
+   grid(st, "towns_grid", st.towns_table,
+-    {"col-town", "col-town-kind", "col-level", "col-growing", "col-short", "col-treasury", "col-chief", "col-where"}, "towns", rows)
+-  if not same_as_shown(st, "nation_sig", {grown, levels}) then
+-    st.nation.caption = {"gold-rush.nation", tostring(#C.TOWNS), tostring(grown), tostring(levels - #C.TOWNS)}
++    {"col-town", "col-town-kind", "col-level", "col-population", "col-growing", "col-short", "col-treasury", "col-chief", "col-where"},
++    "towns", rows)
++  if not same_as_shown(st, "nation_sig", {grown, levels, people}) then
++    st.nation.caption = {"gold-rush.nation", tostring(#C.TOWNS), tostring(grown), tostring(levels - #C.TOWNS), count(people)}
+   end
+ end
+ 
+@@ -1363,8 +1569,8 @@ end
+ 
+ local function orders_page(page, player, st)
+   local fi = player.force.index
+-  wrapped(page, {"gold-rush.orders-everywhere-help"})
+-  page.add{type = "label", style = "bold_label", caption = {"gold-rush.orders-everywhere"}}
++  help_text(page, {"gold-rush.orders-everywhere-help"})
++  heading(page, {"gold-rush.orders-everywhere"})
+   local scroll = page.add{type = "scroll-pane"}
+   scroll.style.maximal_height = 210
+   orders_table(scroll, fi, E.EVERYWHERE, C.STORE_ITEMS)
+@@ -1376,7 +1582,7 @@ local function orders_page(page, player, st)
+   local items = {}
+   for i, place in ipairs(st.places) do items[i] = place_caption(fi, place) end
+   st.place_list = head.add{type = "drop-down", items = items, selected_index = (#items > 0) and 1 or 0, tags = {gr = "orders-place"}}
+-  wrapped(page, {"gold-rush.orders-one-place-help"})
++  help_text(page, {"gold-rush.orders-one-place-help"})
+   st.place_box = page.add{type = "scroll-pane"}
+   st.place_box.style.maximal_height = 210
+   fill_place_orders(player, st)
+@@ -1395,10 +1601,10 @@ end
+ function G.open_ledger(player, tab)
+   G.close_ledger(player)
+   local frame = player.gui.screen.add{type = "frame", name = "gr_ledger", direction = "vertical"}
+-  frame.auto_center = true
++  put_where_left(player, frame)
+   titlebar(frame, {"gold-rush.ledger"})
+   local tabs = frame.add{type = "tabbed-pane", tags = {gr = "ledger-tabs"}}
+-  local st = {frame = frame, tabs = tabs, good = "coal"}
++  local st = {frame = frame, tabs = tabs, good = "coal", said = {}}
+   local function page(caption)
+     local t = tabs.add{type = "tab", caption = {caption}}
+     local p = tabs.add{type = "flow", direction = "vertical"}
+@@ -1408,7 +1614,24 @@ function G.open_ledger(player, tab)
+ 
+   -- Leaderboard
+   local page1 = page("gold-rush.tab-board")
+-  wrapped(page1, {"gold-rush.board-help"})
++  -- Your own company first, in figures.
++  local card = page1.add{type = "frame", direction = "vertical", style = "inside_shallow_frame_with_padding"}
++  card.style.horizontally_stretchable = true
++  st.company = {}
++  st.company.title = card.add{type = "label", style = "heading_2_label", caption = ""}
++  st.company.title.style.font_color = GOLD
++  local figures = card.add{type = "table", column_count = 4}
++  figures.style.horizontal_spacing = 36
++  figures.style.vertical_spacing = 6
++  figures.style.top_margin = 4
++  for _, key in ipairs({"worth", "cash", "land", "property", "loan", "owed", "supplied", "purses"}) do
++    st.company[key] = figure(figures, {"gold-rush.company-" .. key}, {"gold-rush.company-" .. key .. "-tooltip"})
++  end
++  st.company.holds = card.add{type = "label", caption = ""}
++  st.company.holds.style.top_margin = 4
++  st.company.led = wrapped(card, "", 700)
++  heading(page1, {"gold-rush.board-title"})
++  help_text(page1, {"gold-rush.board-help"})
+   st.goal = wrapped(page1, "")
+   st.goal.style.font = "default-bold"
+   st.board = page1.add{type = "table", column_count = 8}
+@@ -1416,7 +1639,8 @@ function G.open_ledger(player, tab)
+ 
+   -- Railroad
+   local page2 = page("gold-rush.tab-railroad")
+-  wrapped(page2, {"gold-rush.toll-help", tostring(C.TOLL.notice / 3600)})
++  heading(page2, {"gold-rush.railroad-tolls"})
++  help_text(page2, {"gold-rush.toll-help", tostring(C.TOLL.notice / 3600)})
+   st.rate = page2.add{type = "label", style = "bold_label", caption = ""}
+   st.pending = page2.add{type = "label", caption = ""}
+   local set = page2.add{type = "flow", direction = "horizontal"}
+@@ -1426,20 +1650,22 @@ function G.open_ledger(player, tab)
+   small_button(set, {"gold-rush.toll-set"}, {gr = "set-toll"}, 80)
+   st.earned = page2.add{type = "label", caption = ""}
+   st.paid = page2.add{type = "label", caption = ""}
++  heading(page2, {"gold-rush.railroad-water"})
+   st.water = page2.add{type = "label", caption = ""}
++  heading(page2, {"gold-rush.railroad-debts"})
+   st.debt = page2.add{type = "label", caption = ""}
+   st.loan = page2.add{type = "label", caption = ""}
+   st.dues = page2.add{type = "label", caption = ""}
+   page2.add{type = "line"}
+-  page2.add{type = "label", style = "bold_label", caption = {"gold-rush.standing-title"}}
+-  wrapped(page2, {"gold-rush.standing-help", tostring(C.DEMURRAGE.tow / 3600)})
++  heading(page2, {"gold-rush.standing-title"})
++  help_text(page2, {"gold-rush.standing-help", tostring(C.DEMURRAGE.tow / 3600)})
+   st.standing_none = page2.add{type = "label", caption = {"gold-rush.standing-none"}}
+   st.standing = page2.add{type = "table", column_count = 4}
+   st.standing.style.horizontal_spacing = 20
+ 
+   -- Markets: pick a good, see every place that trades it
+   local page3 = page("gold-rush.tab-markets")
+-  wrapped(page3, {"gold-rush.markets-help"})
++  help_text(page3, {"gold-rush.markets-help"})
+   local chooser = page3.add{type = "table", column_count = 15}
+   st.chooser = {}
+   for _, item in ipairs(C.STORE_ITEMS) do
+@@ -1449,6 +1675,9 @@ function G.open_ledger(player, tab)
+     end
+   end
+   st.good_label = page3.add{type = "label", style = "bold_label", caption = ""}
++  st.good_label.style.top_margin = 6
++  st.markets_none = page3.add{type = "label", caption = {"gold-rush.markets-none"}}
++  st.markets_none.visible = false
+   local scroll3 = page3.add{type = "scroll-pane"}
+   scroll3.style.maximal_height = 420
+   st.market_table = scroll3.add{type = "table", column_count = 6}
+@@ -1456,16 +1685,16 @@ function G.open_ledger(player, tab)
+ 
+   -- Towns
+   local page4 = page("gold-rush.tab-towns")
+-  wrapped(page4, {"gold-rush.towns-help", tostring(C.GROWTH.supplied * 100)})
++  help_text(page4, {"gold-rush.towns-help", tostring(C.GROWTH.supplied * 100)})
+   st.nation = page4.add{type = "label", style = "bold_label", caption = ""}
+   local scroll4 = page4.add{type = "scroll-pane"}
+   scroll4.style.maximal_height = 460
+-  st.towns_table = scroll4.add{type = "table", column_count = 8}
++  st.towns_table = scroll4.add{type = "table", column_count = 9}
+   st.towns_table.style.horizontal_spacing = 16
+ 
+   -- Stores
+   local page5 = page("gold-rush.tab-stores")
+-  wrapped(page5, {"gold-rush.stores-help", tostring(C.DEPOT.reach)})
++  help_text(page5, {"gold-rush.stores-help", tostring(C.DEPOT.reach)})
+   st.stores_none = page5.add{type = "label", caption = {"gold-rush.no-stores"}}
+   local scroll5 = page5.add{type = "scroll-pane"}
+   scroll5.style.maximal_height = 460
+@@ -1497,7 +1726,9 @@ function G.open_ledger(player, tab)
+   topic("money", tostring(C.LOAN.base_limit), tostring(C.LOAN.collateral * 100), tostring(C.LOAN.rate * 100), tostring(C.LOAN.period / 3600))
+   topic("goal")
+ 
+-  tabs.selected_tab_index = math.min(tab or 1, #tabs.tabs)
++  -- The tab asked for, or else the one the player last looked at.
++  tab = tab or (storage.gui_ledger_tab and storage.gui_ledger_tab[player.index]) or 1
++  tabs.selected_tab_index = math.max(1, math.min(tab, #tabs.tabs))
+   storage.gui_ledger[player.index] = st
+   G.refresh_ledger(player)
+   player.opened = frame
+diff --git a/scripts/world.lua b/scripts/world.lua
+index d7b0342..78b03b7 100644
+--- a/scripts/world.lua
++++ b/scripts/world.lua
+@@ -4,6 +4,7 @@ local Geo = require("scripts.geo")
+ local St = require("scripts.station")
+ local PLANS = require("scripts.townplans")
+ local Sc = require("scripts.scenery")
++local E = require("scripts.economy")
+ local W = {}
+ 
+ local REMOVED_CONTROLS = {"iron-ore", "copper-ore", "coal", "stone", "uranium-ore", "crude-oil", "enemy-base", "water"}
+@@ -296,6 +297,51 @@ local function town_site(def)
+   return {x = odd(pos.x), y = odd(pos.y)}   -- station track sits on the rail grid
+ end
+ 
++-- A town's label in the world: its name (drawn once, when the town is built), and under it a
++-- badge with the town's level and a line with how many live there. The badge and the population
++-- are drawn again only when the town grows (W.town_grew), never on a timer.
++local BADGE = {r = 0.45, g = 0.3, b = 0.05, a = 0.95}
++local BADGE_RIM = {r = 1, g = 0.8, b = 0.3}
++local LABEL_TEXT = {r = 1, g = 0.9, b = 0.6}
++
++local function thousands(n)
++  local s = tostring(math.floor(n))
++  return (s:reverse():gsub("(%d%d%d)", "%1,"):reverse():gsub("^,", ""))
++end
++W.thousands = thousands
++
++local function draw_badge(def, town)
++  for _, obj in pairs(town.badge or {}) do
++    if obj.valid then obj.destroy() end
++  end
++  local surf, pos = game.surfaces[town.surface_index], town.position
++  if not (surf and pos) then town.badge = nil return end
++  local x, y = pos.x + 0.5, pos.y + 6.9
++  town.badge = {
++    rendering.draw_circle{surface = surf, target = {x, y}, radius = 0.9, color = BADGE, filled = true},
++    rendering.draw_circle{surface = surf, target = {x, y}, radius = 0.9, color = BADGE_RIM, width = 3, filled = false},
++    rendering.draw_text{surface = surf, target = {x, y}, text = tostring(town.level), color = {r = 1, g = 1, b = 1},
++      scale = 1.8, alignment = "center", vertical_alignment = "middle"},
++    rendering.draw_text{surface = surf, target = {x, y + 1.1}, color = LABEL_TEXT, scale = 1.4, alignment = "center",
++      text = {"gold-rush.town-label-population", thousands(E.population(def.id))}},
++  }
++end
++
++-- The text and icon of a town's tag on the map: its level is the icon, a number on a signal.
++local function town_tag(def)
++  local town = storage.towns[def.id]
++  local level = math.max(1, math.min(9, town.level))
++  local text = def.name .. " (" .. def.kind_label .. (def.bank and ", bank" or "") .. ") · pop. " .. thousands(E.population(def.id))
++  return text, {type = "virtual", name = "signal-" .. level}
++end
++
++-- Is this a town's map tag? Older versions marked them with the trading post or a gold bar.
++local function is_town_icon(icon)
++  if not icon then return false end
++  if icon.type == "virtual" then return icon.name ~= nil and icon.name:match("^signal%-%d$") ~= nil end
++  return icon.name == "gr-trading-post" or icon.name == C.GOLD_BAR
++end
++
+ local function build_town(surf, def)
+   local reach = math.ceil(C.TOWN_HALF)
+   local pos = town_site(def)
+@@ -335,6 +381,7 @@ local function build_town(surf, def)
+     surface = surf, target = {pos.x + 0.5, pos.y + 4}, text = def.name, color = {r = 1, g = 0.9, b = 0.6},
+     scale = 3, alignment = "center",
+   }
++  draw_badge(def, town)
+ 
+   town.post = post
+   storage.post_town[post.unit_number] = def.id
+@@ -897,12 +944,52 @@ local function tag_town(force, def)
+   local town = storage.towns[def.id]
+   local p, r = town.position, St.reach() + 4
+   force.chart(town.surface_index, {{p.x - r, p.y - r}, {p.x + r, p.y + r}})
++  local text, icon = town_tag(def)
+   storage.pending_tags[#storage.pending_tags + 1] = {
+     force_index = force.index, surface_index = town.surface_index, position = p,
+-    text = def.name .. " (" .. def.kind_label .. ")", icon = def.bank and C.GOLD_BAR or "gr-trading-post",
++    text = text, icon = icon.name, icon_type = icon.type, town = def.id,
+   }
+ end
+ 
++-- Bring a town's labels into line with its level: the badge in the world and its tag on every
++-- company's map, and any tag still waiting for its chunk. Only a handful of tags near the town
++-- are looked at, so this costs little, and it is only done when a town grows.
++local function relabel_town(def)
++  local town = storage.towns[def.id]
++  if not town.position then return end
++  draw_badge(def, town)
++  local text, icon = town_tag(def)
++  local p = town.position
++  local area = {{p.x - 1, p.y - 1}, {p.x + 1, p.y + 1}}
++  for fi in pairs(storage.charted_forces or {}) do
++    local force = game.forces[fi]
++    if force and force.valid then
++      for _, tag in pairs(force.find_chart_tags(town.surface_index, area)) do
++        if tag.valid and is_town_icon(tag.icon) then
++          tag.icon = icon
++          tag.text = text
++        end
++      end
++    end
++  end
++  for _, t in ipairs(storage.pending_tags or {}) do
++    if t.town == def.id or (t.position.x == p.x and t.position.y == p.y and is_town_icon({type = t.icon_type or "item", name = t.icon})) then
++      t.text, t.icon, t.icon_type, t.town = text, icon.name, icon.type, def.id
++    end
++  end
++end
++
++-- A town has grown.
++function W.town_grew(town_id)
++  local def = C.TOWN_BY_ID[town_id]
++  if def then relabel_town(def) end
++end
++
++-- Every town's labels, drawn afresh: for a game saved before towns had a badge.
++function W.relabel_towns()
++  for _, def in ipairs(C.TOWNS) do relabel_town(def) end
++end
++
+ -- Reveal the towns and parcels on a force's map and queue a map tag for each.
+ function W.reveal_map(force)
+   if storage.charted_forces[force.index] then return end
+@@ -992,7 +1079,7 @@ function W.place_pending_tags()
+   for _, p in ipairs(pending) do
+     local force = game.forces[p.force_index]
+     if force and force.valid then
+-      local tag = force.add_chart_tag(p.surface_index, {position = p.position, text = p.text, icon = {type = "item", name = p.icon}})
++      local tag = force.add_chart_tag(p.surface_index, {position = p.position, text = p.text, icon = {type = p.icon_type or "item", name = p.icon}})
+       p.tries = (p.tries or 0) + 1
+       if not tag and p.tries < 120 then still[#still + 1] = p end
+     end
+diff --git a/tests/core/mods/gr-test/guitest.lua b/tests/core/mods/gr-test/guitest.lua
+index aadaa68..f594226 100644
+--- a/tests/core/mods/gr-test/guitest.lua
++++ b/tests/core/mods/gr-test/guitest.lua
+@@ -8,7 +8,7 @@
+ local Mock = require("__gr-test__/guimock")
+ 
+ return function(m)
+-  local C, E, F, G, Land, Depot, M, T, S = m.C, m.E, m.F, m.G, m.Land, m.Depot, m.M, m.T, m.S
++  local C, E, F, G, Land, Depot, M, T, S, W = m.C, m.E, m.F, m.G, m.Land, m.Depot, m.M, m.T, m.S, m.W
+   local results
+   local function check(name, ok, detail) results[#results + 1] = {name = name, ok = ok and true or false, detail = detail} end
+   -- Run one test; an error inside it is a failure with the error as its detail.
+@@ -573,7 +573,7 @@ return function(m)
+       -- towns
+       st.tabs.selected_tab_index = 4
+       G.on_gui_selected_tab_changed({element = st.tabs, player_index = player.index})
+-      local towns = #st.towns_table.children / 8 - 1
++      local towns = #st.towns_table.children / 9 - 1
+       -- stores
+       st.tabs.selected_tab_index = 5
+       G.on_gui_selected_tab_changed({element = st.tabs, player_index = player.index})
+@@ -719,7 +719,104 @@ return function(m)
+       return shut and again, "shut " .. tostring(shut) .. ", opens again " .. tostring(again)
+     end)
+ 
++    test("windows: the ledger opens again on the tab last looked at", function()
++      G.open_ledger(player, 5)
++      G.close_ledger(player)
++      G.on_gui_click({element = player.gui.top.gr_hud.gr_ledger_button, player_index = player.index})
++      local st = storage.gui_ledger[player.index]
++      local kept = st and st.tabs.selected_tab_index == 5
++      G.close_ledger(player)
++      G.open_ledger(player, 1)   -- a tab asked for is the one shown
++      local asked = storage.gui_ledger[player.index].tabs.selected_tab_index == 1
++      G.close_ledger(player)
++      return kept and asked, "kept " .. tostring(kept) .. ", asked " .. tostring(asked)
++    end)
++
++    test("windows: the leaderboard opens on your company's figures", function()
++      F.update_net_worth()
++      G.open_ledger(player, 1)
++      G.refresh_player(player)
++      local st = storage.gui_ledger[player.index]
++      local c = st.company
++      local town = storage.towns["sacramento"]
++      local had = town.suppliers[fi]
++      town.suppliers[fi] = 1e9   -- the tester supplies Sacramento more than anyone
++      G.refresh_player(player)
++      local led = c.led.caption[1] == "gold-rush.company-leads" and c.led.caption[3]:find("Sacramento") ~= nil
++      town.suppliers[fi] = had
++      local ok = c.title.caption[1] == "gold-rush.company-title" and c.title.caption[2] == "Window Tester"
++        and c.cash.caption == "$" .. G.money(E.balance(fi)) and c.loan.caption == "$" .. G.money(E.account(fi).loan)
++        and c.holds.caption[1] == "gold-rush.company-holds" and led
++      local rows = #st.board.children / 8 - 1
++      G.close_ledger(player)
++      return ok and rows == table_size(storage.companies), "card " .. tostring(ok) .. ", leads " .. tostring(led) .. ", " .. rows .. " companies"
++    end)
++
++    test("windows: a town's window shows its level, people, shortages and suppliers", function()
++      stand_at("sacramento")
++      local def, town = C.TOWN_BY_ID["sacramento"], storage.towns["sacramento"]
++      local used
++      for item, dg in pairs(def.goods) do
++        if dg.rate < 0 and not used then used = item end
++      end
++      local was_stock, was_suppliers = town.goods[used].stock, town.suppliers
++      town.goods[used].stock = 0
++      town.suppliers = {[fi] = 30, [fi + 1000] = 70}
++      G.open_post(player, "sacramento")
++      G.refresh_player(player)
++      local st = storage.gui[player.index]
++      local level = st.level.caption[1] == "gold-rush.town-badge-level" and st.level.caption[2] == tostring(town.level)
++      local people = st.population.caption[1] == "gold-rush.town-population"
++        and st.population.caption[2] == G.money(E.population("sacramento")):gsub("%.%d+$", "")
++      local short = st.short.caption[1] == "gold-rush.town-short" and st.short.caption[2]:find("[item=" .. used .. "]", 1, true) ~= nil
++        and st.rows[used].stock.style.font_color.g < 0.5
++      local share = st.share.caption[2] == "30" and st.chief.caption[1] == "gold-rush.town-chief" and st.chief.caption[3] == "70"
++      local bar = st.growth.value >= 0 and st.growth.value <= 1
++      town.goods[used].stock, town.suppliers = was_stock, was_suppliers
++      G.refresh_player(player)
++      local back = st.rows[used].stock.style.font_color.g == 1
++      G.close_post(player)
++      return level and people and short and share and bar and back,
++        "level " .. tostring(level) .. ", people " .. tostring(people) .. ", short " .. tostring(short) .. ", share " .. tostring(share)
++        .. ", bar " .. tostring(bar) .. ", back " .. tostring(back)
++    end)
++
++    test("towns: the badge and map tag follow a town's level", function()
++      local town = storage.towns["sacramento"]
++      local level = town.level
++      -- people, for show: a town twice the size has twice as many, and more as it grows
++      local chicago = storage.towns["chicago"]
++      local chicago_level = chicago.level
++      chicago.level = 1
++      local pop1 = E.population("chicago") == 2 * C.POPULATION.base
++      chicago.level = 3
++      pop1 = pop1 and E.population("chicago") == 2 * C.POPULATION.base * C.POPULATION.levels[3]
++      chicago.level = chicago_level
++      local badge = town.badge and town.badge[3] and town.badge[3].valid and town.badge[3].text == tostring(level)
++      town.level = level + 1
++      W.town_grew("sacramento")
++      local grown = town.badge[3].valid and town.badge[3].text == tostring(level + 1)
++        and town.badge[4].text[2] == W.thousands(E.population("sacramento"))
++      local want = "signal-" .. (level + 1)
++      local tagged = false
++      local p = town.position
++      for index in pairs(storage.charted_forces) do
++        local f = game.forces[index]
++        for _, tag in pairs(f and f.find_chart_tags(town.surface_index, {{p.x - 1, p.y - 1}, {p.x + 1, p.y + 1}}) or {}) do
++          if tag.icon and tag.icon.name == want and tag.text:find("Sacramento", 1, true) then tagged = true end
++        end
++      end
++      for _, t in ipairs(storage.pending_tags) do
++        if t.town == "sacramento" and t.icon == want then tagged = true end
++      end
++      town.level = level
++      W.town_grew("sacramento")
++      return pop1 and badge and grown and tagged, "population " .. tostring(pop1) .. ", badge " .. tostring(badge) .. ", grown "
++        .. tostring(grown) .. ", tagged " .. tostring(tagged)
++    end)
++
+     test("windows: the ledger opens, refreshes and sets a toll", function()
++      storage.gui_ledger_tab[player.index] = nil   -- opens on the leaderboard
+       G.on_gui_click({element = player.gui.top.gr_hud.gr_ledger_button, player_index = player.index})
+       if not ledger() then return false, "did not open" end
+       G.refresh_player(player)
+-- 
+2.43.0
+
