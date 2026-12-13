@@ -553,9 +553,16 @@
    "sections": [
     {
      "items": [
-      "Polish. Every text of the mod is in Polish: the translation was sent in by a player for 0.8.1, and the texts added or changed since (the new start, prospecting, land auctions, the town and company panels) are translated to match it."
+      "Polish. Every text of the mod is in Polish: the translation is by S3BA, made for 0.8.1, and the texts added or changed since (the new start, prospecting, land auctions, the town and company panels) are translated to match it."
      ],
      "title": "Locale"
+    },
+    {
+     "items": [
+      "The land office's list of parcels is no longer pushed out of the window by a company that holds many deeds. \"Your deeds\" is a list of its own a few rows high, with a scroll bar when there are more.",
+      "The trading window and the ledger are never taller than the screen: their lists shrink to fit a small one."
+     ],
+     "title": "Bugfixes"
     }
    ],
    "version": "0.9.1"

@@ -181,6 +181,12 @@ local function put_where_left(player, frame)
   local at = where and where[frame.name]
   -- Only where it can still be seen: the screen may have been made smaller since.
   local screen = player.display_resolution
+  -- No window is taller than the screen: its lists (scroll panes give way to a parent's greatest
+  -- height) shrink to fit, so that nothing in it is pushed off the bottom.
+  local scale = player.display_scale
+  if screen and scale and scale > 0 then
+    frame.style.maximal_height = math.max(480, math.floor(screen.height / scale) - 48)
+  end
   if at and screen and at.x >= 0 and at.y >= 0 and at.x < screen.width - 120 and at.y < screen.height - 80 then
     frame.location = at
   else
@@ -794,7 +800,13 @@ local function land_office_page(page, player, town_id, st)
   st.ask_fields = {}
   if #mine > 0 then
     heading(page, {"gold-rush.your-deeds"})
-    local own = page.add{type = "table", column_count = 5}
+    -- In a list of their own that stays a few rows high however many deeds there are, so that
+    -- the parcels for sale below are never pushed out of the window. (Every deed is also a row
+    -- of the list below.)
+    local own_scroll = page.add{type = "scroll-pane"}
+    own_scroll.style.maximal_height = 150
+    own_scroll.style.vertically_squashable = false
+    local own = own_scroll.add{type = "table", column_count = 5}
     own.style.horizontal_spacing = 16
     header(own, {"col-parcel", "col-tax", "col-hand-back", "col-asking", "col-deed"})
     for _, def in ipairs(mine) do
@@ -824,6 +836,7 @@ local function land_office_page(page, player, town_id, st)
   end)
   local scroll = page.add{type = "scroll-pane"}
   scroll.style.maximal_height = 420
+  scroll.style.minimal_height = 140
   local tbl = scroll.add{type = "table", column_count = 9}
   tbl.style.horizontal_spacing = 16
   header(tbl, {"col-parcel", "col-kind", "col-ground", "col-size", "col-price", "col-tax", "col-where", "col-owner", "col-deed"})
