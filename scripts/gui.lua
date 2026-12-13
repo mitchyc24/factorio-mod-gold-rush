@@ -10,6 +10,8 @@ local Depot = require("scripts.depots")
 local M = require("scripts.market")
 local T = require("scripts.trains")
 local Goal = require("scripts.goal")
+local A = require("scripts.auction")
+local P = require("scripts.prospect")
 local G = {}
 
 -- Players are looked up through here so the tests can put a stand-in player in their place.
@@ -585,6 +587,8 @@ function G.close_post(player)
   storage.gui[player.index] = nil
 end
 
+local refresh_lots
+
 function G.refresh_post(player)
   local st = storage.gui[player.index]
   if not st then return end
@@ -649,6 +653,7 @@ function G.refresh_post(player)
     local name = M.station_name(key)
     st.note.caption = name and {"gold-rush.depot-note", name} or {"gold-rush.depot-no-station"}
   end
+  if st.lots then refresh_lots(player, st) end
   if st.bank then
     local a = E.account(fi)
     st.bank.owed.caption = {"gold-rush.loan-owed", money(a.loan), money(E.round2(a.loan * C.LOAN.rate))}
@@ -695,9 +700,90 @@ end
 
 local SIZE_KEYS = {"size-small", "size-medium", "size-large"}
 
+-- The parcels the land office has for sale, in a window that is open: who has bid what and how
+-- long is left, and what the button beside each will do. Only what has changed is written.
+refresh_lots = function(player, st)
+  local fi = player.force.index
+  local bidding, now = A.bidding(), game.tick
+  for id, lot in pairs(st.lots) do
+    if lot.status.valid then
+      local p, def, au = storage.parcels[id], C.PARCEL_BY_ID[id], A.get(id)
+      local status, said, action, action_said, live = nil, nil, nil, nil, true
+      if p.owner then
+        -- sold while the window was open
+        status, said, live = F.name(p.owner), "sold:" .. p.owner, false
+      elseif au then
+        local left = math.max(0, math.ceil((au.ends - now) / 60))
+        local clock = string.format("%d:%02d", math.floor(left / 60), left % 60)
+        status, said = {"gold-rush.auction-status", money(au.bid), F.name(au.bidder), clock}, au.bid .. ":" .. au.bidder .. ":" .. clock
+        if au.bidder == fi then
+          action, action_said, live = {"gold-rush.bid-yours-short"}, "yours", false
+        elseif now >= au.ends then
+          -- time is up: it is closed within the second (A.settle), and takes no more bids
+          lot.price = A.next_bid(id)
+          action, action_said, live = {"gold-rush.bid-at", money(lot.price)}, "closed:" .. lot.price, false
+        else
+          lot.price = A.next_bid(id)
+          action, action_said = {"gold-rush.bid-at", money(lot.price)}, "bid:" .. lot.price
+        end
+      else
+        lot.price = def.price
+        status, said = {"gold-rush.for-sale"}, "sale"
+        if bidding then
+          action, action_said = {"gold-rush.bid-at", money(lot.price)}, "open:" .. lot.price
+        else
+          action, action_said = {"gold-rush.buy-deed"}, "buy"
+        end
+      end
+      if lot.said ~= said then
+        lot.said = said
+        lot.status.caption = status
+      end
+      if lot.action_said ~= action_said then
+        lot.action_said = action_said
+        if action then lot.button.caption = action end
+        lot.button.enabled = live
+        lot.button.visible = action ~= nil
+        -- A bid of more than the least that will do is typed beside the button.
+        lot.field.visible = live and (au ~= nil or bidding)
+      end
+    end
+  end
+end
+
+-- What a company knows to be under a parcel, in the land office's list: the assay if it has
+-- prospected the land, and if not, a button to have the town's surveyor do it.
+local function ground_cell(tbl, fi, def)
+  if not P.mineral(def.id) then
+    tbl.add{type = "label", caption = ""}
+    return
+  end
+  local assay = P.assay(fi, def.id)
+  if assay then
+    local tip = {"", {"gold-rush.assay-tooltip", count(assay.tiles), count(assay.amount)}}
+    for _, o in ipairs(assay.ores) do
+      tip[#tip + 1] = "\n"
+      tip[#tip + 1] = {"gold-rush.assay-ore", "[item=" .. o.name .. "]", prototypes.item[o.name].localised_name, count(o.amount), count(o.tiles)}
+    end
+    tbl.add{type = "label", caption = P.assay_line(assay), tooltip = tip}
+  elseif P.known(fi, def.id) then
+    -- land sold before parcels were prospected: it holds the one ore it was sold for
+    tbl.add{type = "label", caption = {"gold-rush.ground-old"}}
+  else
+    local fee = P.fee(def.id)
+    local b = small_button(tbl, {"gold-rush.survey-at", money(fee)}, {gr = "parcel-survey", parcel = def.id, fee = fee}, 110)
+    b.tooltip = {"gold-rush.survey-tooltip", tostring(C.PROSPECT.time[def.size] / 3600), tostring(math.floor(100 * P.progress(fi, def.id)))}
+  end
+end
+
 local function land_office_page(page, player, town_id, st)
   local fi = player.force.index
-  help_text(page, {"gold-rush.land-help", tostring(C.DEED.tax_rate * 100), tostring(C.DEED.tax_period / 3600), tostring(C.DEED.sell_back * 100)})
+  st.lots = {}
+  st.ground = {}   -- parcel id -> the cell that says what is under it (G.prospect_notice)
+  help_text(page, {"gold-rush.land-help", tostring(C.DEED.tax_rate * 100), tostring(C.DEED.tax_period / 3600), tostring(C.DEED.sell_back * 100),
+    tostring(C.AUCTION.time / 3600), tostring(C.AUCTION.raise * 100), tostring(C.AUCTION.extend / 3600)})
+  help_text(page, {"gold-rush.prospect-help", tostring(C.PROSPECT.time[1] / 3600), tostring(C.PROSPECT.time[3] / 3600),
+    tostring(C.PROSPECT.fee * 100), money(C.PROSPECT.min_fee)})
 
   -- Your own deeds
   local mine = {}
@@ -715,7 +801,7 @@ local function land_office_page(page, player, town_id, st)
       local p = storage.parcels[def.id]
       own.add{type = "label", caption = def.name}
       own.add{type = "label", caption = "$" .. money(Land.tax(def))}
-      small_button(own, "$" .. money(Land.sell_back_price(def)), {gr = "parcel-sell", parcel = def.id}, 100)
+      small_button(own, "$" .. money(Land.sell_back_price(def, p)), {gr = "parcel-sell", parcel = def.id}, 100)
       st.ask_fields[def.id] = number_field(own, p.asking, {gr = "ask-field"})
       small_button(own, {p.asking and "gold-rush.relist" or "gold-rush.list"}, {gr = "parcel-list", parcel = def.id}, 100)
     end
@@ -738,20 +824,34 @@ local function land_office_page(page, player, town_id, st)
   end)
   local scroll = page.add{type = "scroll-pane"}
   scroll.style.maximal_height = 420
-  local tbl = scroll.add{type = "table", column_count = 8}
+  local tbl = scroll.add{type = "table", column_count = 9}
   tbl.style.horizontal_spacing = 16
-  header(tbl, {"col-parcel", "col-kind", "col-size", "col-price", "col-tax", "col-where", "col-owner", "col-deed"})
+  header(tbl, {"col-parcel", "col-kind", "col-ground", "col-size", "col-price", "col-tax", "col-where", "col-owner", "col-deed"})
   for _, row in ipairs(list) do
     local def, p = row.def, row.p
     tbl.add{type = "label", caption = def.name}
     tbl.add{type = "label", caption = {"gold-rush.kind-" .. def.kind}}
-    tbl.add{type = "label", caption = {"gold-rush." .. SIZE_KEYS[def.size]}}
+    -- In a cell of its own, so that it alone is written again when the parcel is prospected.
+    local ground = tbl.add{type = "flow", direction = "horizontal"}
+    ground.style.vertical_align = "center"
+    ground_cell(ground, fi, def)
+    if P.mineral(def.id) then st.ground[def.id] = ground end
+    local side = tostring(2 * def.half)
+    tbl.add{type = "label", caption = {"gold-rush.size-of", {"gold-rush." .. SIZE_KEYS[def.size]}, side}}
     tbl.add{type = "label", caption = "$" .. money(def.price)}
     tbl.add{type = "label", caption = "$" .. money(Land.tax(def))}
     tbl.add{type = "label", caption = row.where}
     if not p.owner then
-      tbl.add{type = "label", caption = {"gold-rush.for-sale"}}
-      small_button(tbl, {"gold-rush.buy-deed"}, {gr = "parcel", parcel = def.id, price = def.price, owner = 0}, 110)
+      -- For sale at the land office: bought outright, or bid for. What these two say is kept
+      -- up to date as the bidding goes (refresh_lots).
+      local lot = {status = tbl.add{type = "label", caption = ""}}
+      local cell = tbl.add{type = "flow", direction = "horizontal"}
+      cell.style.vertical_align = "center"
+      lot.button = small_button(cell, "", {gr = "parcel-bid", parcel = def.id}, 130)
+      lot.field = number_field(cell, nil, {gr = "bid-field"}, 70)
+      lot.field.tooltip = {"gold-rush.bid-field-tooltip", tostring(C.AUCTION.raise * 100)}
+      lot.field.visible = false
+      st.lots[def.id] = lot
     elseif p.owner == fi then
       tbl.add{type = "label", caption = {"gold-rush.yours"}}
       tbl.add{type = "label", caption = p.asking and {"gold-rush.listed-at", money(p.asking)} or ""}
@@ -1722,7 +1822,10 @@ function G.open_ledger(player, tab)
     local text = wrapped(scroll6, {"gold-rush.guide-" .. key, ...}, 700)
     text.style.bottom_margin = 8
   end
+  topic("start", money(C.START.cash), C.TOWN_BY_ID[C.START.town].name, money(C.LOAN.base_limit))
   topic("gold", tostring(C.GOLD_PEG))
+  topic("ground", tostring(C.PROSPECT.time[1] / 3600), tostring(C.PROSPECT.time[3] / 3600), tostring(C.PROSPECT.fee * 100),
+    money(C.PROSPECT.min_fee), tostring(C.MINING.speed * 60))
   topic("towns")
   topic("trains", tostring(C.WATER.tower_radius), tostring(C.WATER.barrel))
   topic("cars", tostring(math.floor(C.COUPLE.speed * 216 + 0.5)))
@@ -1836,6 +1939,7 @@ function G.parcel_action(player, tags)
       game.forces[seller].print({"gold-rush.deed-sold", C.PARCEL_BY_ID[tags.parcel].name, F.name(fi)})
       G.update_balance(game.forces[seller])
     end
+    if ok then G.deed_notice(player.force, tags.parcel) end
   elseif tags.gr == "parcel-sell" then
     ok, why = Land.sell_parcel(fi, tags.parcel)
   else
@@ -1854,6 +1958,111 @@ function G.parcel_action(player, tags)
   end
   G.update_balance(player.force)
   G.open_post(player, st.market, st.tabs.selected_tab_index)
+end
+
+-- What a company is told about mineral land it has just been given the deed to: that its ore
+-- is found, if the company had prospected it, and that it must be prospected before anything
+-- can be dug there, if not.
+function G.deed_notice(force, parcel_id)
+  if not P.mineral(parcel_id) then return end
+  local p, def = storage.parcels[parcel_id], C.PARCEL_BY_ID[parcel_id]
+  if P.unfound(parcel_id) then
+    force.print({"gold-rush.deed-unprospected", def.name, tostring(C.PROSPECT.time[def.size] / 3600), money(P.fee(parcel_id))})
+  elseif not p.old_ore then
+    force.print({"gold-rush.deed-ore-found", def.name})
+  end
+end
+
+-- What a company is told as it prospects: when it sets about a parcel, and what it finds.
+-- Its land office windows show what was found: only the parcel's own cell is written again, so
+-- a bid being typed, or an order being changed on another tab, is left alone. Ore put in the
+-- ground is known to every company, so then everybody's window is brought up to date.
+function G.prospect_notice(force, parcel_id, result, found)
+  local def = C.PARCEL_BY_ID[parcel_id]
+  if result == "started" then
+    force.print({"gold-rush.prospect-started", def.name, tostring(C.PROSPECT.time[def.size] / 3600)})
+    return
+  end
+  local assay = P.assay(force.index, parcel_id)
+  if assay then force.print({"gold-rush.prospect-done", def.name, P.assay_line(assay), count(assay.amount)}) end
+  if found then
+    force.print({"gold-rush.deed-ore-found", def.name})
+  elseif P.unfound(parcel_id) and storage.parcels[parcel_id].owner ~= force.index then
+    -- Prospected, and nothing in the ground: say why, or it looks as if something went wrong.
+    force.print({"gold-rush.prospect-no-deed", def.name})
+  end
+  local forces = found and game.forces or {force}
+  for _, f in pairs(forces) do
+    for _, player in ipairs(players_of(f)) do
+      local st = storage.gui[player.index]
+      local cell = st and st.ground and st.ground[parcel_id]
+      if cell and cell.valid then
+        cell.clear()
+        ground_cell(cell, f.index, def)
+      end
+    end
+  end
+end
+
+-- Pay the town to prospect a parcel (scripts/prospect.lua).
+function G.survey_action(player, tags)
+  local st = storage.gui[player.index]
+  if not (st and st.lots and in_reach(player, st.market)) then complain(player, "too-far") return end
+  local ok, found = P.buy(player.force.index, tags.parcel, st.market, tags.fee)
+  if not ok then
+    complain(player, found)
+    if found ~= "no-money" then G.open_post(player, st.market, st.tabs.selected_tab_index) end
+    return
+  end
+  G.update_balance(player.force)
+  G.prospect_notice(player.force, tags.parcel, "done", found)
+end
+
+-- Land the land office has for sale: buy it outright, or bid for it (scripts/auction.lua). A
+-- bid is the least that will do, unless more is typed in the box beside the button.
+function G.bid_action(player, tags)
+  local st = storage.gui[player.index]
+  if not (st and st.lots and in_reach(player, st.market)) then complain(player, "too-far") return end
+  local fi = player.force.index
+  local lot = st.lots[tags.parcel]
+  local field = lot and lot.field
+  local text = field and field.valid and field.visible and field.text or ""
+  local amount
+  if text ~= "" then
+    amount = typed(text)
+    if not amount then complain(player, "bad-amount") return end
+  end
+  local result, au, beaten = A.bid(fi, tags.parcel, amount, lot and lot.price)
+  if not result then
+    complain(player, au)
+    refresh_lots(player, st)
+    return
+  end
+  if field and field.valid then field.text = "" end
+  G.update_balance(player.force)
+  local name = C.PARCEL_BY_ID[tags.parcel].name
+  if result == "bought" then
+    G.open_post(player, st.market, st.tabs.selected_tab_index)
+    G.deed_notice(player.force, tags.parcel)
+    return
+  end
+  local left = tostring(math.ceil((au.ends - game.tick) / 3600))
+  if result == "opened" then
+    game.print({"gold-rush.auction-opened", F.name(fi), name, money(au.bid), left, money(A.next_bid(tags.parcel))})
+  else
+    game.print({"gold-rush.auction-raised", F.name(fi), name, money(au.bid), left})
+    local loser = game.forces[beaten]
+    if loser then
+      loser.print({"gold-rush.auction-outbid", name, money(A.next_bid(tags.parcel))})
+    end
+    -- The money given back pays first what the beaten bidder owes (scripts/auction.lua), so
+    -- other companies' balances may have moved as well as its own.
+    for index in pairs(storage.companies or {}) do
+      local company = game.forces[index]
+      if company then G.update_balance(company) end
+    end
+  end
+  refresh_lots(player, st)
 end
 
 function G.loan_action(player, tags)
@@ -1976,6 +2185,10 @@ function G.on_gui_click(e)
     if storage.gui_seen then storage.gui_seen[player.index] = nil end
   elseif action == "buy" or action == "sell" then
     G.hand_trade(player, tags)
+  elseif action == "parcel-bid" then
+    G.bid_action(player, tags)
+  elseif action == "parcel-survey" then
+    G.survey_action(player, tags)
   elseif action == "parcel" or action == "parcel-sell" or action == "parcel-list" then
     G.parcel_action(player, tags)
   elseif action == "borrow" or action == "repay" or action == "repay-all" then

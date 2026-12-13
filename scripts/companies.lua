@@ -1,11 +1,11 @@
--- Each player runs their own company: a force with its own claim, money, track and trains.
+-- Each player runs their own company: a force with its own money, land, track and trains.
 local C = require("scripts.config")
 local E = require("scripts.economy")
 local W = require("scripts.world")
 local F = {}
 
 function F.init()
-  storage.companies = storage.companies or {}          -- force index -> {name, claim}
+  storage.companies = storage.companies or {}          -- force index -> {name, claim (the slot of its claim, if it was given one)}
   storage.player_company = storage.player_company or {} -- player index -> force index
 end
 
@@ -16,9 +16,30 @@ function F.name(force_index)
   return c and c.name or "?"
 end
 
--- Create a company with a fresh claim in the gold field.
-function F.create(display_name)
-  local force = game.create_force("gr-company-" .. (#storage.claims + 1))
+-- A name for a new company's force that no force has yet. (Forces were once numbered by the
+-- claims staked, and a company now has none.)
+local function force_name()
+  local n = table_size(storage.companies) + 1
+  while game.forces["gr-company-" .. n] do n = n + 1 end
+  return "gr-company-" .. n
+end
+
+-- Where a new company starts: in the street before the founding town's trading post, within
+-- reach of its bank and land office. The gold field, if that town is not on the map.
+function F.home()
+  local town = storage.towns and storage.towns[C.START.town]
+  if town and town.position then
+    return {x = town.position.x + 3, y = town.position.y + 5}, game.surfaces[town.surface_index]
+  end
+  return storage.origin, game.surfaces[1]
+end
+
+-- Create a company. It starts in the founding town with C.START.cash and no land.
+-- claim: stake it a claim in the gold field as well and start it there with nothing, as every
+-- company was before 0.9.0. No player's company is made that way now; the tests and the speed
+-- benchmark still do it, because games begun before 0.9.0 have claims and their rules still hold.
+function F.create(display_name, claim)
+  local force = game.create_force(force_name())
   -- Companies compete with money, not guns.
   for _, other in pairs(game.forces) do
     if other.index ~= force.index then
@@ -26,15 +47,23 @@ function F.create(display_name)
       other.set_cease_fire(force, true)
     end
   end
-  local claim = W.build_claim(force)
-  local surf = game.surfaces[1]
-  force.set_spawn_position(claim.centre, surf)
-  local r = C.CLAIM_HALF + 40
-  force.chart(surf, {{claim.centre.x - r, claim.centre.y - r}, {claim.centre.x + r, claim.centre.y + r}})
+  local company = {name = display_name}
+  if claim then
+    local staked = W.build_claim(force)
+    local surf = game.surfaces[1]
+    force.set_spawn_position(staked.centre, surf)
+    local r = C.CLAIM_HALF + 40
+    force.chart(surf, {{staked.centre.x - r, staked.centre.y - r}, {staked.centre.x + r, staked.centre.y + r}})
+    company.claim = staked.slot
+  else
+    local home, surf = F.home()
+    force.set_spawn_position(home, surf)
+  end
   W.reveal_map(force)
   W.add_company_stops(force)
-  storage.companies[force.index] = {name = display_name, claim = claim.slot}
-  E.account(force.index)
+  storage.companies[force.index] = company
+  local a = E.account(force.index)
+  if not claim then a.balance = E.round2(C.START.cash) end
   storage.networth = storage.networth or {}
   storage.networth[force.index] = F.net_worth(force.index)   -- on the leaderboard from the start
   return force
@@ -61,12 +90,19 @@ function F.join(player)
   local force = F.create(player.name)
   storage.player_company[player.index] = force.index
   player.force = force
-  local surf = game.surfaces[1]
-  local claim = storage.claims[storage.companies[force.index].claim + 1]
-  local pos = surf.find_non_colliding_position("character", claim.centre, 10, 0.5) or claim.centre
-  player.teleport(pos, surf)
+  local home, surf = F.home()
+  player.teleport(surf.find_non_colliding_position("character", home, 10, 0.5) or home, surf)
+  F.tip(player)
   return force
 end
+
+-- What a newcomer is told: what they have, and that the bank will lend them their seed money.
+function F.tip_text()
+  local def = C.TOWN_BY_ID[C.START.town]
+  return {"gold-rush.start-tip", string.format("%.2f", C.START.cash), def and def.name or "?",
+    tostring(C.LOAN.base_limit), tostring(C.LOAN.rate * 100), tostring(C.LOAN.period / 3600)}
+end
+function F.tip(player) player.print(F.tip_text()) end
 
 -- Net worth: cash less debts, plus land and railroad property at fixed prices. Market prices
 -- are deliberately not used, so the score can't be inflated by pushing prices around.
@@ -75,7 +111,7 @@ local ASSET_NAMES = {"rail-signal", "rail-chain-signal", "train-stop", "locomoti
   "gr-logging-camp", "gr-sawmill", "gr-smithy",
   "gr-water-tower", "gr-depot", "burner-mining-drill", "stone-furnace", "burner-inserter", "wooden-chest", "offshore-pump",
   "transport-belt",
-  "pipe", "pipe-to-ground"}
+  "pipe", "pipe-to-ground", "gr-buggy"}
 
 -- Every kind of track there is, by name. The same in every game with the same mods, so it is
 -- worked out once and kept here and not in the save.
@@ -112,7 +148,8 @@ function F.net_worth(force_index)
       end
     end
   end
-  local cash = E.round2(a.balance - E.total_debt(force_index) - a.loan)
+  -- (Money standing in a bid for land is still the company's until the bid wins.)
+  local cash = E.round2(a.balance + (a.held or 0) - E.total_debt(force_index) - a.loan)
   return {cash = cash, land = a.deeds, property = property, total = E.round2(cash + a.deeds + property)}
 end
 

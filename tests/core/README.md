@@ -17,7 +17,14 @@ In the game (`mods/gr-test/control.lua`): the map (coastline, sea, mountains, to
 parcels and their ore or timber, no stray ore, lakes or biters), companies and claims, the price model
 (including that buying and selling straight back never pays), the bank, loans and interest,
 debts (set-off between two companies, a ring of debts), land rules, parcel sales (at the price
-shown), land tax, resale and abandonment (the owner standing on the land), tolls, running dry and watering, a water tower's fee
+shown), land tax, resale (the owner standing on the land), land kept and taxed though bare,
+deposits (all five ores in every one, the district's ore leading, no two alike, nothing in the
+ground of unsold land), prospecting (time on the land in more than one visit, the surveyor's fee
+and where it goes, what one company knows kept from the others, the ore found when the holder
+has prospected and at once for a buyer who had, a game from before prospecting put right, a
+drill on mixed ground digging more than one ore, slowly), auctions (no bid after the time is up, a beaten bidder's money paying what they owe, sold outright with one
+company, the opening bid at the price or more, the 5% raise, a bidder's money held and given
+back, the last-minute extension, the deed going for what was bid), tolls, running dry and watering, a water tower's fee
 (the usual fee, set only by the owner, a cut at once and a raise after notice, the map setting's
 cap, the owner's own engines drinking free), the ending (no goal, a fortune won once and again
 when set afresh, the books closing, the last spike from ocean to ocean), the tender (never

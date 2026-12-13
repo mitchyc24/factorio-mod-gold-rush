@@ -1,4 +1,33 @@
 ---------------------------------------------------------------------------------------------------
+Version: 0.9.0
+Date: 2026-12-13
+  Breaking changes:
+    - A new game starts differently: see Features. A game saved with 0.8.3 loads and plays on, and its companies keep their claims, their veins and everything they have built; nobody is given a claim any more, so a player who joins such a game starts in Sacramento like any other newcomer.
+    - When a game from before 0.9.0 is loaded, every mineral parcel still for sale has its old single ore taken up and becomes mixed ground to be prospected; you are told how many. Land a company already holds keeps the ore it was sold with, and the land office shows it "As sold".
+    - Burner drills dig more slowly and burn less coal in every game, old or new: 6 ore a minute (gold, 0.75), and a coal every 67 seconds. Ore already in the ground of an older game is not made richer to match.
+    - The bank's opening credit is $500, not $1,000. A company that already owes more than its new limit is not called in; it can borrow no more until it is under the limit.
+    - A parcel that is worked out or felled no longer becomes open range. It stays its holder's, and stays taxed, until it is sold.
+    - Any trading window or ledger left open in the save is closed, as with every update.
+  Features:
+    - A new start. Every company begins in Sacramento with $250, a horse and buggy, and no land, claim or tools. The bank lends the rest of the seed money; the first parcel, the drills, the furnace and the coal are bought like everything else.
+    - The horse and buggy: needs no fuel, carries 8 stacks, makes about 60 km/h, and can be set down anywhere. It is not a building: it does not stop land being sold back, and it stays its company's when land it stands on is sold.
+    - No ground holds one ore alone. Every deposit is stone, coal, copper and iron mixed, with a trace of gold, and at least a tile of each. The ore a district is known for leads with 45% to 65% of the tiles; gold is 1% to 4%, or 12% to 22% in gold country. Each ore lies thickest on its own side, so where a drill is set decides what it digs.
+    - What lies under a parcel is different in every game (it goes by the map's seed), and a deposit can be a quarter poorer or a third richer than usual for its size.
+    - Prospecting. Nobody knows what a parcel holds until their company has prospected it: by standing on the land for 2, 3 or 5 minutes by its size, in one visit or several, or by paying a town's surveyor a tenth of the parcel's price (at least $20) at the land office. What a company finds out is its own, shown in the land office's new "In the ground" column and in a line under the parcel's sign that only that company sees.
+    - The ore of a parcel is put in the ground only when the company that holds the deed has prospected it. Prospect land you do not hold and you learn what is there, and are told that nothing can be dug until the deed is yours; buy it then and the ore is found at once. Ore in the ground is there for everyone to see.
+    - Land auctions. With two or more companies in the game, the land office sells by auction: an opening bid of the parcel's price or more, five minutes of bidding, each bid at least 5% over the last, and a bid in the last minute puts the clock back to a minute. Every bid is announced to everyone. The money bid is held until the bid is beaten or wins; to bid more than the least, type the bid in the box beside the button. With one company in the game land is sold at its price as before.
+    - Nine small starter parcels round Sacramento, $250 to $500: gold, iron, copper, coal and stone, a buggy ride from the start.
+    - Fifteen hub parcels: bare ground 48, 64 or 80 tiles square, sold cheaply by the tile, for a yard, a depot or a home base.
+    - Stone can be quarried. Quarry parcels and the stone in every deposit burn to brick in a furnace, to sell to the towns that use it.
+  Changes:
+    - Deposits are a tile wider all round and hold four times as much, to go with the slower drill: a small one keeps twenty drills busy for about thirteen hours.
+    - A deed won at auction counts for what was bid: that is its worth in net worth, and half of it is what the land office gives to have it back. Tax stays on the parcel's price.
+    - Money standing in a bid still counts in a company's net worth. Given back, it first pays anything the company has come to owe other companies while it was held.
+    - Cliffs, as well as trees and rocks, are cleared from over a parcel's deposit.
+    - The ledger's "How to play" has a page on the ground and prospecting, and its pages on the start, gold and land are rewritten for the new start.
+  Bugfixes:
+    - None of 0.8.3's. (Faults found in 0.9.0 before release, by review and in play, are fixed in it: a late bid reopening a closed auction, a buggy counted as a building, a teammate's prospecting wiping a bid being typed, and a stale "Prospecting" line under a parcel's sign.)
+---------------------------------------------------------------------------------------------------
 Version: 0.8.3
 Date: 2026-12-12
   Breaking changes:

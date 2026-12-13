@@ -388,3 +388,73 @@ Implemented since your first test (for reference):
         should come back where you left them, and the ledger on the same tab;
       - the water tower's fee panel still sits beside the tower's window (0.7.2), and an order
         that sells and buys still reads as both in the Everywhere column (0.8.1).
+
+
+    VERSION 0.9.0, IN PROGRESS — mixed ore, prospecting, and bidding above the price (Dec 12)
+    Built on the 0.9.0 branch (new start in Sacramento, buggy, hubs, auctions, slow rich mining),
+    which already had the 5-minute auction, the 5% raise and the last-minute rule. Not released:
+    info.json still says 0.8.3 and there is no changelog entry yet.
+
+    What is new
+    - No parcel holds one ore alone. Every deposit is stone, coal, copper and iron mixed, with
+      a trace of gold, and every deposit has at least a tile of each. A parcel is "known for"
+      one ore (what the land office used to say it held): that ore is 45% to 65% of the tiles.
+      Gold is 1% to 4%, or 12% to 22% in gold country. Each ore lies thickest on its own side of
+      the deposit, so where you set a drill decides what it digs.
+    - What is under a parcel is different in every game (it goes by the map seed), and a
+      deposit can be 25% poorer or 35% richer than usual for its size. So prospecting tells
+      you something worth knowing before you bid.
+    - Prospecting. Nobody knows a parcel's mix until their company has prospected it:
+        - stand on the land (on foot or in the buggy) for 2, 3 or 5 minutes by its size, in
+          one visit or several. A line under the parcel's sign, which only your company sees,
+          counts it off and then shows what you found;
+        - or press "Survey $…" in the land office list: a tenth of the parcel's price, at least
+          $20, paid into the town's treasury, and you know at once.
+      What you find out is your company's alone. The land office list shows it in a new column,
+      "In the ground"; point at it for the tonnage.
+    - The ore is not in the ground until the company that holds the deed has prospected the
+      parcel. Buy it blind and you must prospect it before there is anything to dig; buy it
+      after prospecting and the ore is found the moment the deed is yours. Once ore is in the
+      ground everyone can see it, so everyone then knows that parcel.
+    - Bidding: the button still bids the least that will do. To open above the price, or raise
+      by more than 5%, type your bid in the box beside the button first.
+    - Measured without a window: a drill digs ten from one tile under it, then turns to the
+      next tile. So a drill's mix shows over minutes, not ore by ore.
+
+    MY CALLS, all easy to change (C.DEPOSIT and C.PROSPECT in scripts/config.lua)
+    - The district's ore still leads each parcel, so Mesabi is still iron country. If you
+      would rather every parcel were an even lottery of the four, say so.
+    - You may bid for land you have not prospected. Prospecting is only forced before digging.
+    - The surveyor is instant. That lets a rival who hears your opening bid pay to find out
+      what you are bidding for within the five minutes.
+    - Deposits are a tile wider all round than the old single-ore patches, so the leading ore
+      is about as plentiful as the whole patch used to be and the other ores are extra.
+    - Gold starter parcels are no longer a pure vein: a few tiles of gold among the rest.
+
+    Your current save
+    - It loads. Within a second of loading, parcels still for sale have their old single ore
+      taken up and become mixed ground to prospect; you are told how many. Land you already
+      own keeps the ore it has and shows "As sold" in the new column.
+
+    Please check, since I can't see a window
+    - The land office tab: the new "In the ground" column (a "Survey $…" button, or the ore
+      pictures with percentages), and whether the table has become too wide.
+    - With a second player: the bid box beside the bid button, and a bid typed into it.
+    - Stand on an unprospected parcel: the "Prospecting: n%" line under its sign should count
+      up once a second, and only your company should see it. When it finishes, the ore should
+      appear if the land is yours.
+    - Prospecting from the map or a remote view should do nothing. I used the game's record of
+      where the player really stands, which I could not try without a player.
+    - A drill set across two ores: ten of one, then ten of the other.
+
+    Found on the way, not fixed
+    - Comstock Lode lies across the two tracks of Virginia City's north port (22 pieces of
+      town track are inside the parcel). It was so before this work: the parcel is pushed one
+      way by a neighbour and the other by the town until the game gives up. The deposit itself
+      is clear of the track. Moving the parcel would change the map for new games; your call.
+    - The pitch page and the portal description quoted 0.8.3's figures (62 ore parcels, a
+      $1,000 loan). They now give this branch's (71 and $500), in the files only: nothing has
+      been uploaded, and the wording round them is still 0.8.3's.
+    - The buggy had no name or description text. Added.
+    - The tests had not been brought up to the 0.9.0 start. They are now: companies in the
+      tests are still given claims, as the 0.9.0 code allows for.

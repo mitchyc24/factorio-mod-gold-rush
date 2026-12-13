@@ -74,8 +74,8 @@ def claims(f):
     add(d, r"Each tender adds # to the train's tanks", [W["per_tender"]])
     add(d, r"every town sells them \(\$#\)\. Thrown at a standing engine, a barrel pours # into its tank", [price["gr-water-barrel"], W["barrel"]])
     add(d, r"and the # that fill the towns", [c["town_buildings"]])
-    add(d, r"a #×# claim in the gold field", [2 * C["CLAIM_HALF"], 2 * C["CLAIM_HALF"]])
-    add(d, r"with a #×# gold vein", [C["VEIN"]["w"], C["VEIN"]["h"]])
+    add(d, r"every player gets their own force, \$#, a horse and buggy", [C["START"]["cash"]])
+    add(d, r"keeps its #×# claims in the gold field", [2 * C["CLAIM_HALF"], 2 * C["CLAIM_HALF"]])
     add(d, r"every bank trades gold bars at a fixed \$# both ways", [C["GOLD_PEG"]])
     add(d, r"kept stocked to #% of target in everything it uses gains a level after #, #, # and # supplied minutes; each level adds #% to",
         [G["supplied"] * 100] + G["minutes"] + [G["per_level"] * 100])
@@ -89,7 +89,6 @@ def claims(f):
     add(p, r"# real towns; # ore parcels and # stands of timber", [c["towns"], c["ore_parcels"], c["timber_parcels"]])
     add(p, r"San Francisco to New York is about # tiles", [hundreds(c["sf_ny_km"])])
     add(p, r"Every bank trades gold bars at \$#", [C["GOLD_PEG"]])
-    add(p, r"walk or ride to Sacramento, # km west", [round(c["sacramento_km"])])
 
     # The pitch page ------------------------------------------------------------------------------
     h = "pitch/index.html"

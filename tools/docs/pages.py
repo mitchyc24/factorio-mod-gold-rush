@@ -20,7 +20,8 @@ ICONS = {"locomotive": "steam-locomotive", "cargo-wagon": "boxcar", "cliff-explo
          "gr-trading-post": "trading-post"}
 PORTAL = "https://mods.factorio.com/mod/"
 FONTS = "https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Serif:ital,wght@0,400;0,600;1,400&family=Rye&display=swap"
-PARCEL_HEX = {"gold": "#ffd228", "coal": "#191919", "iron": "#4682c8", "copper": "#e67832", "timber": "#226830"}
+PARCEL_HEX = {"gold": "#ffd228", "coal": "#191919", "iron": "#4682c8", "copper": "#e67832", "stone": "#b9a98c", "timber": "#226830",
+              "hub": "#d8d8d8"}
 
 
 def esc(s):
@@ -209,7 +210,7 @@ A fan-made mod: not made or endorsed by Wube Software, the makers of Factorio.</
             ("trains.html", "Steam",
              f'Engines burn coal and drink water. There are {c["engines"]} classes of engine, a tender, water towers along the line, and water barrels for the engine that runs dry anyway. Three cars: boxcar, ore car, express car.'),
             ("map.html#parcels", "Land",
-             "A claim of your own, parcels sold by deed, land tax, and open range where anyone may lay track."),
+             "Parcels sold by deed, and by auction when there is a rival to bid against. No ground holds one ore alone, and nobody knows what a parcel holds until they have prospected it. Land tax, and open range where anyone may lay track."),
             ("industry.html", "A little industry",
              "Logging camps, sawmills and smithies on land you own turn timber and iron into lumber, tools and rails."),
             ("books.html", "Companies",
@@ -224,7 +225,7 @@ A fan-made mod: not made or endorsed by Wube Software, the makers of Factorio.</
             ("towns.html", "Towns", f'The {c["kinds"]} kinds of town, what each makes and wants, and all {c["towns"]} town plans.'),
             ("market.html", "Market", "Usual prices, how a price moves with stock, and what the country makes and uses."),
             ("trains.html", "Trains", "Engines, cars, water and coal."),
-            ("industry.html", "Industry", "The gold claim, the works and their recipes."),
+            ("industry.html", "Industry", "The start, digging and smelting, the works and their recipes."),
             ("books.html", "The books", "Every charge, rate and time limit in the rules."),
             ("art.html", "Art", "Every building, vehicle, animal and icon drawn for the mod."),
             ("code.html", "Code", "For modders: the files, the console command and the remote interface."),
@@ -242,7 +243,7 @@ A fan-made mod: not made or endorsed by Wube Software, the makers of Factorio.</
   <div class="hero-text">
     <p class="eyebrow">A mod for Factorio {esc(info["factorio_version"])} · beta · version {esc(info["version"])}</p>
     <h1>{esc(info["title"])}</h1>
-    <p class="hero-lede">Factorio with the factory taken out and the trains left in. Start on a small gold claim, buy a steam engine, lay track between real frontier towns, and trade at prices that move with supply and demand.</p>
+    <p class="hero-lede">Factorio with the factory taken out and the trains left in. Start in Sacramento with a little cash and a horse and buggy, buy land and prospect it, buy a steam engine, lay track between real frontier towns, and trade at prices that move with supply and demand.</p>
     <p class="hero-go"><a class="button primary" href="{self.portal}">Get it on the mod portal</a> <a class="button" href="#start">How to start</a></p>
     <p class="hero-note">The base game is all it needs. For one player, or for rival railroad companies on the same map. No research, no electricity, no biters.</p>
   </div>
@@ -252,7 +253,7 @@ A fan-made mod: not made or endorsed by Wube Software, the makers of Factorio.</
 <ul class="tiles">{"".join(f"<li><b>{num(n)}</b><span>{esc(label)}</span></li>" for n, label in tiles)}</ul>
 
 <h2>What it is</h2>
-<p>There is no research, no electricity, no biters and almost no crafting. You start on a cramped gold claim in the Sierra foothills, smelt bars, sell them at the bank in Sacramento, and spend the money on rails and a steam engine. After that the money is in carrying the right thing to the right town before somebody else does.</p>
+<p>There is no research, no electricity, no biters and almost no crafting. You start in Sacramento with a little cash, a horse and buggy and no land: borrow at the bank, buy or bid for a first parcel, prospect it, dig and smelt what it holds, and spend the money on rails and a steam engine. After that the money is in carrying the right thing to the right town before somebody else does.</p>
 <p>It is made for multiplayer: every player runs their own railroad company on the same map. It also plays solo. Every building, engine, car and icon is drawn for the mod.</p>
 <ul class="cards features">{"".join(f'<li><h3><a href="{h}">{esc(t)}</a></h3><p>{esc(d)}</p></li>' for h, t, d in features)}</ul>
 
@@ -264,7 +265,7 @@ A fan-made mod: not made or endorsed by Wube Software, the makers of Factorio.</
 <h2 id="start">How to start</h2>
 <ol class="steps">
 <li>In Factorio, open <b>Mods</b>, choose <b>Install</b>, search for <b>{esc(info["title"])}</b> and install it; or download it from the <a href="{self.portal}">mod portal</a>. Then start a <b>new</b> game. The base game is all it needs, and it also loads alongside Space Age.</li>
-<li>Mine the vein on your claim, smelt the ore into bars, and walk or ride to Sacramento, about {num(tens(c["sacramento_km"]))} km west. The bank there pays {money(C["GOLD_PEG"])} a bar.</li>
+<li>You are in Sacramento with {money(C["START"]["cash"])} and a horse and buggy. Open the trading post: borrow at the bank (up to {money(C["LOAN"]["base_limit"])} to begin with), buy a first parcel at the land office, and a drill, a furnace and coal at the store. Ride out, prospect your land, and bring back what you dig. Every bank pays {money(C["GOLD_PEG"])} for a gold bar.</li>
 <li>Open the ledger (top left) and read "How to play". Then buy rails and a Switcher ({money(engines["gr-switcher"]["price"])}) and lay your first line.</li>
 </ol>
 <div class="banner"><b>Gold Rush is a total conversion.</b> It replaces the map, the recipes and the research. Start a new game for it, and switch it off before loading any other save.</div>
@@ -303,7 +304,7 @@ A fan-made mod: not made or endorsed by Wube Software, the makers of Factorio.</
             ("towns.html", "Towns", f'The {c["kinds"]} kinds of town, what each makes and wants, and all {c["towns"]} town plans.'),
             ("market.html", "Market", "Base prices, how a price moves with stock, and what the country makes and uses."),
             ("trains.html", "Trains", "Engines, cars, water and coal."),
-            ("industry.html", "Industry", "The gold claim, the works and their recipes."),
+            ("industry.html", "Industry", "The start, digging and smelting, the works and their recipes."),
             ("books.html", "The books", "Every charge, rate and time limit in the rules."),
             ("art.html", "Art", "Every building, vehicle and icon, and the script that draws it."),
             ("code.html", "Code", "Source files, the remote interface, tests and release steps."),
@@ -394,10 +395,16 @@ A fan-made mod: not made or endorsed by Wube Software, the makers of Factorio.</
             attrs.append(f'id="p-{p["id"]}" data-kind="{p["kind"]}"')
         sizes = []
         for i, s in enumerate(C["PARCEL_SIZES"]):
-            n = sum(1 for p in f["parcels"] if p["size"] == i + 1)
+            # Hubs are their own sizes of land and hold no ore, and a starter parcel has a
+            # deposit of its own (C.PARCELS, `ore`): neither is what this row describes.
+            n = sum(1 for p in f["parcels"] if p["size"] == i + 1 and p["kind"] != "hub" and not p.get("ore"))
             sizes.append([("Small", "Medium", "Large")[i], num(n), f'{2 * s["half"]} × {2 * s["half"]}', num(s["radius"]), num(s["amount"]),
-                          f'{s["vein"][0]} × {s["vein"][1]}', num(s["vein"][2])])
+                          num(s["gold"]), f'{num(C["PROSPECT"]["time"][i] / 3600)} min'])
+        hubs = [p for p in f["parcels"] if p["kind"] == "hub"]
+        starters = [p for p in f["parcels"] if p.get("ore")]
+        hub_sides = ", ".join(str(2 * h) for h in C["HUB"]["halves"])
         D, V = C["DEED"], C["VEIN"]
+        DEP, PRO, AU = C["DEPOSIT"], C["PROSPECT"], C["AUCTION"]
         body = f"""
 <h1>Map &amp; land</h1>
 <p class="lede">North America at one tile to the kilometre: {num(m["width"] * m["scale"])} tiles across and {num(m["height"] * m["scale"])} down. {f["counts"]["towns"]} towns and {f["counts"]["parcels"]} parcels stand where the game puts them, which is not always where their latitude says: the game moves anything that would stand in water or crowd a town.</p>
@@ -414,7 +421,8 @@ A fan-made mod: not made or endorsed by Wube Software, the makers of Factorio.</
 <p class="note">The same map as one picture, with names: <a href="{self.img["map-labelled"]}">{self.file(self.img["map-labelled"])}</a>.</p>
 
 <h2>Parcels</h2>
-<p>Sold by the land office at a fixed price. Holding a deed costs {num(D["tax_rate"] * 100)}% of its price every {ticks(D["tax_period"])}; the land office takes cleared land back for {num(D["sell_back"] * 100)}% of the price.</p>
+<p>Sold by the land office: at its price while one company is in the game, and by auction when there are two or more. The first bid is the price or more and is announced to everyone; the bidding runs {ticks(AU["time"])}, a bid must beat the standing one by {num(AU["raise"] * 100)}%, and a bid with less than {ticks(AU["extend"])} left puts the clock back to {ticks(AU["extend"])}. Holding a deed costs {num(D["tax_rate"] * 100)}% of the parcel's price every {ticks(D["tax_period"])}; the land office takes cleared land back for {num(D["sell_back"] * 100)}% of what it was paid.</p>
+<p>"Kind" is the ore a parcel's district is known for. No ground holds one ore alone: every deposit is stone, coal, copper and iron mixed, with a trace of gold, and the mix is different in every game. The district's own ore is {num(DEP["lead"][0] * 100)}% to {num(DEP["lead"][1] * 100)}% of the tiles; gold is {num(DEP["trace"][0] * 100)}% to {num(DEP["trace"][1] * 100)}%, or {num(DEP["gold_lead"][0] * 100)}% to {num(DEP["gold_lead"][1] * 100)}% in gold country; the tiles hold {num(DEP["richness"][0] * 100)}% to {num(DEP["richness"][1] * 100)}% of the usual amount for the size. Nobody knows a parcel's mix until it is prospected: one of the company's people on the land for the time in the table below, or a town's surveyor at once for {num(PRO["fee"] * 100)}% of the parcel's price (at least {money(PRO["min_fee"])}). The ore is put in the ground when the company that holds the deed has prospected it. A drill digs {num(C["MINING"]["speed"] * 60)} ore a minute, ten from one tile and then ten from the next.</p>
 <div class="tools">
 <input type="search" placeholder="Find a parcel or a town" aria-label="Find a parcel" data-filter="#parcels">
 <select aria-label="Kind of parcel" data-filter="#parcels" data-col="kind"><option value="">Every kind</option>{"".join(f'<option value="{k}">{k.capitalize()}</option>' for k in PARCEL_HEX)}</select>
@@ -423,12 +431,12 @@ A fan-made mod: not made or endorsed by Wube Software, the makers of Factorio.</
 <p class="note">"Moved" is how far the game shifted the parcel from the spot its latitude and longitude give.</p>
 
 <h2>Sizes of parcel</h2>
-{table(["Size", "Parcels#", "Land, tiles#", "Ore patch radius#", "Ore a tile#", "Rich vein, tiles#", "Vein ore a tile#"], sizes)}
-<p class="note">Timber parcels are the same sizes of land, planted with trees {num(C["TIMBER"]["spacing"])} tiles apart round a clearing {2 * C["TIMBER"]["yard"]} tiles square.</p>
+{table(["Size", "Parcels#", "Land, tiles#", "Deposit radius#", "Ore a tile#", "Gold a tile, in gold country#", "To prospect on foot"], sizes)}
+<p class="note">Timber parcels are the same sizes of land, planted with trees {num(C["TIMBER"]["spacing"])} tiles apart round a clearing {2 * C["TIMBER"]["yard"]} tiles square. Not counted above: the {len(hubs)} hub parcels, which are bare ground {hub_sides} tiles square with no ore under them and nothing to prospect, and the {len(starters)} starter parcels near the gold field, which are small parcels with a smaller deposit of their own.</p>
 
 <h2>Claims and limits</h2>
 <dl class="figures">
-<dt>Starting claim</dt><dd>{2 * C["CLAIM_HALF"]} × {2 * C["CLAIM_HALF"]} tiles, at least {C["CLAIM_SPACING"]} tiles from the next</dd>
+<dt>A claim, in a game begun before 0.9.0</dt><dd>{2 * C["CLAIM_HALF"]} × {2 * C["CLAIM_HALF"]} tiles, at least {C["CLAIM_SPACING"]} tiles from the next</dd>
 <dt>Its gold vein</dt><dd>{V["w"]} × {V["h"]} tiles, {num(V["amount"])} ore a tile ({num(V["w"] * V["h"] * V["amount"])} ore, or {num(V["w"] * V["h"] * V["amount"] / f["smelting"]["ore"])} bars)</dd>
 <dt>Town limits</dt><dd>Nothing may be built within {num(C["TOWN_HALF"])} tiles of a town's centre</dd>
 <dt>Parcels and towns</dt><dd>A parcel is kept at least {C["PARCEL_TOWN_GAP"]} tiles from any town</dd>
@@ -593,9 +601,9 @@ A fan-made mod: not made or endorsed by Wube Software, the makers of Factorio.</
 <h1>Industry</h1>
 <p class="lede">There is no research and nothing is made by hand. A company smelts what its land yields, can set up three works on land it holds, and can carry goods about that land by conveyor. Everything else is bought.</p>
 {self.source("From the game's prototypes (data.lua, data-final-fixes.lua) and scripts/config.lua (C.START_ITEMS, C.GOODS, C.TIMBER)")}
-<h2>The claim</h2>
+<h2>The start, and digging</h2>
 <dl class="figures">
-<dt>A new player has</dt><dd>{start}</dd>
+<dt>A new player has</dt><dd>{money(C["START"]["cash"])}, {start}, and no land</dd>
 <dt>A burner drill</dt><dd>Digs {num(round(d["gold_per_minute"], 3))} gold ore a minute</dd>
 <dt>Smelting</dt><dd>{s["ore"]} gold ore make a bar in {num(s["seconds"])} seconds; a bar is worth {money(C["GOLD_PEG"])} at any bank</dd>
 <dt>So one drill earns</dt><dd>{money(round(d["gold_per_minute"] / s["ore"] * C["GOLD_PEG"], 2))} a minute, before coal</dd>

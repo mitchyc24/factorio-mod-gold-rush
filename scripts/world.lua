@@ -5,6 +5,7 @@ local St = require("scripts.station")
 local PLANS = require("scripts.townplans")
 local Sc = require("scripts.scenery")
 local E = require("scripts.economy")
+local Dep = require("scripts.deposit")
 local W = {}
 
 local REMOVED_CONTROLS = {"iron-ore", "copper-ore", "coal", "stone", "uranium-ore", "crude-oil", "enemy-base", "water"}
@@ -14,6 +15,10 @@ local CLEANED = {"resource"}
 for _, t in ipairs(ENEMY_TYPES) do CLEANED[#CLEANED + 1] = t end
 local FOR_SALE = {r = 0.9, g = 0.9, b = 0.9, a = 0.7}
 local OWNED = {r = 1, g = 0.8, b = 0.1, a = 0.8}
+
+-- What is under each parcel goes by the map's seed (scripts/deposit.lua). Worked out here and
+-- nowhere else, so a new game and an older one put right get the same ground from the same map.
+local function deposit_seed(mgs) return mgs.seed % 2147483647 end
 
 local function is_water(tile) return tile.collides_with("water_tile") end
 
@@ -142,16 +147,6 @@ local function place_vein(surf, name, left, top, w, h, amount)
   end
 end
 
-local function place_disc(surf, name, centre, radius, amount)
-  clear_area(surf, {{centre.x - radius - 1, centre.y - radius - 1}, {centre.x + radius + 1, centre.y + radius + 1}})
-  for x = -radius, radius do
-    for y = -radius, radius do
-      if x * x + y * y <= radius * radius then
-        surf.create_entity{name = name, position = {centre.x + x + 0.5, centre.y + y + 0.5}, amount = amount}
-      end
-    end
-  end
-end
 
 -- Claims ------------------------------------------------------------------------------------
 
@@ -752,20 +747,28 @@ end
 local NATURAL = {tree = true, ["simple-entity"] = true, resource = true, fish = true, cliff = true, character = true,
   corpse = true, ["character-corpse"] = true, ["item-entity"] = true, unit = true}
 
+-- The ground over a parcel's deposit is cleared of whatever nature left in a drill's way, cliffs
+-- among them (a cliff can only be blasted, and ore under one could not be dug until it was).
+local function clear_over_deposit(surf, centre, def)
+  local r = Dep.radius(def)
+  local over = {{centre.x - r - 1, centre.y - r - 1}, {centre.x + r + 1, centre.y + r + 1}}
+  for _, e in pairs(surf.find_entities_filtered{area = over, type = IN_THE_WAY}) do e.destroy() end
+end
+
 local function build_parcel(surf, def)
   local centre, h = parcel_site(def), def.half
   generate(surf, centre, h)
   fill_water(surf, centre, h)
   Sc.clear(surf, {{centre.x - h - 1, centre.y - h - 1}, {centre.x + h + 1, centre.y + h + 1}})
-  local size = C.PARCEL_SIZES[def.size]
-  local name = C.PARCEL_RESOURCE[def.kind]
   if def.kind == "timber" then
     plant_timber(surf, centre, h)
-  elseif def.kind == "gold" then
-    local w, vh, amount = size.vein[1], size.vein[2], size.vein[3]
-    place_vein(surf, name, centre.x - math.floor(w / 2), centre.y - math.floor(vh / 2), w, vh, amount)
+  elseif def.kind == "hub" then
+    -- bare ground: room to build, and nothing under it
   else
-    place_disc(surf, name, centre, size.radius, size.amount)
+    -- Mineral land. The trees, rocks and cliffs over the deposit are cleared, and that is all:
+    -- what is under it is settled already (scripts/deposit.lua), but it is not put there until
+    -- the company that holds the deed has prospected the parcel (W.lay_deposit).
+    clear_over_deposit(surf, centre, def)
   end
   local border = rendering.draw_rectangle{
     surface = surf, color = FOR_SALE, width = 3, filled = false, draw_on_ground = true,
@@ -776,6 +779,52 @@ local function build_parcel(surf, def)
     text = {"gold-rush.parcel-for-sale", def.name, tostring(def.price)},
   }
   storage.parcels[def.id] = {id = def.id, centre = centre, half = h, border = border, label = label, surface_index = surf.index}
+end
+
+-- The ore of a prospected parcel is found: it is put in the ground, tile by tile, as the
+-- deposit has it. Ore lies under whatever has been built there already. Returns true if it
+-- was laid now; false for land with no ore, or whose ore is in the ground already.
+function W.lay_deposit(parcel_id)
+  local p, def = storage.parcels[parcel_id], C.PARCEL_BY_ID[parcel_id]
+  if not (p and def) or p.open or p.laid then return false end
+  local deposit = Dep.layout(def)
+  if not deposit then return false end
+  local surf = game.surfaces[p.surface_index]
+  for _, t in ipairs(deposit.tiles) do
+    surf.create_entity{name = C.PARCEL_RESOURCE[t.ore], position = {p.centre.x + t.x + 0.5, p.centre.y + t.y + 0.5}, amount = t.amount}
+  end
+  p.laid = true
+  return true
+end
+
+-- A game begun before parcels were prospected (0.9.0) has every parcel's ore in the ground, one
+-- ore to a parcel. Land a company holds keeps the ore it bought and counts as prospected by
+-- everyone. Land still for sale is surveyed afresh: its old ore is taken up, and it is mixed
+-- ground to be prospected like any other. Returns how many parcels were surveyed afresh, or
+-- nil in a game that needs none of this.
+function W.resurvey_parcels()
+  if storage.deposit_seed then return nil end
+  storage.deposit_seed = deposit_seed(game.surfaces[1].map_gen_settings)
+  local afresh = 0
+  for _, def in ipairs(C.PARCELS) do
+    local p = storage.parcels[def.id]
+    if p and not p.open and Dep.mineral(def) then
+      if p.owner then
+        p.laid, p.old_ore = true, true
+      else
+        local c, h = p.centre, p.half
+        local on = game.surfaces[p.surface_index]
+        for _, e in pairs(on.find_entities_filtered{type = "resource", area = {{c.x - h, c.y - h}, {c.x + h, c.y + h}}}) do
+          e.destroy()
+        end
+        -- The new deposit may reach further than the old ore did.
+        clear_over_deposit(on, c, def)
+        p.laid, p.old_ore = nil, nil
+        afresh = afresh + 1
+      end
+    end
+  end
+  return afresh
 end
 
 -- A parcel's map tag: its price while it is for sale, and who holds it once it is sold.
@@ -880,16 +929,6 @@ function W.mark_parcel(parcel_id, company_name)
   retag_parcel(parcel_id)
 end
 
--- A worked-out, cleared parcel goes back to the open range for good.
-function W.open_parcel(parcel_id)
-  local p = storage.parcels[parcel_id]
-  if p.border and p.border.valid then p.border.destroy() end
-  if p.label and p.label.valid then p.label.destroy() end
-  p.border, p.label, p.owner, p.asking = nil, nil, nil, nil
-  p.open = true
-  retag_parcel(parcel_id)
-end
-
 -- Setup -------------------------------------------------------------------------------------
 
 function W.init()
@@ -903,6 +942,8 @@ function W.init()
 
   local surf = game.surfaces[1]
   local mgs = surf.map_gen_settings
+  -- What is under each parcel goes by the map's seed: the same map, different ground, every game.
+  storage.deposit_seed = deposit_seed(mgs)
   for _, name in ipairs(REMOVED_CONTROLS) do
     if mgs.autoplace_controls and mgs.autoplace_controls[name] then mgs.autoplace_controls[name].size = 0 end
   end

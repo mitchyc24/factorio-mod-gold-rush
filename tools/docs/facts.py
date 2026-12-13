@@ -349,7 +349,7 @@ def gather():
     dues = sorted(k["dues"] for k in kinds.values())
     counts = {
         "towns": len(towns), "bank_towns": sum(1 for t in towns if t.get("bank")), "kinds": len(kinds),
-        "parcels": len(parcels), "ore_parcels": sum(n for k, n in by_kind.items() if k != "timber"),
+        "parcels": len(parcels), "ore_parcels": sum(n for k, n in by_kind.items() if k not in ("timber", "hub")),
         "timber_parcels": by_kind.get("timber", 0), "parcels_by_kind": by_kind,
         "goods": len(C["GOODS_ORDER"]), "engines": len(engines), "cars": 3,
         "town_buildings": len(graphics["towns"]), "buildings": len(buildings),

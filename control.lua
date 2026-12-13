@@ -15,6 +15,9 @@ local Sc = require("scripts.scenery")
 local Wl = require("scripts.wildlife")
 local St = require("scripts.station")
 local Goal = require("scripts.goal")
+local A = require("scripts.auction")
+local P = require("scripts.prospect")
+local Dep = require("scripts.deposit")
 
 script.on_init(function()
   Sc.init(true)
@@ -29,11 +32,20 @@ script.on_init(function()
   T.init()
   I.init()
   Goal.init()
+  A.init()
+  P.init()
   -- Added to a game that already has players: they never get on_player_created.
   for _, player in pairs(game.players) do
     if F.join(player) then G.create_hud(player) end
   end
 end)
+
+-- A game from before land was prospected (0.9.0): the parcels still for sale are mixed ground
+-- now, to be prospected; land already bought keeps the ore it was sold with.
+local function resurvey()
+  local afresh = W.resurvey_parcels()
+  if afresh and afresh > 0 then game.print({"gold-rush.parcels-resurveyed", tostring(afresh)}) end
+end
 
 script.on_configuration_changed(function()
   E.init()
@@ -45,8 +57,13 @@ script.on_configuration_changed(function()
   T.init()
   I.init()
   Goal.init()
+  A.init()
+  P.init()
   Sc.init()
   Wl.init()
+  -- What a newcomer is given has changed (0.9.0): the freeplay scenario hands it out, and
+  -- remembers what it was told when the game began.
+  if remote.interfaces.freeplay then remote.call("freeplay", "set_created_items", C.START_ITEMS) end
   G.reset_windows()
   -- Towns laid out to an older version's plan.
   if W.refit_towns() > 0 then game.print({"gold-rush.towns-rebuilt"}) end
@@ -69,6 +86,7 @@ script.on_configuration_changed(function()
   -- Every town's badge and map tag (a game from before 0.8.3 has neither).
   W.relabel_towns()
   if #waiting > 0 then game.print({"gold-rush.towns-waiting", names(waiting)}) end
+  resurvey()
   -- Land that this version of the mod adds to the map.
   local added = W.add_missing_parcels()
   if #added > 0 then game.print({"gold-rush.parcels-added", tostring(#added)}) end
@@ -329,6 +347,36 @@ end
 
 local function second_tags() W.place_pending_tags() end
 
+-- Land being bid for: the auctions whose time is up are closed. Nothing is looked at while
+-- nothing is being bid for.
+local function second_auctions(tick)
+  if not storage.auctions then A.init() end   -- (a game saved by a build from before auctions)
+  if not next(storage.auctions) then return end
+  for _, au in ipairs(A.settle(tick)) do
+    game.print({"gold-rush.auction-won", F.name(au.bidder), C.PARCEL_BY_ID[au.parcel].name, G.money(au.bid)})
+    local force = game.forces[au.bidder]
+    if force then
+      G.update_balance(force)
+      G.deed_notice(force, au.parcel)
+    end
+  end
+end
+
+-- Prospecting: a company with somebody on land it has yet to prospect is a second further on.
+local function second_prospecting()
+  -- A game saved by an unfinished build of 0.9.0, from before land was prospected, is not told
+  -- that the mod has changed (its version is the same): its land is put right here, once.
+  if not storage.deposit_seed then
+    P.init()
+    resurvey()
+    G.reset_windows()
+  end
+  for _, r in ipairs(P.tick()) do
+    local force = game.forces[r.force_index]
+    if force then G.prospect_notice(force, r.parcel_id, r.result, r.found) end
+  end
+end
+
 -- Trains standing on, or across, another company's track.
 local function second_demurrage()
   local changed, notices = T.demurrage()
@@ -385,10 +433,6 @@ local function ten_seconds()
       if force then force.print({"gold-rush.town-purse", name, G.money(s.amount), tostring(math.floor(100 * s.share + 0.5))}) end
     end
   end
-  for _, r in ipairs(Land.check_abandoned()) do
-    local force = game.forces[r.force_index]
-    if force then force.print({"gold-rush.parcel-opened", C.PARCEL_BY_ID[r.parcel_id].name}) end
-  end
   storage.next_tax = storage.next_tax or (game.tick - game.tick % C.DEED.tax_period + C.DEED.tax_period)
   if game.tick >= storage.next_tax then
     storage.next_tax = storage.next_tax + C.DEED.tax_period
@@ -422,7 +466,8 @@ end
 
 -- Which tick of the second each job has.
 local EACH_SECOND = {[1] = second_engines, [7] = second_industry, [13] = second_scenery, [19] = second_wildlife,
-  [23] = second_tags, [31] = second_demurrage}
+  [23] = second_tags, [31] = second_demurrage, [21] = second_auctions,
+  [33] = second_prospecting}
 local TEN_SECONDS_AT = 29
 -- The players' windows are put right once a second each, and the players take turns: a table
 -- in the ledger is the dearest thing there is to redraw, and six players with the ledger open
@@ -547,7 +592,8 @@ remote.add_interface("GoldRush", {
       toll_pending = a.toll_pending, tolls_paid = a.tolls_paid, tolls_earned = a.tolls_earned, deeds = a.deeds,
       loan = a.loan, arrears = a.arrears == true, loan_limit = E.loan_limit(force_index), can_borrow = E.can_borrow(force_index),
       interest_paid = a.interest_paid, tax_paid = a.tax_paid, dues_paid = a.dues_paid,
-      supplied = a.supplied, bonus_earned = a.bonus_earned, water_paid = a.water_paid, water_earned = a.water_earned}
+      supplied = a.supplied, bonus_earned = a.bonus_earned, water_paid = a.water_paid, water_earned = a.water_earned,
+      held = a.held or 0}
   end,
   pay = function(from, to, amount) return E.pay(from, to, amount) end,
   refit_towns = function(again)
@@ -596,7 +642,32 @@ remote.add_interface("GoldRush", {
     if player then G.open_ledger(player, tab) end
   end,
   -- Companies and land
-  create_company = function(name) return F.create(name).index end,
+  -- claim: with a claim in the gold field and no cash, as companies began before 0.9.0.
+  create_company = function(name, claim) return F.create(name, claim).index end,
+  home = function() return F.home() end,
+  -- Land auctions. set_active_companies: how many companies count as having a player in the
+  -- game, for a game with no players in it (nil: count them).
+  bid = function(force_index, parcel_id, amount, expected) return A.bid(force_index, parcel_id, amount, expected) end,
+  next_bid = function(parcel_id) return A.next_bid(parcel_id) end,
+  get_auction = function(parcel_id) return A.get(parcel_id) end,
+  settle_auctions = function(now) return A.settle(now) end,
+  set_active_companies = function(n) storage.active_companies = n end,
+  -- For the tests, which can't wait five minutes: when a parcel's bidding closes.
+  set_auction_ends = function(parcel_id, ends) storage.auctions[parcel_id].ends = ends end,
+  bidding = function() return A.bidding() end,
+  -- Prospecting. stand: one of the company's people spends `ticks` on a parcel.
+  prospect_stand = function(force_index, parcel_id, ticks) return P.stand(force_index, parcel_id, ticks) end,
+  prospect_buy = function(force_index, parcel_id, town_id, expected) return P.buy(force_index, parcel_id, town_id, expected) end,
+  prospect_fee = function(parcel_id) return P.fee(parcel_id) end,
+  prospect_progress = function(force_index, parcel_id) return P.progress(force_index, parcel_id) end,
+  prospected = function(force_index, parcel_id) return P.known(force_index, parcel_id) end,
+  -- What a company knows a parcel to hold (nil until it has prospected it), and what it does hold.
+  get_assay = function(force_index, parcel_id) return P.assay(force_index, parcel_id) end,
+  get_deposit = function(parcel_id) return Dep.assay(C.PARCEL_BY_ID[parcel_id]) end,
+  resurvey_parcels = function(again)
+    if again then storage.deposit_seed = nil end
+    return W.resurvey_parcels()
+  end,
   list_companies = function() return storage.companies end,
   get_claims = function() return storage.claims end,
   get_parcels = function()
@@ -605,7 +676,8 @@ remote.add_interface("GoldRush", {
       local p = storage.parcels[def.id]
       if p then
         out[#out + 1] = {id = def.id, name = def.name, kind = def.kind, size = def.size, price = def.price, centre = p.centre,
-          half = p.half, owner = p.owner, asking = p.asking, open = p.open == true}
+          half = p.half, owner = p.owner, asking = p.asking, open = p.open == true, paid = p.paid, laid = p.laid == true,
+          tax = Land.tax(def), sell_back = Land.sell_back_price(def, p)}
       end
     end
     return out
@@ -614,7 +686,6 @@ remote.add_interface("GoldRush", {
   sell_parcel = function(force_index, parcel_id) return Land.sell_parcel(force_index, parcel_id) end,
   list_parcel = function(force_index, parcel_id, price) return Land.list_parcel(force_index, parcel_id, price) end,
   collect_tax = function() return Land.collect_tax() end,
-  check_abandoned = function() return Land.check_abandoned() end,
   -- Freight depots: a company's own store
   get_depot = function(entity)
     local d = Depot.register(entity)
@@ -790,5 +861,5 @@ remote.add_interface("GoldRush", {
 -- The window tests run inside this mod, with a stand-in player (see tests/core/README.md).
 -- Nothing is loaded unless the test mod is enabled.
 if script.active_mods["gr-test"] then
-  require("__gr-test__/guitest")({C = C, E = E, F = F, G = G, W = W, Land = Land, S = S, Depot = Depot, M = M, T = T})
+  require("__gr-test__/guitest")({C = C, E = E, F = F, G = G, W = W, Land = Land, S = S, Depot = Depot, M = M, T = T, A = A, P = P})
 end

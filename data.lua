@@ -62,6 +62,10 @@ end
 data:extend({{type = "resource-category", name = "gr-gold"}, {type = "resource-category", name = "gr-by-hand"}})
 data.raw.character.character.mining_categories = {"gr-by-hand"}  -- a category no resource uses
 table.insert(data.raw["mining-drill"]["burner-mining-drill"].resource_categories, "gr-gold")
+-- The drill is slow and sparing of coal, and the ground is rich: see C.MINING in scripts/config.lua.
+local MINING = require("scripts.config").MINING
+data.raw["mining-drill"]["burner-mining-drill"].mining_speed = MINING.speed
+data.raw["mining-drill"]["burner-mining-drill"].energy_usage = MINING.power
 
 local ore = table.deepcopy(data.raw.resource["copper-ore"])
 ore.name = "gr-gold-ore"
@@ -479,3 +483,4 @@ require("prototypes.atmosphere")
 require("prototypes.scenery")
 require("prototypes.redraw")
 require("prototypes.wildlife")
+require("prototypes.buggy")
