@@ -5,6 +5,7 @@
 2. Every key the window tests actually showed (the LOCALE line in the log, "key:params") exists,
    and its text asks for no more parameters than it was given.
 3. Every entity, item, fluid, recipe and decorative the mod defines has a name in the locale file.
+4. Every other language under locale/ has the same keys as English, with the same parameters.
 Usage: check_locale.py <results.log>
 """
 import glob, os, re, sys
@@ -86,6 +87,19 @@ def main():
     # an item must have an item name; anything else needs a name of some kind
     unnamed = sorted({n for kind, n in named if n not in names or (kind and kind not in names[n])})
     check("locale: everything the mod adds has a name", not unnamed, ", ".join(unnamed) or f"{len(set(named))} prototypes")
+
+    # every other language: no text for a key English lacks, none left out, the same parameters
+    marks = lambda v: sorted(set(re.findall(r"__[A-Za-z0-9_.-]+?__|\\n", v)))
+    for path in sorted(glob.glob(os.path.join(ROOT, "locale", "*", "goldrush.cfg"))):
+        lang = os.path.basename(os.path.dirname(path))
+        if lang == "en":
+            continue
+        other = read_cfg(path)
+        wrong = [k + " (not in English)" for k in other if k not in cfg]
+        wrong += [k + " (no text)" for k in cfg if k not in other]
+        wrong += [k + " (parameters differ)" for k in other if k in cfg and marks(other[k]) != marks(cfg[k])]
+        check(f"locale: {lang} has every text English has, with the same parameters", not wrong,
+              ", ".join(sorted(wrong)) or f"{len(other)} keys")
 
     with open(log, "a", encoding="utf-8") as f:
         f.write("\n".join(lines) + "\n")

@@ -553,6 +553,18 @@
    "sections": [
     {
      "items": [
+      "Polish. Every text of the mod is in Polish: the translation was sent in by a player for 0.8.1, and the texts added or changed since (the new start, prospecting, land auctions, the town and company panels) are translated to match it."
+     ],
+     "title": "Locale"
+    }
+   ],
+   "version": "0.9.1"
+  },
+  {
+   "date": "2026-12-13",
+   "sections": [
+    {
+     "items": [
       "A new game starts differently: see Features. A game saved with 0.8.3 loads and plays on, and its companies keep their claims, their veins and everything they have built; nobody is given a claim any more, so a player who joins such a game starts in Sacramento like any other newcomer.",
       "When a game from before 0.9.0 is loaded, every mineral parcel still for sale has its old single ore taken up and becomes mixed ground to be prospected; you are told how many. Land a company already holds keeps the ore it was sold with, and the land office shows it \"As sold\".",
       "Burner drills dig more slowly and burn less coal in every game, old or new: 6 ore a minute (gold, 0.75), and a coal every 67 seconds. Ore already in the ground of an older game is not made richer to match.",
@@ -11676,7 +11688,7 @@
   "homepage": "https://goldrush-factorio.netlify.app",
   "name": "GoldRush",
   "title": "Gold Rush",
-  "version": "0.9.0"
+  "version": "0.9.1"
  },
  "kinds": {
   "boomtown": {
