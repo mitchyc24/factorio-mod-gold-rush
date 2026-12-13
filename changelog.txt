@@ -2,7 +2,7 @@
 Version: 0.9.1
 Date: 2026-12-13
   Locale:
-    - Polish. Every text of the mod is in Polish: the translation was sent in by a player for 0.8.1, and the texts added or changed since (the new start, prospecting, land auctions, the town and company panels) are translated to match it.
+    - Polish. Every text of the mod is in Polish: the translation is by S3BA, made for 0.8.1, and the texts added or changed since (the new start, prospecting, land auctions, the town and company panels) are translated to match it.
 ---------------------------------------------------------------------------------------------------
 Version: 0.9.0
 Date: 2026-12-13
