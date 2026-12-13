@@ -4,6 +4,7 @@ local E = require("scripts.economy")
 local W = require("scripts.world")
 local F = require("scripts.companies")
 local T = require("scripts.trains")
+local P = require("scripts.prospect")
 local Land = {}
 
 local function inside(centre, half, pos)
@@ -72,6 +73,8 @@ end
 -- May this company build this thing here?
 function Land.allowed(force_index, position, name, type)
   local zone, owner = Land.zone(position)
+  -- A buggy is set down wherever its driver gets down: it can be driven anywhere in any case.
+  if name == C.BUGGY.name then return true, zone end
   if zone == "claim" or zone == "parcel" then return owner == force_index, zone end
   if zone == "town" then return false, zone end
   return C.RANGE_TYPES[type] == true or C.RANGE_NAMES[name] == true, zone
@@ -177,32 +180,64 @@ local function parcel_area(p)
   return {{p.centre.x - p.half, p.centre.y - p.half}, {p.centre.x + p.half, p.centre.y + p.half}}
 end
 
+-- What a company has built on a parcel. Its people don't count, nor does its buggy: a player
+-- standing on their own land to hand it back, or a buggy left there, is nothing built. (The
+-- buggy is set down anywhere, Land.allowed, and stays its company's when the land is sold.)
 local function buildings(p, force_index)
   local surf = game.surfaces[p.surface_index]
-  return surf.find_entities_filtered{area = parcel_area(p), force = game.forces[force_index]}
+  local out = {}
+  for _, e in pairs(surf.find_entities_filtered{area = parcel_area(p), force = game.forces[force_index]}) do
+    if e.type ~= "character" and e.name ~= C.BUGGY.name then out[#out + 1] = e end
+  end
+  return out
 end
 
--- Has the company anything standing on a parcel? Its people don't count: a player standing on
--- their own land to hand it back, or wandering over it, has built nothing there.
+-- Has the company anything standing on a parcel?
 local function built_on(p, force_index)
   local surf = game.surfaces[p.surface_index]
   local area, force = parcel_area(p), game.forces[force_index]
   return surf.count_entities_filtered{area = area, force = force}
     > surf.count_entities_filtered{area = area, force = force, type = "character"}
+      + surf.count_entities_filtered{area = area, force = force, name = C.BUGGY.name}
 end
 
 function Land.tax(def) return E.round2(def.price * C.DEED.tax_rate) end
-function Land.sell_back_price(def) return E.round2(def.price * C.DEED.sell_back) end
+
+-- What the land office was paid for a parcel: its price, or the bid that won it at auction.
+-- A deed that passes between companies carries that figure with it, whatever they agreed between
+-- themselves: it is what the deed counts for in net worth, and half of it is what the office
+-- gives to have it back. (So no money can be made by passing a deed about at a silly price.)
+function Land.paid(p, def) return p.paid or def.price end
+function Land.sell_back_price(def, p)
+  return E.round2(Land.paid(p or storage.parcels[def.id], def) * C.DEED.sell_back)
+end
+
+-- The deed is the company's: the land office has been paid `price` for it. If the company has
+-- prospected the land already, its ore is found there and then (scripts/prospect.lua); if not,
+-- there is nothing to dig until it has.
+function Land.grant(force_index, parcel_id, price)
+  local p = storage.parcels[parcel_id]
+  local a = E.account(force_index)
+  p.paid = E.round2(price)
+  a.deeds = E.round2(a.deeds + p.paid)
+  p.owner = force_index
+  p.asking = nil
+  W.mark_parcel(parcel_id, F.name(force_index))
+  P.granted(parcel_id)
+end
 
 -- Buy a parcel: from the land office at its fixed price (the money leaves the economy), or from
 -- another company at the price it is asking, buildings and all.
 -- `expected` is the price the buyer was shown and `expected_owner` who was selling it (0 for
 -- the land office). If either has changed since, nothing is sold.
+-- (The land office sells at its price only while there is nobody to bid against. Otherwise its
+-- land goes by auction, which is what the land office window asks for: scripts/auction.lua.)
 function Land.buy_parcel(force_index, parcel_id, expected, expected_owner)
   local p, def = storage.parcels[parcel_id], C.PARCEL_BY_ID[parcel_id]
   if not p or p.open then return false, "no-parcel" end
   local a = E.account(force_index)
   if p.owner and (p.owner == force_index or not p.asking) then return false, "sold" end
+  if not p.owner and storage.auctions and storage.auctions[parcel_id] then return false, "at-auction" end
   local price = p.owner and p.asking or def.price
   if expected and math.abs(price - expected) > 0.005 then return false, "price-changed" end
   if expected_owner and expected_owner ~= (p.owner or 0) then return false, "price-changed" end
@@ -212,9 +247,10 @@ function Land.buy_parcel(force_index, parcel_id, expected, expected_owner)
     a.balance = E.round2(a.balance - p.asking)
     E.credit(seller, p.asking)
     local sa = E.account(seller)
-    sa.deeds = math.max(0, sa.deeds - def.price)
+    local worth = Land.paid(p, def)
+    sa.deeds = math.max(0, E.round2(sa.deeds - worth))
     for _, e in pairs(buildings(p, seller)) do
-      if e.valid and e.type ~= "character" and not e.train then
+      if e.valid and not e.train then
         e.force = game.forces[force_index]
         W.fix_stop_name(e)   -- a station that changes hands can't keep a name its old company still uses
       end
@@ -222,26 +258,27 @@ function Land.buy_parcel(force_index, parcel_id, expected, expected_owner)
     -- Track, stations and stores have changed hands: whatever was remembered about them is stale.
     storage.rail_epoch = (storage.rail_epoch or 0) + 1
     storage.store_epoch = (storage.store_epoch or 0) + 1
+    Land.grant(force_index, parcel_id, worth)
   else
     if a.balance < def.price then return false, "no-money" end
     a.balance = E.round2(a.balance - def.price)
+    Land.grant(force_index, parcel_id, def.price)
   end
-  a.deeds = a.deeds + def.price
-  p.owner = force_index
-  p.asking = nil
-  W.mark_parcel(parcel_id, F.name(force_index))
   return true
 end
 
--- Hand a deed back to the land office for part of its price. The land must be cleared first.
+-- Sell a deed back to the land office for half of what the office was paid for it. The tax on
+-- it stops, and the parcel is for sale again. The land must be cleared first. This is the only
+-- way a company's land leaves it against no buyer: a parcel that is worked out, empty or bare
+-- stays its holder's, and stays taxed, for as long as the holder keeps it.
 function Land.sell_parcel(force_index, parcel_id)
   local p, def = storage.parcels[parcel_id], C.PARCEL_BY_ID[parcel_id]
   if not p or p.open or p.owner ~= force_index then return false, "not-yours" end
   if built_on(p, force_index) then return false, "clear-first" end
   local a = E.account(force_index)
-  a.deeds = math.max(0, a.deeds - def.price)
-  E.credit(force_index, Land.sell_back_price(def))
-  p.owner, p.asking = nil, nil
+  a.deeds = math.max(0, E.round2(a.deeds - Land.paid(p, def)))
+  E.credit(force_index, Land.sell_back_price(def, p))
+  p.owner, p.asking, p.paid = nil, nil, nil
   W.mark_parcel(parcel_id, nil)
   return true
 end
@@ -269,28 +306,6 @@ function Land.collect_tax()
       local o = out[p.owner] or {tax = 0, short = 0}
       o.tax, o.short = E.round2(o.tax + tax), E.round2(o.short + short)
       out[p.owner] = o
-    end
-  end
-  return out
-end
-
--- A parcel whose ore is gone (or whose timber is felled) and whose owner has packed up becomes
--- open range. Returns the parcels that reverted, as {parcel_id, force_index}.
-function Land.check_abandoned()
-  local out = {}
-  for _, def in ipairs(C.PARCELS) do
-    local p = storage.parcels[def.id]
-    if p and p.owner then
-      local surf = game.surfaces[p.surface_index]
-      local area = parcel_area(p)
-      if surf.count_entities_filtered{area = area, type = (def.kind == "timber") and "tree" or "resource", limit = 1} == 0
-        and not built_on(p, p.owner) then
-        local owner = p.owner
-        local a = E.account(owner)
-        a.deeds = math.max(0, a.deeds - def.price)
-        W.open_parcel(def.id)
-        out[#out + 1] = {parcel_id = def.id, force_index = owner}
-      end
     end
   end
   return out

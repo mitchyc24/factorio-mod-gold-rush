@@ -1,7 +1,7 @@
 # GoldRush — design document
 
-A Factorio 2.1 mod (base game only, no Space Age). A Wild West rail-and-trade game: start on a small
-gold claim, lay track to towns, trade, and build wealth. Multiplayer from day one.
+A Factorio 2.1 mod (base game only, no Space Age). A Wild West rail-and-trade game: start in Sacramento
+with a little cash and a horse and buggy, buy land and prospect it, lay track to towns, trade, and build wealth. Multiplayer from day one.
 
 Status: design agreed, feasibility prototypes done (section 12). The solo core, companies, land,
 steam, tolls, the North America map, deeds with tax and resale, bank loans, town stations, freight
@@ -25,7 +25,8 @@ seen in the graphical game.
 
 ## 2. Player progression
 
-1. **Prospector** — a cramped rocky claim, a thin gold vein, burner drills, a furnace.
+1. **Prospector** — a little cash, a horse and buggy, a first small parcel bought and prospected,
+   burner drills, a furnace.
 2. **Hauler** — first line to the founding town; gold bars to the bank, coal and rails back.
 3. **Merchant** — buy where a good is cheap, sell where it is dear.
 4. **Rail baron** — more parcels, toll income, freight depots, bigger engines, the top of the
@@ -39,22 +40,34 @@ Gold veins are thin on purpose: the mine is seed capital, and trading is where w
   Natural Earth 1:50m data (public domain), projected with an Albers equal-area conic. The map is
   about 7,000 × 7,100 tiles; San Francisco to New York is about 3,900. Mountain ranges are strewn
   with rocks. Rivers must be bridged with landfill.
-- **Gold field** — the Mother Lode in the Sierra foothills, tile (0, 0). Starter claims are packed
-  into the nearest free spots around it.
+- **Gold field** — the Mother Lode in the Sierra foothills, tile (0, 0). Before 0.9.0 starter
+  claims were packed into the nearest free spots around it; small starter parcels lie round it now.
 - **Towns** — 28 real cities at their real positions. Sacramento, 91 km west of the gold field, is
   the founding town: bank, land office, coal and supplies. A town's kind (boomtown, port, railroad
   town, mining camp, lumber camp, coal town, forge town, distillery town) sets what it makes and
   uses.
-- **Parcels** — 76 in all. 62 are deposits at their real districts: gold (Comstock, Cripple
+- **Parcels** — 100 in all. 71 are deposits at their real districts: gold (Comstock, Cripple
   Creek, Homestake, Klondike …), copper (Butte, Bingham, Bisbee, Keweenaw …), iron (Mesabi,
-  Marquette, Red Mountain …) and coal (Pittsburgh Seam, Pocahontas, Powder River, Illinois
-  Basin …). 14 are stands of timber (Humboldt Redwoods, Olympic Peninsula, Saginaw Pineries,
-  Penobscot, Piney Woods …), planted with 220, 540 or 1,107 trees around a clearing. Small, cheap
-  coal, iron, copper and timber parcels lie within about 150 km of the gold field; the big ones
-  are far away.
+  Marquette, Red Mountain …), coal (Pittsburgh Seam, Pocahontas, Powder River, Illinois
+  Basin …) and stone. 14 are stands of timber (Humboldt Redwoods, Olympic Peninsula, Saginaw Pineries,
+  Penobscot, Piney Woods …), planted with 220, 540 or 1,107 trees around a clearing. The rest
+  are bare ground to build on. Small, cheap parcels of every kind lie within about 150 km of
+  the gold field; the big ones are far away.
+- **What a deposit holds** (0.9.0) — no ground holds one ore alone. Every deposit is a disc of
+  stone, coal, copper and iron mixed, with a trace of gold, and has at least a tile of each. A
+  parcel's kind is the ore its district is known for, which leads the mix with 45% to 65% of
+  the tiles; the other three share out the rest by lot; gold is 1% to 4% of the tiles, or 12%
+  to 22% in gold country, where a tile of it also holds ten times as much. A deposit's tiles
+  hold 75% to 135% of the usual amount for its size. Each ore lies thickest on its own side of
+  the deposit. A drill digs ten from one tile under it and then turns to the next (measured
+  headless), so what a drill brings up over time goes by the tiles it stands on, and where it
+  is set decides its mix. The ore has to be sorted before it is smelted: every inserter can be
+  told what to take.
 - **Open range** — everything else. Anyone may lay rail across it.
 
-Nothing is seeded or random: every game has the same map.
+The map is the same in every game: nothing about where things are is seeded or random. What
+lies under each parcel is not: it goes by the game's map seed (scripts/deposit.lua), so the same
+parcel is mixed differently, and is richer or poorer, from one game to the next.
 
 ## 4. Land
 
@@ -65,17 +78,41 @@ Nothing is seeded or random: every game has the same map.
 | Open range | Anyone | Rail infrastructure only: track, signals, stations, water towers, coal bunkers |
 | Town land, its station loop and the ports on each side | Nobody | The station belongs to the town (section 7) |
 
-- **Parcels** are sold by the land office at a fixed price. First come, first served.
+- **Parcels** are sold by the land office. While only one company has a player in the game, a
+  parcel is sold at its price, first come, first served.
+- **Auctions** (0.9.0) — with two or more companies in the game, land office land goes by
+  auction (scripts/auction.lua). Whoever wants a parcel opens the bidding with a bid of its
+  price or more, which is announced to everyone, as is every bid after it. The bidding is open
+  for 5 minutes. A bid must beat the standing one by 5%. A bid placed with less than a minute
+  left puts the clock back to a minute, so nothing can be won by timing. The money bid is held
+  from the moment of the bid, comes back when the bid is beaten (paying first anything the
+  company has come to owe the others meanwhile), and is the price when it wins.
+  The deed counts for what was paid: half of that to sell it back, and that much in net worth.
+  Tax stays on the parcel's price. Deeds that companies sell each other are not auctioned.
+- **Prospecting** (0.9.0) — nobody knows what a parcel of mineral land holds until it has been
+  prospected (scripts/prospect.lua). A company prospects a parcel by having one of its people
+  on the land for 2, 3 or 5 minutes, by the parcel's size, in one visit or several; where the
+  player stands counts, not where they are looking. Or it pays a town's surveyor 10% of the
+  parcel's price (at least $20) at a land office, and knows at once; the fee goes into the
+  town's treasury. What a company finds out is its own: the land office shows each company the
+  assays it has, and a line under the parcel's sign that only that company sees. Land can be
+  bid for unprospected, by anyone who cares to gamble. But the ore is not in the ground until
+  the company that holds the deed has prospected the parcel: then it is found, tile by tile as
+  the deposit has it, under whatever has been built there. Ore in the ground is there for all to
+  see, so from then on every company knows what the parcel holds, whoever comes to hold it. A
+  game begun before 0.9.0 has its unsold mineral land surveyed afresh when it is loaded (the
+  old ore is taken up); land already sold keeps the one ore it was sold with.
 - **Land tax** — holding a deed costs 1% of its price every 10 minutes. Tax that can't be paid goes
   on the holder's bank loan.
-- **Selling** — cleared land can be handed back to the land office for half its price, or offered
+- **Selling** — cleared land can be sold back to the land office for half of what the office was paid for it, or offered
   to the other companies at any asking price; it changes hands with whatever stands on it
   (trains excepted). A buyer pays the price they were shown, to the seller they were shown: if
   either has changed since, nothing is sold.
-- **Abandonment** — a parcel whose ore is mined out (or whose timber is all felled) and which has
-  been cleared of everything its owner built becomes open range for good, and its tax stops.
-  A person is not something built: the company's own players standing on a parcel don't stop
-  it being handed back or becoming open range.
+- **Land is kept until it is sold** (0.9.0) — a parcel that is worked out, felled, bare or never
+  prospected stays its holder's, and stays taxed, until the holder sells it. A person is not
+  something built, and nor is a buggy: the company's own players standing on a parcel, or its
+  buggy left there, don't stop it being sold back, and the buggy stays its company's when the
+  land is sold to another.
 - **Trees belong to the land.** Trees on a claim or a parcel can be felled only by whoever holds
   it, and by nobody while a parcel is unsold: a tree anyone else fells by hand is put back and
   they get no wood. Trees on the open range are anyone's.
@@ -144,7 +181,7 @@ Nothing is seeded or random: every game has the same map.
 - **Town treasuries.** Every town has a finite treasury. It grows when players buy from the town,
   shrinks when the town buys from players, and gets a small fixed income per minute. A town with an
   empty treasury cannot buy until someone buys from it.
-- **Loans.** Banks lend up to $1,000 plus 75% of a company's land and property. Interest is 1.5%
+- **Loans.** Banks lend up to $500 plus 75% of a company's land and property. Interest is 1.5%
   of what is owed every 10 minutes, taken from the balance. Interest that can't be met is added to
   the loan, with no ceiling, and the bank lends nothing more until a period's interest has been paid
   in full again. Repayment is at will.
@@ -364,9 +401,9 @@ sidings and stockpiles. There is still no research and nothing is made by hand.
   base price, less debts and loans. Market prices are deliberately not used, so the score can't
   be inflated by pushing prices around. It also shows what each company has supplied to towns
   and won in purses.
-- **Late joiners** get a fresh claim in the gold field; the field is sized for the server's player
-  cap. A claim is not staked where a company has already built, unless every site left in the
-  field has been built on; ghosts don't count.
+- **Late joiners** start as everyone does (0.9.0): in Sacramento, with $250, a horse and buggy and
+  no land. (Before 0.9.0 a newcomer was given a fresh claim in the gold field. A game begun
+  then keeps the claims it has, and stakes no more.)
 - **The ending** — a map setting, off by default, gives the game a goal: a net worth to reach
   (a fortune), the first train to run from a Pacific port to an Atlantic one on anybody's track
   (the last spike), or the richest company when the books close after a number of hours. The
@@ -543,9 +580,10 @@ Per-force data and deterministic scripting are in place from step 1.
   company has built stands and no claim or parcel lies, since a town clears its ground; until
   then everyone is told it waits, and it is tried again whenever the game is loaded after a
   change of mods.
-- **Companies** — every player gets their own force, a 48×48 claim in the gold field (the nearest free spot to
-  the first claim) with a 3×10 gold vein and scattered rocks, and a spawn
-  point there. Companies are at cease-fire with each other.
+- **Companies** — every player gets their own force, $250, a horse and buggy and a spawn point in
+  Sacramento, and no land: the first parcel is bought or bid for at the land office (0.9.0;
+  `C.START`, `C.START_ITEMS`). A game begun before 0.9.0 keeps its 48×48 claims in the gold
+  field. Companies are at cease-fire with each other.
 - **Rules** — no research. The only recipes are the furnace's (gold ore → gold bar, iron ore →
   iron plate, copper ore → copper plate) and the works' (felling, lumber, tools, rails; section
   9), and none can be made by hand. Ore can be dug only by drills, never by hand.
@@ -555,8 +593,8 @@ Per-force data and deterministic scripting are in place from step 1.
 - **Land** — anything on your own claim or parcel; nothing on someone else's, on an unsold parcel or
   in a town square; on the open range only track, signals, stations, rolling stock, water towers,
   pumps and pipes. A build that breaks the rule is handed back. Parcels are bought, handed back and
-  offered for sale in the land office tab of any bank town's trading post; tax, resale and
-  abandonment work as in section 4.
+  offered for sale in the land office tab of any bank town's trading post; tax and resale work
+  as in section 4, and land is its holder's until it is sold.
 - **Money** — per-company balance; every bank trades gold bars at a fixed $50 both ways and lends as in section 5.
   A payment between companies that can't be met becomes a debt, settled from the debtor's next
   income, so money is never created. Debts never run in a ring: what two companies owe each
@@ -590,7 +628,8 @@ Per-force data and deterministic scripting are in place from step 1.
   job just after net worth is counted; the last spike is noticed as a train stops at a town,
   which the game already reports. Announced once, with the standings, and play goes on
   (`scripts/goal.lua`). The leaderboard and the guide say what the goal is.
-- **Main menu** — section 11 (`prototypes/menu.lua`). The scenes need no save: each one's init
+- **Main menu** — section 11 (`prototypes/menu.lua`, and the scenes in `prototypes/menu_scenes.lua`,
+  which the headless tests build too). The scenes need no save: each one's init
   script makes the chunks, lays the ground and puts everything down, looking up every name first.
 - **Tolls** — metered every 5 ticks from the owner of the rail under the front of the train.
   Default $0.05 a tile, capped at $0.25; a cut is immediate, a raise takes 5 minutes.
@@ -601,6 +640,16 @@ Per-force data and deterministic scripting are in place from step 1.
   own depot; the water gauge, "Send this train to" list and couplings beside a train's window
   (the couplings beside a car's too); and the
   ledger (leaderboard, railroad and toll rate, markets, towns, stores, standing orders, how to play).
+  A town's trading window opens on a card of the town (level, a bar to the next, population,
+  treasury, what it is short of, chief supplier, your share and the next purse), and the
+  leaderboard on a card of your own company. Help text is grey and the figures are only written
+  when they change. The trading window and the ledger open where they were left, and the ledger
+  on the tab last looked at (`storage.gui_where`, `storage.gui_ledger_tab`).
+- **Town labels** — under a town's name is a badge with its level and its population, and its
+  map tag has the level as its icon (a number signal) and the kind and population in its text.
+  Both are drawn again only when the town grows (`W.town_grew`), and once for every town when a
+  game from an older version loads (`W.relabel_towns`). Population is for show only
+  (`C.POPULATION`, `E.population`): nothing in trade, growth or net worth reads it.
 - **Art** — drawn from scratch by scripts in `art/`: `make_art.py` (general store, bank, saloon,
   land office, cabin, water tower, freight depot, logging camp, sawmill, smithy, gold ore, icons,
   thumbnail), `make_towns.py` (the towns' other buildings and their plans) and `train3d.py` (four engines, the tender, the boxcar, the ore car and the express
@@ -672,7 +721,7 @@ Per-force data and deterministic scripting are in place from step 1.
   sends the homepage, the summary and the long description (`tools/portal-description.md`),
   `python3 tools/portal.py pictures` makes and uploads the gallery pictures, and
   `python3 tools/portal.py show` says what differs. After a release, deploy `site/` again too.
-- **Tests** — `tests/core/run.sh 78100` runs 410 headless checks over about 22 game minutes.
+- **Tests** — `tests/core/run.sh 78100` runs 427 headless checks over about 22 game minutes.
   That includes a stand-in player that opens every window and uses every control, checked against
   the game's own API description, plus static checks of the locale file, the picture sizes and the documentation
   (see `tests/core/README.md`).
@@ -718,7 +767,7 @@ kept. A train that shuttles more than 40 tiles back and forth along a rival's li
 Not verified, because the headless game has no player and draws nothing: how any window looks,
 the panels that sit beside the train and depot windows, opening a rival's depot with the open
 key, whether the train window's own station list shows other companies' stops, the `/gr-money`
-command, the map tags, mining another company's entities, throwing a water barrel (the pouring
+command, the map tags and the towns' level badges, mining another company's entities, throwing a water barrel (the pouring
 is tested, the throw is not), and how the sprites and paint look in the game. That goes for all
 of section 11's scenery too: the colour of the light, the lit windows and lamps, the smoke, the
 animals' gaits, the hawk and the tumbleweed have only been seen as pictures put together
@@ -733,4 +782,6 @@ tanks and thirst; toll cap and notice period; coal and water range per tender; p
 demurrage rate and grace; how long before a train can be towed; car sizes and weights; what a
 barrel holds; wood per tree, a tool's life, and the smithy's recipes (rails made from bought
 plate and lumber cost slightly more than rails bought, on purpose: the saving is in making your
-own).
+own); how much of a deposit its district's ore is, how much gold, and how rich or poor a deposit
+can be; how long prospecting takes and what the surveyor charges; how long an auction runs, the
+least raise, and the last-minute extension; how fast a drill digs.

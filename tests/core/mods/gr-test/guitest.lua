@@ -8,7 +8,8 @@
 local Mock = require("__gr-test__/guimock")
 
 return function(m)
-  local C, E, F, G, Land, Depot, M, T, S = m.C, m.E, m.F, m.G, m.Land, m.Depot, m.M, m.T, m.S
+  local C, E, F, G, Land, Depot, M, T, S, W = m.C, m.E, m.F, m.G, m.Land, m.Depot, m.M, m.T, m.S, m.W
+  local A, P = m.A, m.P
   local results
   local function check(name, ok, detail) results[#results + 1] = {name = name, ok = ok and true or false, detail = detail} end
   -- Run one test; an error inside it is a failure with the error as its detail.
@@ -21,7 +22,7 @@ return function(m)
   local function run()
     results = {}
     local surf = game.surfaces[1]
-    local force = F.create("Window Tester")
+    local force = F.create("Window Tester", true)
     local fi = force.index
     E.add_balance(fi, 5000 - E.balance(fi))
     local sac = storage.towns["sacramento"]
@@ -186,20 +187,81 @@ return function(m)
     end)
 
     local deed
-    test("windows: the land office sells a deed, lists it and takes it back", function()
+    test("windows: the land office has a parcel prospected for a fee and shows what was found", function()
       for _, def in ipairs(C.PARCELS) do
         local p = storage.parcels[def.id]
-        if p and not p.open and not p.owner and def.price < 1000 then deed = def break end
+        if p and not p.open and not p.owner and not p.laid and P.mineral(def.id) and def.price < 1000 then deed = def break end
       end
+      local before, town = E.balance(fi), storage.towns["sacramento"].treasury
+      local button = Mock.find(post(), {gr = "parcel-survey", parcel = deed.id})
+      local offered = button ~= nil and button.tags.fee == P.fee(deed.id)
+      G.on_gui_click({element = button, player_index = player.index})
+      local known = P.known(fi, deed.id) and P.assay(fi, deed.id) ~= nil
+      local paid = E.balance(fi) == before - P.fee(deed.id) and storage.towns["sacramento"].treasury == town + P.fee(deed.id)
+      -- the window is drawn again: the assay stands where the button was
+      local gone = Mock.find(post(), {gr = "parcel-survey", parcel = deed.id}) == nil
+      return offered and known and paid and gone and not storage.parcels[deed.id].laid,
+        deed.name .. ": offered " .. tostring(offered) .. ", known " .. tostring(known) .. ", paid " .. tostring(paid) .. ", button gone " .. tostring(gone)
+    end)
+
+    test("windows: the land office sells a deed, lists it and takes it back", function()
       E.add_balance(fi, deed.price)
-      G.on_gui_click({element = Mock.find(post(), {gr = "parcel", parcel = deed.id}), player_index = player.index})
+      G.on_gui_click({element = Mock.find(post(), {gr = "parcel-bid", parcel = deed.id}), player_index = player.index})
       local bought = storage.parcels[deed.id].owner == fi
+      -- the company had prospected it: the ore is found as the deed is handed over
+      local found = storage.parcels[deed.id].laid == true
       storage.gui[player.index].ask_fields[deed.id].text = "777"
       G.on_gui_click({element = Mock.find(post(), {gr = "parcel-list", parcel = deed.id}), player_index = player.index})
       local listed = storage.parcels[deed.id].asking == 777
       G.on_gui_click({element = Mock.find(post(), {gr = "parcel-sell", parcel = deed.id}), player_index = player.index})
       local back = storage.parcels[deed.id].owner == nil
-      return bought and listed and back, deed.name .. ": bought " .. tostring(bought) .. ", listed " .. tostring(listed) .. ", handed back " .. tostring(back)
+      return bought and found and listed and back,
+        deed.name .. ": bought " .. tostring(bought) .. ", ore found " .. tostring(found) .. ", listed " .. tostring(listed) .. ", handed back " .. tostring(back)
+    end)
+
+    test("windows: with a rival in the game a parcel is bid for, at the least or at a figure typed in", function()
+      local rival
+      for index in pairs(storage.companies) do
+        if index ~= fi and (not rival or index < rival) then rival = index end
+      end
+      local mine0, theirs0 = E.balance(fi), E.balance(rival)
+      storage.active_companies = 2
+      E.add_balance(fi, 5000); E.add_balance(rival, 5000)
+      local tab = storage.gui[player.index].tabs.selected_tab_index
+      G.open_post(player, "sacramento", tab)
+      local lot = storage.gui[player.index].lots[deed.id]
+      local shown = lot.field.visible == true and lot.button.caption[1] == "gold-rush.bid-at"
+      -- a figure typed in the box opens the bidding above the parcel's price
+      lot.field.text = tostring(deed.price + 100)
+      G.on_gui_click({element = lot.button, player_index = player.index})
+      local au = A.get(deed.id)
+      local opened = au ~= nil and au.bid == deed.price + 100 and au.bidder == fi and lot.field.text == ""
+      local mine = lot.button.enabled == false and lot.button.caption[1] == "gold-rush.bid-yours-short" and lot.status.caption[1] == "gold-rush.auction-status"
+      -- the rival raises; the window, put right, offers the least that will beat them
+      A.bid(rival, deed.id)
+      G.refresh_post(player)
+      local least = A.next_bid(deed.id)
+      local offered = lot.button.enabled == true and lot.price == least
+      -- too little typed in: refused, and nothing is bid
+      lot.field.text = tostring(least - 1)
+      local n = #Mock.used.flying
+      G.on_gui_click({element = lot.button, player_index = player.index})
+      local refused = A.get(deed.id).bidder == rival and Mock.used.flying[n + 1] == "gold-rush.bid-low"
+      -- the box empty: the least that will do
+      lot.field.text = ""
+      G.on_gui_click({element = lot.button, player_index = player.index})
+      local raised = A.get(deed.id).bidder == fi and A.get(deed.id).bid == least
+      -- time: the deed goes to the last bidder, and the window shows it sold
+      A.settle(A.get(deed.id).ends)
+      G.refresh_post(player)
+      local won = storage.parcels[deed.id].owner == fi and storage.parcels[deed.id].paid == least and lot.button.enabled == false
+      storage.active_companies = nil
+      Land.sell_parcel(fi, deed.id)
+      G.open_post(player, "sacramento", tab)
+      E.add_balance(fi, mine0 - E.balance(fi)); E.add_balance(rival, theirs0 - E.balance(rival))
+      return shown and opened and mine and offered and refused and raised and won,
+        "shown " .. tostring(shown) .. ", opened " .. tostring(opened) .. ", mine " .. tostring(mine) .. ", offered " .. tostring(offered)
+          .. ", refused " .. tostring(refused) .. ", raised " .. tostring(raised) .. ", won " .. tostring(won)
     end)
 
     test("windows: a deed is never sold at a price or by a seller the window didn't show", function()
@@ -210,14 +272,14 @@ return function(m)
       local mine0, theirs0 = E.balance(fi), E.balance(rival)
       local tab = storage.gui[player.index].tabs.selected_tab_index
       -- the window shows the land office selling at its fixed price; a rival buys it and asks a hundred times as much
-      local stale = Mock.find(post(), {gr = "parcel", parcel = deed.id})
+      local stale = Mock.find(post(), {gr = "parcel-bid", parcel = deed.id})
       E.add_balance(rival, deed.price)
       Land.buy_parcel(rival, deed.id)
       Land.list_parcel(rival, deed.id, deed.price * 100)
       E.add_balance(fi, deed.price * 100)
       local before, n = E.balance(fi), #Mock.used.flying
       G.on_gui_click({element = stale, player_index = player.index})
-      local dearer = E.balance(fi) == before and storage.parcels[deed.id].owner == rival and Mock.used.flying[n + 1] == "gold-rush.price-changed"
+      local dearer = E.balance(fi) == before and storage.parcels[deed.id].owner == rival and Mock.used.flying[n + 1] == "gold-rush.sold"
       -- the window, rebuilt, shows the rival selling at the land office's price; the rival hands the deed back
       Land.list_parcel(rival, deed.id, deed.price)
       G.open_post(player, "sacramento", tab)
@@ -236,7 +298,7 @@ return function(m)
       local before, n = E.balance(fi), #Mock.used.flying
       G.on_gui_click({element = Mock.find(post(), {gr = "buy", item = "coal", n = 10}), player_index = player.index})
       G.on_gui_click({element = Mock.find(post(), {gr = "borrow"}), player_index = player.index})
-      G.on_gui_click({element = Mock.find(post(), {gr = "parcel", parcel = deed.id}), player_index = player.index})
+      G.on_gui_click({element = Mock.find(post(), {gr = "parcel-bid", parcel = deed.id}), player_index = player.index})
       stand_at("sacramento")
       return E.balance(fi) == before and #Mock.used.flying == n + 3 and Mock.used.flying[n + 1] == "gold-rush.too-far"
     end)
@@ -594,7 +656,7 @@ return function(m)
       -- towns
       st.tabs.selected_tab_index = 4
       G.on_gui_selected_tab_changed({element = st.tabs, player_index = player.index})
-      local towns = #st.towns_table.children / 8 - 1
+      local towns = #st.towns_table.children / 9 - 1
       -- stores
       st.tabs.selected_tab_index = 5
       G.on_gui_selected_tab_changed({element = st.tabs, player_index = player.index})
@@ -679,9 +741,9 @@ return function(m)
       G.on_gui_click({element = Mock.find(post(), {gr = "collect"}), player_index = player.index})
       local far = T.yard(fi, "sacramento") ~= nil and Mock.used.flying[n + 1] == "gold-rush.too-far"
       stand_at("sacramento")
-      local coal = player.inventory.get_item_count("coal")
+      local coal, wagons = player.inventory.get_item_count("coal"), player.inventory.get_item_count("cargo-wagon")
       G.on_gui_click({element = Mock.find(post(), {gr = "collect"}), player_index = player.index})
-      local got = player.inventory.get_item_count("coal") == coal + 30 and player.inventory.get_item_count("cargo-wagon") == 1
+      local got = player.inventory.get_item_count("coal") == coal + 30 and player.inventory.get_item_count("cargo-wagon") == wagons + 1
         and T.yard(fi, "sacramento") == nil and st.yard.visible == false
       player.inventory.remove{name = "coal", count = 30}; player.inventory.remove{name = "cargo-wagon", count = 1}
       G.close_post(player)
@@ -740,7 +802,107 @@ return function(m)
       return shut and again, "shut " .. tostring(shut) .. ", opens again " .. tostring(again)
     end)
 
+    test("windows: the ledger opens again on the tab last looked at", function()
+      G.open_ledger(player, 5)
+      G.close_ledger(player)
+      G.on_gui_click({element = player.gui.top.gr_hud.gr_ledger_button, player_index = player.index})
+      local st = storage.gui_ledger[player.index]
+      local kept = st and st.tabs.selected_tab_index == 5
+      G.close_ledger(player)
+      G.open_ledger(player, 1)   -- a tab asked for is the one shown
+      local asked = storage.gui_ledger[player.index].tabs.selected_tab_index == 1
+      G.close_ledger(player)
+      return kept and asked, "kept " .. tostring(kept) .. ", asked " .. tostring(asked)
+    end)
+
+    test("windows: the leaderboard opens on your company's figures", function()
+      F.update_net_worth()
+      G.open_ledger(player, 1)
+      G.refresh_player(player)
+      local st = storage.gui_ledger[player.index]
+      local c = st.company
+      local town = storage.towns["sacramento"]
+      local had = town.suppliers[fi]
+      town.suppliers[fi] = 1e9   -- the tester supplies Sacramento more than anyone
+      G.refresh_player(player)
+      local led = c.led.caption[1] == "gold-rush.company-leads" and c.led.caption[3]:find("Sacramento") ~= nil
+      town.suppliers[fi] = had
+      local ok = c.title.caption[1] == "gold-rush.company-title" and c.title.caption[2] == "Window Tester"
+        and c.cash.caption == "$" .. G.money(E.balance(fi)) and c.loan.caption == "$" .. G.money(E.account(fi).loan)
+        and c.holds.caption[1] == "gold-rush.company-holds" and led
+      local rows = #st.board.children / 8 - 1
+      G.close_ledger(player)
+      return ok and rows == table_size(storage.companies), "card " .. tostring(ok) .. ", leads " .. tostring(led) .. ", " .. rows .. " companies"
+    end)
+
+    test("windows: a town's window shows its level, people, shortages and suppliers", function()
+      stand_at("sacramento")
+      local def, town = C.TOWN_BY_ID["sacramento"], storage.towns["sacramento"]
+      local used
+      for item, dg in pairs(def.goods) do
+        if dg.rate < 0 and not used then used = item end
+      end
+      local was_stock, was_suppliers = town.goods[used].stock, town.suppliers
+      town.goods[used].stock = 0
+      town.suppliers = {[fi] = 30, [fi + 1000] = 70}
+      G.open_post(player, "sacramento")
+      G.refresh_player(player)
+      local st = storage.gui[player.index]
+      local level = st.level.caption[1] == "gold-rush.town-badge-level" and st.level.caption[2] == tostring(town.level)
+      local people = st.population.caption[1] == "gold-rush.town-population"
+        and st.population.caption[2] == G.money(E.population("sacramento")):gsub("%.%d+$", "")
+      local short = st.short.caption[1] == "gold-rush.town-short" and st.short.caption[2]:find("[item=" .. used .. "]", 1, true) ~= nil
+        and st.rows[used].stock.style.font_color.g < 0.5
+      local share = st.share.caption[2] == "30" and st.chief.caption[1] == "gold-rush.town-chief" and st.chief.caption[3] == "70"
+      local bar = st.growth.value >= 0 and st.growth.value <= 1
+      -- Stocked to what the town wants, the good is no longer short. (What the town held before
+      -- is not put back until afterwards: it may have been short of it to begin with.)
+      town.goods[used].stock, town.suppliers = def.goods[used].target * E.scale("sacramento"), was_suppliers
+      G.refresh_player(player)
+      local back = st.rows[used].stock.style.font_color.g == 1
+      town.goods[used].stock = was_stock
+      G.close_post(player)
+      return level and people and short and share and bar and back,
+        "level " .. tostring(level) .. ", people " .. tostring(people) .. ", short " .. tostring(short) .. ", share " .. tostring(share)
+        .. ", bar " .. tostring(bar) .. ", back " .. tostring(back)
+    end)
+
+    test("towns: the badge and map tag follow a town's level", function()
+      local town = storage.towns["sacramento"]
+      local level = town.level
+      -- people, for show: a town twice the size has twice as many, and more as it grows
+      local chicago = storage.towns["chicago"]
+      local chicago_level = chicago.level
+      chicago.level = 1
+      local pop1 = E.population("chicago") == 2 * C.POPULATION.base
+      chicago.level = 3
+      pop1 = pop1 and E.population("chicago") == 2 * C.POPULATION.base * C.POPULATION.levels[3]
+      chicago.level = chicago_level
+      local badge = town.badge and town.badge[3] and town.badge[3].valid and town.badge[3].text == tostring(level)
+      town.level = level + 1
+      W.town_grew("sacramento")
+      local grown = town.badge[3].valid and town.badge[3].text == tostring(level + 1)
+        and town.badge[4].text[2] == W.thousands(E.population("sacramento"))
+      local want = "signal-" .. (level + 1)
+      local tagged = false
+      local p = town.position
+      for index in pairs(storage.charted_forces) do
+        local f = game.forces[index]
+        for _, tag in pairs(f and f.find_chart_tags(town.surface_index, {{p.x - 1, p.y - 1}, {p.x + 1, p.y + 1}}) or {}) do
+          if tag.icon and tag.icon.name == want and tag.text:find("Sacramento", 1, true) then tagged = true end
+        end
+      end
+      for _, t in ipairs(storage.pending_tags) do
+        if t.town == "sacramento" and t.icon == want then tagged = true end
+      end
+      town.level = level
+      W.town_grew("sacramento")
+      return pop1 and badge and grown and tagged, "population " .. tostring(pop1) .. ", badge " .. tostring(badge) .. ", grown "
+        .. tostring(grown) .. ", tagged " .. tostring(tagged)
+    end)
+
     test("windows: the ledger opens, refreshes and sets a toll", function()
+      storage.gui_ledger_tab[player.index] = nil   -- opens on the leaderboard
       G.on_gui_click({element = player.gui.top.gr_hud.gr_ledger_button, player_index = player.index})
       if not ledger() then return false, "did not open" end
       G.refresh_player(player)

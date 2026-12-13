@@ -206,7 +206,7 @@ local function build()
 
   local forces = {}
   for i = 1, COMPANIES do
-    forces[i] = game.forces[call("create_company", "Perf " .. i)]
+    forces[i] = game.forces[call("create_company", "Perf " .. i, true)]
     call("add_balance", forces[i].index, 1000000)
   end
   local engines, camps_built, towns = 0, 0, {}

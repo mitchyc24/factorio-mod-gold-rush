@@ -4,6 +4,8 @@ local Geo = require("scripts.geo")
 local St = require("scripts.station")
 local PLANS = require("scripts.townplans")
 local Sc = require("scripts.scenery")
+local E = require("scripts.economy")
+local Dep = require("scripts.deposit")
 local W = {}
 
 local REMOVED_CONTROLS = {"iron-ore", "copper-ore", "coal", "stone", "uranium-ore", "crude-oil", "enemy-base", "water"}
@@ -13,6 +15,10 @@ local CLEANED = {"resource"}
 for _, t in ipairs(ENEMY_TYPES) do CLEANED[#CLEANED + 1] = t end
 local FOR_SALE = {r = 0.9, g = 0.9, b = 0.9, a = 0.7}
 local OWNED = {r = 1, g = 0.8, b = 0.1, a = 0.8}
+
+-- What is under each parcel goes by the map's seed (scripts/deposit.lua). Worked out here and
+-- nowhere else, so a new game and an older one put right get the same ground from the same map.
+local function deposit_seed(mgs) return mgs.seed % 2147483647 end
 
 local function is_water(tile) return tile.collides_with("water_tile") end
 
@@ -141,16 +147,6 @@ local function place_vein(surf, name, left, top, w, h, amount)
   end
 end
 
-local function place_disc(surf, name, centre, radius, amount)
-  clear_area(surf, {{centre.x - radius - 1, centre.y - radius - 1}, {centre.x + radius + 1, centre.y + radius + 1}})
-  for x = -radius, radius do
-    for y = -radius, radius do
-      if x * x + y * y <= radius * radius then
-        surf.create_entity{name = name, position = {centre.x + x + 0.5, centre.y + y + 0.5}, amount = amount}
-      end
-    end
-  end
-end
 
 -- Claims ------------------------------------------------------------------------------------
 
@@ -296,6 +292,51 @@ local function town_site(def)
   return {x = odd(pos.x), y = odd(pos.y)}   -- station track sits on the rail grid
 end
 
+-- A town's label in the world: its name (drawn once, when the town is built), and under it a
+-- badge with the town's level and a line with how many live there. The badge and the population
+-- are drawn again only when the town grows (W.town_grew), never on a timer.
+local BADGE = {r = 0.45, g = 0.3, b = 0.05, a = 0.95}
+local BADGE_RIM = {r = 1, g = 0.8, b = 0.3}
+local LABEL_TEXT = {r = 1, g = 0.9, b = 0.6}
+
+local function thousands(n)
+  local s = tostring(math.floor(n))
+  return (s:reverse():gsub("(%d%d%d)", "%1,"):reverse():gsub("^,", ""))
+end
+W.thousands = thousands
+
+local function draw_badge(def, town)
+  for _, obj in pairs(town.badge or {}) do
+    if obj.valid then obj.destroy() end
+  end
+  local surf, pos = game.surfaces[town.surface_index], town.position
+  if not (surf and pos) then town.badge = nil return end
+  local x, y = pos.x + 0.5, pos.y + 6.9
+  town.badge = {
+    rendering.draw_circle{surface = surf, target = {x, y}, radius = 0.9, color = BADGE, filled = true},
+    rendering.draw_circle{surface = surf, target = {x, y}, radius = 0.9, color = BADGE_RIM, width = 3, filled = false},
+    rendering.draw_text{surface = surf, target = {x, y}, text = tostring(town.level), color = {r = 1, g = 1, b = 1},
+      scale = 1.8, alignment = "center", vertical_alignment = "middle"},
+    rendering.draw_text{surface = surf, target = {x, y + 1.1}, color = LABEL_TEXT, scale = 1.4, alignment = "center",
+      text = {"gold-rush.town-label-population", thousands(E.population(def.id))}},
+  }
+end
+
+-- The text and icon of a town's tag on the map: its level is the icon, a number on a signal.
+local function town_tag(def)
+  local town = storage.towns[def.id]
+  local level = math.max(1, math.min(9, town.level))
+  local text = def.name .. " (" .. def.kind_label .. (def.bank and ", bank" or "") .. ") · pop. " .. thousands(E.population(def.id))
+  return text, {type = "virtual", name = "signal-" .. level}
+end
+
+-- Is this a town's map tag? Older versions marked them with the trading post or a gold bar.
+local function is_town_icon(icon)
+  if not icon then return false end
+  if icon.type == "virtual" then return icon.name ~= nil and icon.name:match("^signal%-%d$") ~= nil end
+  return icon.name == "gr-trading-post" or icon.name == C.GOLD_BAR
+end
+
 local function build_town(surf, def)
   local reach = math.ceil(C.TOWN_HALF)
   local pos = town_site(def)
@@ -335,6 +376,7 @@ local function build_town(surf, def)
     surface = surf, target = {pos.x + 0.5, pos.y + 4}, text = def.name, color = {r = 1, g = 0.9, b = 0.6},
     scale = 3, alignment = "center",
   }
+  draw_badge(def, town)
 
   town.post = post
   storage.post_town[post.unit_number] = def.id
@@ -705,20 +747,28 @@ end
 local NATURAL = {tree = true, ["simple-entity"] = true, resource = true, fish = true, cliff = true, character = true,
   corpse = true, ["character-corpse"] = true, ["item-entity"] = true, unit = true}
 
+-- The ground over a parcel's deposit is cleared of whatever nature left in a drill's way, cliffs
+-- among them (a cliff can only be blasted, and ore under one could not be dug until it was).
+local function clear_over_deposit(surf, centre, def)
+  local r = Dep.radius(def)
+  local over = {{centre.x - r - 1, centre.y - r - 1}, {centre.x + r + 1, centre.y + r + 1}}
+  for _, e in pairs(surf.find_entities_filtered{area = over, type = IN_THE_WAY}) do e.destroy() end
+end
+
 local function build_parcel(surf, def)
   local centre, h = parcel_site(def), def.half
   generate(surf, centre, h)
   fill_water(surf, centre, h)
   Sc.clear(surf, {{centre.x - h - 1, centre.y - h - 1}, {centre.x + h + 1, centre.y + h + 1}})
-  local size = C.PARCEL_SIZES[def.size]
-  local name = C.PARCEL_RESOURCE[def.kind]
   if def.kind == "timber" then
     plant_timber(surf, centre, h)
-  elseif def.kind == "gold" then
-    local w, vh, amount = size.vein[1], size.vein[2], size.vein[3]
-    place_vein(surf, name, centre.x - math.floor(w / 2), centre.y - math.floor(vh / 2), w, vh, amount)
+  elseif def.kind == "hub" then
+    -- bare ground: room to build, and nothing under it
   else
-    place_disc(surf, name, centre, size.radius, size.amount)
+    -- Mineral land. The trees, rocks and cliffs over the deposit are cleared, and that is all:
+    -- what is under it is settled already (scripts/deposit.lua), but it is not put there until
+    -- the company that holds the deed has prospected the parcel (W.lay_deposit).
+    clear_over_deposit(surf, centre, def)
   end
   local border = rendering.draw_rectangle{
     surface = surf, color = FOR_SALE, width = 3, filled = false, draw_on_ground = true,
@@ -729,6 +779,52 @@ local function build_parcel(surf, def)
     text = {"gold-rush.parcel-for-sale", def.name, tostring(def.price)},
   }
   storage.parcels[def.id] = {id = def.id, centre = centre, half = h, border = border, label = label, surface_index = surf.index}
+end
+
+-- The ore of a prospected parcel is found: it is put in the ground, tile by tile, as the
+-- deposit has it. Ore lies under whatever has been built there already. Returns true if it
+-- was laid now; false for land with no ore, or whose ore is in the ground already.
+function W.lay_deposit(parcel_id)
+  local p, def = storage.parcels[parcel_id], C.PARCEL_BY_ID[parcel_id]
+  if not (p and def) or p.open or p.laid then return false end
+  local deposit = Dep.layout(def)
+  if not deposit then return false end
+  local surf = game.surfaces[p.surface_index]
+  for _, t in ipairs(deposit.tiles) do
+    surf.create_entity{name = C.PARCEL_RESOURCE[t.ore], position = {p.centre.x + t.x + 0.5, p.centre.y + t.y + 0.5}, amount = t.amount}
+  end
+  p.laid = true
+  return true
+end
+
+-- A game begun before parcels were prospected (0.9.0) has every parcel's ore in the ground, one
+-- ore to a parcel. Land a company holds keeps the ore it bought and counts as prospected by
+-- everyone. Land still for sale is surveyed afresh: its old ore is taken up, and it is mixed
+-- ground to be prospected like any other. Returns how many parcels were surveyed afresh, or
+-- nil in a game that needs none of this.
+function W.resurvey_parcels()
+  if storage.deposit_seed then return nil end
+  storage.deposit_seed = deposit_seed(game.surfaces[1].map_gen_settings)
+  local afresh = 0
+  for _, def in ipairs(C.PARCELS) do
+    local p = storage.parcels[def.id]
+    if p and not p.open and Dep.mineral(def) then
+      if p.owner then
+        p.laid, p.old_ore = true, true
+      else
+        local c, h = p.centre, p.half
+        local on = game.surfaces[p.surface_index]
+        for _, e in pairs(on.find_entities_filtered{type = "resource", area = {{c.x - h, c.y - h}, {c.x + h, c.y + h}}}) do
+          e.destroy()
+        end
+        -- The new deposit may reach further than the old ore did.
+        clear_over_deposit(on, c, def)
+        p.laid, p.old_ore = nil, nil
+        afresh = afresh + 1
+      end
+    end
+  end
+  return afresh
 end
 
 -- A parcel's map tag: its price while it is for sale, and who holds it once it is sold.
@@ -833,16 +929,6 @@ function W.mark_parcel(parcel_id, company_name)
   retag_parcel(parcel_id)
 end
 
--- A worked-out, cleared parcel goes back to the open range for good.
-function W.open_parcel(parcel_id)
-  local p = storage.parcels[parcel_id]
-  if p.border and p.border.valid then p.border.destroy() end
-  if p.label and p.label.valid then p.label.destroy() end
-  p.border, p.label, p.owner, p.asking = nil, nil, nil, nil
-  p.open = true
-  retag_parcel(parcel_id)
-end
-
 -- Setup -------------------------------------------------------------------------------------
 
 function W.init()
@@ -856,6 +942,8 @@ function W.init()
 
   local surf = game.surfaces[1]
   local mgs = surf.map_gen_settings
+  -- What is under each parcel goes by the map's seed: the same map, different ground, every game.
+  storage.deposit_seed = deposit_seed(mgs)
   for _, name in ipairs(REMOVED_CONTROLS) do
     if mgs.autoplace_controls and mgs.autoplace_controls[name] then mgs.autoplace_controls[name].size = 0 end
   end
@@ -897,10 +985,50 @@ local function tag_town(force, def)
   local town = storage.towns[def.id]
   local p, r = town.position, St.reach() + 4
   force.chart(town.surface_index, {{p.x - r, p.y - r}, {p.x + r, p.y + r}})
+  local text, icon = town_tag(def)
   storage.pending_tags[#storage.pending_tags + 1] = {
     force_index = force.index, surface_index = town.surface_index, position = p,
-    text = def.name .. " (" .. def.kind_label .. ")", icon = def.bank and C.GOLD_BAR or "gr-trading-post",
+    text = text, icon = icon.name, icon_type = icon.type, town = def.id,
   }
+end
+
+-- Bring a town's labels into line with its level: the badge in the world and its tag on every
+-- company's map, and any tag still waiting for its chunk. Only a handful of tags near the town
+-- are looked at, so this costs little, and it is only done when a town grows.
+local function relabel_town(def)
+  local town = storage.towns[def.id]
+  if not town.position then return end
+  draw_badge(def, town)
+  local text, icon = town_tag(def)
+  local p = town.position
+  local area = {{p.x - 1, p.y - 1}, {p.x + 1, p.y + 1}}
+  for fi in pairs(storage.charted_forces or {}) do
+    local force = game.forces[fi]
+    if force and force.valid then
+      for _, tag in pairs(force.find_chart_tags(town.surface_index, area)) do
+        if tag.valid and is_town_icon(tag.icon) then
+          tag.icon = icon
+          tag.text = text
+        end
+      end
+    end
+  end
+  for _, t in ipairs(storage.pending_tags or {}) do
+    if t.town == def.id or (t.position.x == p.x and t.position.y == p.y and is_town_icon({type = t.icon_type or "item", name = t.icon})) then
+      t.text, t.icon, t.icon_type, t.town = text, icon.name, icon.type, def.id
+    end
+  end
+end
+
+-- A town has grown.
+function W.town_grew(town_id)
+  local def = C.TOWN_BY_ID[town_id]
+  if def then relabel_town(def) end
+end
+
+-- Every town's labels, drawn afresh: for a game saved before towns had a badge.
+function W.relabel_towns()
+  for _, def in ipairs(C.TOWNS) do relabel_town(def) end
 end
 
 -- Reveal the towns and parcels on a force's map and queue a map tag for each.
@@ -992,7 +1120,7 @@ function W.place_pending_tags()
   for _, p in ipairs(pending) do
     local force = game.forces[p.force_index]
     if force and force.valid then
-      local tag = force.add_chart_tag(p.surface_index, {position = p.position, text = p.text, icon = {type = "item", name = p.icon}})
+      local tag = force.add_chart_tag(p.surface_index, {position = p.position, text = p.text, icon = {type = p.icon_type or "item", name = p.icon}})
       p.tries = (p.tries or 0) + 1
       if not tag and p.tries < 120 then still[#still + 1] = p end
     end

@@ -62,7 +62,8 @@ end
 local function world_checks()
   local surf = game.surfaces[1]
   if remote.interfaces.freeplay then
-    check("starting kit applied", remote.call("freeplay", "get_created_items")["burner-mining-drill"] == 4)
+    local kit = remote.call("freeplay", "get_created_items")
+    check("a newcomer is given a buggy and nothing else", kit["gr-buggy"] == 1 and table_size(kit) == 1)
     check("crash site disabled", remote.call("freeplay", "get_disable_crashsite") == true)
   end
   local ids = call("list_towns")
@@ -163,25 +164,50 @@ local function world_checks()
     if call("is_land", t.position.x, t.position.y) then natural = natural + 1 end
   end
   check("no stray lakes on dry land", natural == 0, tostring(natural))
-  local kinds = {}
+  local kinds, minerals = {}, 0
+  local unlike, poor = {}, {}
   for _, p in ipairs(call("get_parcels")) do
     local area = {{p.centre.x - p.half, p.centre.y - p.half}, {p.centre.x + p.half, p.centre.y + p.half}}
-    local name = ({gold = "gr-gold-ore", coal = "coal", iron = "iron-ore", copper = "copper-ore"})[p.kind]
-    local n, want
-    if p.kind == "timber" then
-      n, want = surf.count_entities_filtered{area = area, type = "tree"}, ({220, 540, 1107})[p.size]
-    else
-      n = surf.count_entities_filtered{area = area, name = name}
-      want = (p.kind == "gold") and ({24, 60, 112})[p.size] or ({49, 149, 377})[p.size]
-    end
     local d = math.sqrt(p.centre.x ^ 2 + p.centre.y ^ 2)
     kinds[p.kind] = math.min(kinds[p.kind] or 1e9, d)
     L("PARCEL", p.id, p.kind, tostring(p.size), f(p.centre.x), f(p.centre.y))   -- read by art/make_pitch.py for the map
-    if n ~= want or call("zone", p.centre) ~= "parcel" then check("parcel " .. p.name .. " has its " .. p.kind, false, tostring(n) .. " tiles, wanted " .. tostring(want)) end
+    local ok, detail = call("zone", p.centre) == "parcel", ""
+    local ore = surf.count_entities_filtered{area = area, type = "resource"}
+    if p.kind == "timber" then
+      local n, want = surf.count_entities_filtered{area = area, type = "tree"}, ({220, 540, 1107})[p.size]
+      ok, detail = ok and n == want and ore == 0, tostring(n) .. " trees, wanted " .. tostring(want)
+    elseif p.kind == "hub" then
+      ok, detail = ok and ore == 0, tostring(ore) .. " tiles of ore on bare ground"
+    else
+      -- mineral land: nothing in the ground until its holder prospects it, and a deposit of
+      -- all five ores settled under it, led by the ore the district is known for
+      minerals = minerals + 1
+      local dep = call("get_deposit", p.id)
+      local lead, most, each, tiles = 0, 0, true, 0
+      for _, o in ipairs(dep.ores) do
+        if o.tiles < 1 or o.amount < 1 then each = false end
+        if o.ore == p.kind then lead = o.tiles end
+        if o.ore ~= "gold" then most = math.max(most, o.tiles) end
+        tiles = tiles + o.tiles
+        if o.ore == "gold" and o.share > 0.4 then each = false end
+      end
+      local led = (p.kind == "gold") or lead == most
+      ok = ok and ore == 0 and p.laid == false and #dep.ores == 5 and each and led and tiles == dep.tiles
+      detail = tostring(ore) .. " tiles of ore in the ground, a deposit of " .. tostring(dep.tiles)
+      local line = {}
+      for _, o in ipairs(dep.ores) do line[#line + 1] = o.tiles end
+      unlike[table.concat(line, ":")] = true
+      if dep.richness < 0.75 or dep.richness > 1.35 then poor[#poor + 1] = p.id end
+    end
+    if not ok then check("parcel " .. p.name .. " is laid out as " .. p.kind, false, detail) end
   end
-  check("76 parcels, each with its ore or its timber", #call("get_parcels") == 76, tostring(#call("get_parcels")))
-  check("coal, iron, copper and timber all lie within 150 km of the gold field", kinds.coal < 150 and kinds.iron < 150 and kinds.copper < 150 and kinds.timber < 150,
-    "coal " .. f(kinds.coal) .. " iron " .. f(kinds.iron) .. " copper " .. f(kinds.copper) .. " timber " .. f(kinds.timber))
+  check("100 parcels: timber planted, bare ground bare, and mineral land with nothing in the ground yet", #call("get_parcels") == 100 and minerals == 71,
+    tostring(#call("get_parcels")) .. " parcels, " .. tostring(minerals) .. " of mineral land")
+  check("no two deposits are mixed alike, and each is as rich as the rules allow", table_size(unlike) >= minerals - 3 and #poor == 0,
+    tostring(table_size(unlike)) .. " mixes, out of range: " .. table.concat(poor, " "))
+  check("coal, iron, copper, stone, gold and timber all lie within 150 km of the gold field",
+    kinds.coal < 150 and kinds.iron < 150 and kinds.copper < 150 and kinds.timber < 150 and kinds.stone < 150 and kinds.gold < 150,
+    "coal " .. f(kinds.coal) .. " iron " .. f(kinds.iron) .. " copper " .. f(kinds.copper) .. " timber " .. f(kinds.timber) .. " stone " .. f(kinds.stone) .. " gold " .. f(kinds.gold))
   local stray = 0
   for _, e in pairs(surf.find_entities_filtered{type = "resource"}) do
     local z = call("zone", e.position)
@@ -193,7 +219,7 @@ end
 
 local function company_checks()
   local surf = game.surfaces[1]
-  local a, b = call("create_company", "Alice"), call("create_company", "Bob")
+  local a, b = call("create_company", "Alice", true), call("create_company", "Bob", true)
   storage.a, storage.b = a, b
   local claims = call("get_claims")
   check("two claims", #claims == 2, "at " .. f(claims[1].centre.x) .. "," .. f(claims[1].centre.y) .. " and " .. f(claims[2].centre.x) .. "," .. f(claims[2].centre.y))
@@ -210,7 +236,7 @@ local function company_checks()
   local enabled = {}
   for name, r in pairs(game.forces[a].recipes) do if r.enabled then enabled[#enabled + 1] = name end end
   table.sort(enabled)
-  check("only smelting and a company's own works can make anything", table.concat(enabled, ",") == "copper-plate,gr-conveyor,gr-felling,gr-gold-bar,gr-lumber,gr-rail,gr-tools,iron-plate", table.concat(enabled, ","))
+  check("only smelting and a company's own works can make anything", table.concat(enabled, ",") == "copper-plate,gr-conveyor,gr-felling,gr-gold-bar,gr-lumber,gr-rail,gr-tools,iron-plate,stone-brick", table.concat(enabled, ","))
   local by_hand = prototypes.entity["character"].crafting_categories
   check("and nothing but smelting recipes are in reach of a pair of hands", not (by_hand["gr-felling"] or by_hand["gr-sawing"] or by_hand["gr-smithing"]))
 end
@@ -283,9 +309,9 @@ local function economy_checks()
   call("add_balance", a, 2)
   reset_balance(a, 0); reset_balance(b, 0)
 
-  storage.c = call("create_company", "Carol")  -- runs a second train into Sacramento
-  storage.d = call("create_company", "Dave")   -- pays tolls
-  storage.e = call("create_company", "Erin")   -- supplies Los Angeles
+  storage.c = call("create_company", "Carol", true)  -- runs a second train into Sacramento
+  storage.d = call("create_company", "Dave", true)   -- pays tolls
+  storage.e = call("create_company", "Erin", true)   -- supplies Los Angeles
   -- a ring of debts is struck off as it forms: Alice owes Carol, Carol owes Dave, Dave owes Alice
   local rc, rd = storage.c, storage.d
   local a0, c0, d0 = call("get_balance", a), call("get_balance", rc), call("get_balance", rd)
@@ -396,7 +422,6 @@ local function land_checks()
   reset_balance(a, 1000)
   call("collect_tax")
   check("a deed is taxed at 1% of its price", call("get_balance", a) == 997.5 and call("get_account", a).tax_paid == 2.5, f(call("get_balance", a)))
-  check("land with ore on it is not abandoned", #call("check_abandoned") == 0)
   local shed = surf.create_entity{name = "wooden-chest", position = {parcel.centre.x + 8.5, parcel.centre.y + 8.5}, force = game.forces[a]}
   local okc, whyc = call("sell_parcel", a, "ione")
   check("land must be cleared before it is handed back", okc == false and whyc == "clear-first")
@@ -407,6 +432,7 @@ local function land_checks()
   local cop
   for _, p in ipairs(call("get_parcels")) do if p.id == "copperopolis" then cop = p end end
   local drill = surf.create_entity{name = "burner-mining-drill", position = {cop.centre.x + 8, cop.centre.y + 8}, force = game.forces[a]}
+  local buggy = surf.create_entity{name = "gr-buggy", position = {cop.centre.x - 6, cop.centre.y - 6}, force = game.forces[a]}
   call("list_parcel", a, "copperopolis", 500)
   local shown = 500
   call("list_parcel", a, "copperopolis", 600)   -- the seller raises the price after the buyer has looked
@@ -423,26 +449,220 @@ local function land_checks()
     call("buy_parcel", b, "copperopolis") == true and call("get_balance", b) == 400 and call("get_balance", a) == 600
     and call("get_account", a).deeds == 250 and call("get_account", b).deeds == 400 and drill.force.index == b
     and call("can_build", b, cop.centre, "stone-furnace", "furnace") == true and call("can_build", a, cop.centre, "stone-furnace", "furnace") == false)
+  check("a buggy left on land that is sold stays its company's", buggy ~= nil and buggy.valid and buggy.force.index == a)
   drill.destroy()
-  -- Bob stands on the land he is handing back: a person is not a building
+  if buggy and buggy.valid then buggy.destroy() end
+  -- Bob stands on the land he is handing back, his buggy beside him: neither is a building
   local bob = surf.create_entity{name = "character", position = {cop.centre.x + 4, cop.centre.y + 4}, force = game.forces[b]}
-  check("the land office takes a deed back at half price, its owner standing on it", bob ~= nil and call("sell_parcel", b, "copperopolis") == true
-    and call("get_balance", b) == 600 and call("get_account", b).deeds == 0)
+  local trap = surf.create_entity{name = "gr-buggy", position = {cop.centre.x - 6, cop.centre.y - 6}, force = game.forces[b]}
+  check("the land office takes a deed back at half price, its owner standing on it and their buggy left there", bob ~= nil and trap ~= nil
+    and call("sell_parcel", b, "copperopolis") == true and call("get_balance", b) == 600 and call("get_account", b).deeds == 0)
   if bob and bob.valid then bob.destroy() end
+  if trap and trap.valid then trap.destroy() end
   check("a handed-back parcel is for sale again", call("can_build", b, cop.centre, "stone-furnace", "furnace") == false and call("buy_parcel", a, "copperopolis") == true)
-  -- mined out and cleared: back to open range
-  for _, e in pairs(surf.find_entities_filtered{type = "resource", area = {{cop.centre.x - cop.half, cop.centre.y - cop.half}, {cop.centre.x + cop.half, cop.centre.y + cop.half}}}) do e.destroy() end
-  local rail = surf.create_entity{name = "straight-rail", position = {odd(cop.centre.x), odd(cop.centre.y)}, direction = defines.direction.east, force = game.forces[a]}
-  check("worked-out land is kept while anything stands on it", rail ~= nil and #call("check_abandoned") == 0 and call("zone", cop.centre) == "parcel")
-  rail.destroy()
-  local alice = surf.create_entity{name = "character", position = {cop.centre.x + 4, cop.centre.y + 4}, force = game.forces[a]}
-  local gone = call("check_abandoned")
-  if alice and alice.valid then alice.destroy() end
-  local now
-  for _, p in ipairs(call("get_parcels")) do if p.id == "copperopolis" then now = p end end
-  check("worked-out, cleared land returns to the open range, though its owner stands on it", alice ~= nil and #gone == 1 and gone[1].parcel_id == "copperopolis" and call("zone", cop.centre) == "range"
-    and now.open == true and now.owner == nil and call("get_account", a).deeds == 250)
-  check("open land can't be bought again, and track may cross it", call("buy_parcel", b, "copperopolis") == false and call("can_build", b, cop.centre, "straight-rail", "straight-rail") == true)
+  -- land is kept, and taxed, for as long as its holder keeps it: bare, cleared and never prospected
+  reset_balance(a, 100)
+  local taxed = call("collect_tax")[a]
+  check("land with nothing on it and nothing found under it stays its holder's, and stays taxed", call("zone", cop.centre) == "parcel"
+    and taxed ~= nil and near(taxed.tax, 6.5) and call("get_balance", a) == 93.5, taxed and f(taxed.tax) or "no tax")
+  check("and is sold back when its holder has done with it", call("sell_parcel", a, "copperopolis") == true and call("get_account", a).deeds == 250)
+  reset_balance(a, 0); reset_balance(b, 0)
+end
+
+-- Prospecting --------------------------------------------------------------------------------
+
+local function prospect_checks()
+  local surf = game.surfaces[1]
+  local a, b = storage.a, storage.b
+  local function parcel(id)
+    for _, p in ipairs(call("get_parcels")) do if p.id == id then return p end end
+  end
+  local function ore_on(p, name)
+    return surf.count_entities_filtered{area = {{p.centre.x - p.half, p.centre.y - p.half}, {p.centre.x + p.half, p.centre.y + p.half}}, type = "resource", name = name}
+  end
+  local function as_found(p, assay)
+    for _, o in ipairs(assay.ores) do
+      if ore_on(p, o.name) ~= o.tiles then return false end
+    end
+    return ore_on(p) == assay.tiles
+  end
+  -- Alice holds Ione, bought unprospected
+  local ione = parcel("ione")
+  check("land bought unprospected has nothing to dig, and its holder does not know what it holds",
+    ore_on(ione) == 0 and ione.laid == false and call("prospected", a, "ione") == false and call("get_assay", a, "ione") == nil)
+  local first = call("prospect_stand", a, "ione", 60)
+  local mid = call("prospect_stand", a, "ione", 3600)
+  check("prospecting takes two minutes on a small parcel, and need not be done in one visit",
+    first == "started" and mid == nil and near(call("prospect_progress", a, "ione"), 3660 / 7200, 0.001) and ore_on(ione) == 0,
+    tostring(first) .. " " .. tostring(mid) .. " " .. f(call("prospect_progress", a, "ione")))
+  local last, found = call("prospect_stand", a, "ione", 3540)
+  local assay = call("get_assay", a, "ione")
+  check("the holder's prospecting finds the ore: it is put in the ground as the deposit has it",
+    last == "done" and found == true and parcel("ione").laid == true and assay ~= nil and as_found(ione, assay) and assay.tiles == 81,
+    tostring(last) .. " " .. tostring(found) .. ", " .. tostring(ore_on(ione)) .. " tiles in the ground")
+  local sum, top = 0, 0
+  for _, o in ipairs(assay.ores) do
+    sum = sum + o.share
+    if o.ore == "coal" then top = o.share end
+  end
+  check("coal country is led by coal, between 45% and 65% of it", near(sum, 1, 0.0001) and top >= 0.44 and top <= 0.66, f(top))
+  check("ore in the ground is there for all to see", call("prospected", b, "ione") == true and call("get_assay", b, "ione") ~= nil)
+  check("there is nothing more to prospect there", call("prospect_stand", a, "ione", 60) == nil and call("prospect_buy", a, "ione", "sacramento") == false)
+
+  -- Bob prospects Black Diamond before he bids: what he learns is his alone
+  local diamond = parcel("black-diamond")
+  call("prospect_stand", b, "black-diamond", 7200)
+  check("what one company finds out, the others do not know", call("prospected", b, "black-diamond") == true and call("get_assay", b, "black-diamond") ~= nil
+    and call("prospected", a, "black-diamond") == false and call("get_assay", a, "black-diamond") == nil and ore_on(diamond) == 0)
+  -- the town's surveyor, for a fee
+  local sac = call("get_town", "sacramento").treasury
+  reset_balance(a, 20)
+  local fee = call("prospect_fee", "black-diamond")
+  local okf, whyf = call("prospect_buy", a, "black-diamond", "sacramento")
+  check("the surveyor's fee is a tenth of the parcel's price", fee == 30 and okf == false and whyf == "no-money")
+  reset_balance(a, 100)
+  check("a fee that is not the one shown is not charged", call("prospect_buy", a, "black-diamond", "sacramento", 25) == false and call("get_balance", a) == 100)
+  local okb, foundb = call("prospect_buy", a, "black-diamond", "sacramento", 30)
+  check("a town prospects a parcel at once for its fee, which goes into its treasury", okb == true and foundb == false and call("get_balance", a) == 70
+    and call("prospected", a, "black-diamond") == true and near(call("get_town", "sacramento").treasury - sac, 30) and ore_on(diamond) == 0,
+    tostring(okb) .. " " .. f(call("get_balance", a)))
+  -- the deed goes to a company that has prospected: the ore is found there and then
+  reset_balance(b, 300)
+  check("land bought by a company that has prospected it has its ore found at once", call("buy_parcel", b, "black-diamond") == true
+    and parcel("black-diamond").laid == true and as_found(diamond, call("get_assay", b, "black-diamond")))
+  -- timber and bare ground are not prospected
+  check("timber and bare ground hold nothing to prospect", call("prospect_stand", a, "truckee", 60) == nil and call("prospect_buy", a, "marysville", "sacramento") == false
+    and call("get_deposit", "truckee") == nil)
+  check("land sold back keeps the ore that was found", call("sell_parcel", b, "black-diamond") == true and call("prospected", storage.c, "black-diamond") == true
+    and ore_on(diamond) == 81)
+  -- a game begun before land was prospected: every parcel has its old ore in the ground
+  local old = parcel("sierra-iron")
+  for x = -2, 2 do surf.create_entity{name = "iron-ore", position = {old.centre.x + x + 0.5, old.centre.y + 0.5}, amount = 300} end
+  -- a cliff across where the new deposit will lie
+  local function cliffs_on(p)
+    return surf.count_entities_filtered{area = {{p.centre.x - 5, p.centre.y - 5}, {p.centre.x + 5, p.centre.y + 5}}, type = "cliff"}
+  end
+  surf.create_entity{name = "cliff", position = {old.centre.x + 2, old.centre.y + 2}, cliff_orientation = "west-to-east"}
+  local cliffs_before = cliffs_on(old)
+  local afresh = call("resurvey_parcels", true)
+  check("and no cliff is left over the deposit, where a drill could not be set", cliffs_before > 0 and cliffs_on(old) == 0, cliffs_before .. " before, " .. cliffs_on(old) .. " after")
+  check("in a game from before prospecting, land still for sale is surveyed afresh and its old ore taken up", afresh == 70 and ore_on(old) == 0
+    and ore_on(diamond) == 0 and parcel("black-diamond").laid == false and call("prospected", storage.c, "black-diamond") == false, tostring(afresh) .. " parcels")
+  check("and land already sold keeps the ore it was sold with, known to everyone", ore_on(ione) == 81 and parcel("ione").laid == true
+    and call("prospected", b, "ione") == true and call("get_assay", a, "ione") == nil and call("resurvey_parcels") == nil)
+  -- a drill on mixed ground brings up whatever lies under it: set on Alice's Ione, where two ores meet
+  storage.mixed = {}
+  local c = ione.centre
+  for dx = -4, 3 do
+    for dy = -4, 3 do
+      local seen, n = {}, 0
+      for _, e in pairs(surf.find_entities_filtered{type = "resource", area = {{c.x + dx + 0.1, c.y + dy + 0.1}, {c.x + dx + 1.9, c.y + dy + 1.9}}}) do
+        if e.name ~= "gr-gold-ore" and not seen[e.name] then seen[e.name] = true; n = n + 1 end
+      end
+      if n >= 2 and not storage.mixed.drill then
+        -- (a drill digs ten from one tile and then turns to the next: one tile each of two ores
+        -- is left under this one, so that the eleventh it digs is the other ore)
+        local kept = {}
+        for _, e in pairs(surf.find_entities_filtered{type = "resource", area = {{c.x + dx + 0.1, c.y + dy + 0.1}, {c.x + dx + 1.9, c.y + dy + 1.9}}}) do
+          if e.name == "gr-gold-ore" or kept[e.name] or table_size(kept) == 2 then e.destroy() else kept[e.name] = true end
+        end
+        local drill = surf.create_entity{name = "burner-mining-drill", position = {c.x + dx + 1, c.y + dy + 1}, direction = defines.direction.north, force = game.forces[a]}
+        local chest = drill and surf.create_entity{name = "wooden-chest", position = drill.drop_position, force = game.forces[a]}
+        if drill then drill.insert{name = "coal", count = 5} end
+        storage.mixed = {drill = drill, chest = chest, kinds = n}
+      end
+    end
+  end
+  reset_balance(a, 0); reset_balance(b, 0)
+end
+
+-- What the drill on Ione has brought up in a little under two minutes.
+local function mixed_checks()
+  local m = storage.mixed
+  if not (m and m.drill and m.drill.valid and m.chest and m.chest.valid) then check("a drill was set on mixed ground", false) return end
+  local got, kinds, dug = {}, 0, 0
+  for _, name in ipairs({"stone", "coal", "iron-ore", "copper-ore"}) do
+    local n = m.chest.get_item_count(name)
+    dug = dug + n
+    if n > 0 then got[#got + 1] = name .. " " .. n; kinds = kinds + 1 end
+  end
+  check("a drill on mixed ground brings up more than one ore", kinds >= 2, table.concat(got, ", "))
+  check("and digs slowly: six a minute", dug >= 4 * m.ticks / 3600 and dug <= 7 * m.ticks / 3600, tostring(dug) .. " in " .. tostring(m.ticks) .. " ticks")
+  m.drill.destroy(); m.chest.destroy()
+end
+
+-- Auctions ------------------------------------------------------------------------------------
+
+local function auction_checks()
+  local a, b = storage.a, storage.b
+  local function owner(id)
+    for _, p in ipairs(call("get_parcels")) do if p.id == id then return p.owner, p.paid end end
+  end
+  reset_balance(a, 2000); reset_balance(b, 2000)
+  -- one company in the game: nobody to bid against
+  call("set_active_companies", 1)
+  local r = call("bid", a, "roslyn")
+  check("with one company in the game the land office sells at its price", r == "bought" and owner("roslyn") == a and call("get_balance", a) == 1650 and call("bidding") == false)
+  call("sell_parcel", a, "roslyn")
+  reset_balance(a, 2000)
+  -- two: an auction
+  call("set_active_companies", 2)
+  local low, why_low = call("bid", a, "roslyn", 300)
+  check("the opening bid can't be less than the parcel's price", low == false and why_low == "bid-low" and call("get_auction", "roslyn") == nil)
+  local t0 = game.tick
+  local opened, au = call("bid", a, "roslyn", 400)
+  check("the opening bid is the price or more, and starts five minutes of bidding", opened == "opened" and au.bid == 400 and au.bidder == a and au.ends == t0 + 18000
+    and call("get_balance", a) == 1600 and call("get_account", a).held == 400 and owner("roslyn") == nil, tostring(opened))
+  check("a parcel being bid for can't be bought outright", call("buy_parcel", b, "roslyn") == false)
+  check("the next bid must be 5% more", call("next_bid", "roslyn") == 420)
+  local own, why_own = call("bid", a, "roslyn", 500)
+  local small, why_small = call("bid", b, "roslyn", 419.99)
+  check("a company can't bid against itself, and a raise of less than 5% is refused", own == false and why_own == "bid-yours" and small == false and why_small == "bid-low")
+  local stale, why_stale = call("bid", b, "roslyn", 500, 400)
+  check("a bid made on a figure that has moved on is not placed", stale == false and why_stale == "price-changed")
+  local raised, au2, beaten = call("bid", b, "roslyn", 420, 420)
+  check("a higher bid takes the lead and the beaten bidder has their money back", raised == "raised" and au2.bid == 420 and au2.bidder == b and beaten == a
+    and call("get_balance", a) == 2000 and call("get_account", a).held == 0 and call("get_balance", b) == 1580 and au2.ends == t0 + 18000)
+  check("a bid can be for more than the least", call("bid", a, "roslyn", 600) == "raised" and call("next_bid", "roslyn") == 630)
+  local poor, why_poor = call("bid", b, "roslyn", 5000)
+  check("nobody can bid what they haven't got", poor == false and why_poor == "no-money" and call("get_balance", b) == 2000)
+  check("nothing is settled while the clock runs", #call("settle_auctions", t0 + 17999) == 0 and owner("roslyn") == nil)
+  -- (the clock itself can't be run forward here, so the last minute is tried on a second parcel)
+  local done = call("settle_auctions", t0 + 18000)
+  local who, paid = owner("roslyn")
+  check("when the time is up the last bidder has the deed for what was bid", #done == 1 and done[1].parcel == "roslyn" and who == a and paid == 600
+    and call("get_balance", a) == 1400 and call("get_account", a).held == 0 and call("get_account", a).deeds == 850 and call("get_auction", "roslyn") == nil)
+  check("the deed counts for what was paid: tax on the price, half the bid to sell back", call("sell_parcel", a, "roslyn") == true and call("get_balance", a) == 1700
+    and call("get_account", a).deeds == 250)
+  -- the last minute: no bid can be slipped in as the clock runs out
+  reset_balance(a, 2000); reset_balance(b, 2000)
+  local _, au3 = call("bid", a, "gallup")
+  call("set_auction_ends", "gallup", game.tick + 1800)   -- as if four and a half minutes had gone by
+  local _, au4 = call("bid", b, "gallup")
+  check("a bid in the last minute puts the clock back to a minute", au3.bid == 350 and au4.bid == 367.5 and au4.ends == game.tick + 3600, tostring(au4.ends - game.tick))
+  call("set_auction_ends", "gallup", game.tick + 5000)
+  local _, au5 = call("bid", a, "gallup")
+  check("a bid with more than a minute left leaves the clock alone", au5.ends == game.tick + 5000)
+  call("set_auction_ends", "gallup", game.tick)   -- the time is up, and the auction not yet closed
+  local late, why_late = call("bid", b, "gallup")
+  check("a bid made after the time is up is refused, and puts nothing back on the clock", late == false and why_late == "bid-closed"
+    and call("get_auction", "gallup").ends == game.tick and call("get_auction", "gallup").bidder == a and call("get_balance", b) == 2000, tostring(why_late))
+  local done2 = call("settle_auctions", game.tick)
+  check("and the parcel goes to whoever bid last", #done2 == 1 and done2[1].bidder == a and call("get_balance", b) == 2000)
+  call("sell_parcel", a, "gallup")
+  -- money held in a bid is out of a creditor's reach only while it is held
+  reset_balance(a, 350); reset_balance(b, 2000)
+  call("bid", a, "gallup")
+  call("pay", a, b, 40)   -- a toll, say, that Alice can't pay with all her money in her bid
+  local owed = call("get_account", a).total_debt
+  call("bid", b, "gallup")
+  check("a beaten bidder's money pays what they came to owe while it was held", owed == 40 and call("get_account", a).total_debt == 0
+    and call("get_balance", a) == 310 and call("get_account", a).held == 0 and call("get_balance", b) == 2000 - 367.5 + 40,
+    f(owed) .. " owed, then " .. f(call("get_balance", a)) .. " and " .. f(call("get_balance", b)))
+  call("set_auction_ends", "gallup", game.tick)
+  call("settle_auctions", game.tick)
+  call("sell_parcel", b, "gallup")
+  call("set_active_companies", nil)
   reset_balance(a, 0); reset_balance(b, 0)
 end
 
@@ -452,7 +672,7 @@ local function loan_checks()
   local fi = storage.c
   call("ranking")
   local acc = call("get_account", fi)
-  check("any company can borrow a little", acc.loan == 0 and acc.loan_limit >= 1000 and acc.can_borrow == acc.loan_limit, "limit " .. f(acc.loan_limit))
+  check("any company can borrow a little", acc.loan == 0 and acc.loan_limit >= 500 and acc.can_borrow == acc.loan_limit, "limit " .. f(acc.loan_limit))
   local a = call("get_account", storage.a)
   check("land and property raise the limit", a.loan_limit > acc.loan_limit, f(a.loan_limit))
   reset_balance(fi, 0)
@@ -774,12 +994,9 @@ local function industry_checks()
     and surf.count_entities_filtered{area = parcel_area(tr), type = "tree"} == trees0 - 1, trees0 .. " trees before")
   lifted.destroy()
 
-  -- a felled parcel that its owner has left goes back to the range
-  local kept = #call("check_abandoned")
+  -- a felled parcel is still its holder's
   w.bare.destroy()
-  local opened = call("check_abandoned")
-  check("a timber parcel that is felled and cleared returns to the open range", kept == 0 and #opened == 1 and opened[1].parcel_id == "calaveras"
-    and call("zone", cal.centre) == "range", kept .. " then " .. #opened)
+  check("a timber parcel that is felled and cleared stays its holder's", call("zone", cal.centre) == "parcel" and parcel_named("calaveras").owner == storage.b)
 
   -- a parcel that a later version of the mod adds to a game already running
   local mog = parcel_named("mogollon")
@@ -2213,7 +2430,7 @@ local function scenery_setup()
 
   -- what was redrawn works as it did
   local drill, furnace, crate, rail = prototypes.entity["burner-mining-drill"], prototypes.entity["stone-furnace"], prototypes.entity["wooden-chest"], prototypes.entity["straight-rail"]
-  check("the redrawn drill, furnace, chest and track are what they were", near(drill.mining_speed, 0.25) and drill.tile_width == 2 and near(furnace.get_crafting_speed(), 1)
+  check("the redrawn drill, furnace, chest and track are what they were", near(drill.mining_speed, 0.1) and drill.tile_width == 2 and near(furnace.get_crafting_speed(), 1)
     and furnace.tile_width == 2 and crate.get_inventory_size(defines.inventory.chest) == 16 and rail.collision_mask.layers["rail"] == true,
     f(drill.mining_speed) .. " " .. f(furnace.get_crafting_speed()) .. " " .. tostring(crate.get_inventory_size(defines.inventory.chest)))
   local semaphore, chain, halt = prototypes.entity["rail-signal"], prototypes.entity["rail-chain-signal"], prototypes.entity["train-stop"]
@@ -2425,6 +2642,57 @@ local function goal_test()
   call("goal_reset")
 end
 
+-- The main menu's scenes can only be seen in a window, but what they are made of can be checked
+-- here: each scene's own script is run on a spare surface, and its track, stops and train looked
+-- at before anything moves. The surface is thrown away again in the same tick.
+local MENU_SCENES = require("__GoldRush__.prototypes.menu_scenes")
+local function menu_checks()
+  local scenes = MENU_SCENES
+  local cars = {gr_virginia_city = 6, gr_prairie = 6, gr_water_stop = 4}
+  local stops = {gr_virginia_city = 2, gr_prairie = 1, gr_water_stop = 2}
+  local surf = game.create_surface("gr-menu-test")
+  local names = {}
+  for name in pairs(scenes) do names[#names + 1] = name end
+  table.sort(names)
+  check("the main menu has its three scenes", #names == 3, table.concat(names, ", "))
+  local RD, RC = defines.rail_direction, defines.rail_connection_direction
+  for _, name in ipairs(names) do
+    local src, swapped = scenes[name]:gsub("game%.surfaces%[1%]", 'game.surfaces["gr-menu-test"]')
+    local run, err = load(src, "=" .. name)
+    local ok, why = false, err
+    if run then ok, why = pcall(run) end
+    check("menu scene " .. name .. " builds without an error", swapped == 1 and ok, tostring(why))
+    local rails = surf.find_entities_filtered{type = "straight-rail"}
+    local level, open_ends, row = 0, 0, {}
+    for _, r in pairs(rails) do
+      if r.direction == defines.direction.east then level = level + 1 end
+      row[r.position.y] = true
+      for _, d in ipairs({RD.front, RD.back}) do
+        if not r.get_connected_rail{rail_direction = d, rail_connection_direction = RC.straight} then open_ends = open_ends + 1 end
+      end
+    end
+    check("menu scene " .. name .. ": the rails make one line from end to end", #rails > 100 and level == #rails and open_ends == 2 and table_size(row) == 1,
+      #rails .. " rails, " .. level .. " lying east to west, " .. open_ends .. " open ends, " .. table_size(row) .. " rows")
+    local on_track = 0
+    local found = surf.find_entities_filtered{type = "train-stop"}
+    for _, st in pairs(found) do
+      if st.connected_rail then on_track = on_track + 1 end
+    end
+    check("menu scene " .. name .. ": its stops stand beside the track", #found == stops[name] and on_track == #found, #found .. " stops, " .. on_track .. " beside track")
+    local trains = game.train_manager.get_trains{surface = surf}
+    local t = trains[1]
+    local first = t and t.schedule and t.schedule.records[1] and t.schedule.records[1].station
+    local bound = t and t.path_end_stop and t.path_end_stop.backer_name
+    check("menu scene " .. name .. ": one whole train, under way to its first stop",
+      #trains == 1 and #t.carriages == cars[name] and not t.manual_mode and t.has_path and t.state == defines.train_state.on_the_path and bound == first,
+      #trains .. " trains" .. (t and (", " .. #t.carriages .. " cars, state " .. t.state .. ", path " .. tostring(t.has_path) .. ", bound for " .. tostring(bound) .. ", first stop " .. tostring(first)) or ""))
+    for _, e in pairs(surf.find_entities_filtered{}) do
+      if e.valid then e.destroy() end
+    end
+  end
+  game.delete_surface(surf)
+end
+
 script.on_event(defines.events.on_tick, function(e)
   local tick = e.tick
   if storage.gui_player then gui_test(tick) end
@@ -2434,10 +2702,13 @@ script.on_event(defines.events.on_tick, function(e)
     company_checks()
     economy_checks()
     land_checks()
+    prospect_checks()
+    auction_checks()
     loan_checks()
     store_checks()
     industry_setup()
     train_setup()
+    menu_checks()
     return
   end
   if storage.water.phase ~= "done" then water_test(tick) end
@@ -2453,6 +2724,12 @@ script.on_event(defines.events.on_tick, function(e)
     if ic then d.ticks_c = (d.ticks_c or 0) + 1 end
   end
   if tick % 3600 == 0 then supply_los_angeles() end
+  if storage.mixed and storage.mixed.drill and not storage.mixed.t0 then storage.mixed.t0 = tick end
+  -- (a drill digs ten from one tile and then turns to the next: the eleventh is the first of another ore)
+  if storage.mixed and storage.mixed.t0 and tick == storage.mixed.t0 + 6700 then
+    storage.mixed.ticks = 6700
+    mixed_checks()
+  end
   if tick == 500 then train_rule_setup() end
   if tick == 520 then train_rule_checks() end
   if tick == 540 then rescue_setup() end
@@ -2539,7 +2816,9 @@ script.on_event(defines.events.on_tick, function(e)
         if math.abs(c.centre.x - cl[j].centre.x) < 48 and math.abs(c.centre.y - cl[j].centre.y) < 48 then far = 1e9 end
       end
     end
-    check("five claims sit close together without overlapping", #cl == 6 and far < 150, "farthest " .. f(far) .. " km from the first")
+    -- (0.9.0 put starter parcels and hubs round the gold field, which claims keep clear of: the
+    -- fifth claim of a game that still hands them out now lies a little farther off)
+    check("five claims sit close together without overlapping", #cl == 6 and far < 160, "farthest " .. f(far) .. " km from the first")
   check("leaderboard counts land and railroad property", rank[1].name == "Alice" and rank[1].worth.land == 250 and rank[1].worth.property > 1000)
   elseif tick == 60000 then
     goal_test()

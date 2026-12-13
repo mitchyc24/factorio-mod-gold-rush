@@ -13,7 +13,7 @@ from facts import ROOT, lua_dump
 
 GROUND = (107, 106, 58)
 PARCEL_COLOURS = {"gold": (255, 210, 40), "coal": (25, 25, 25), "iron": (70, 130, 200), "copper": (230, 120, 50),
-                  "timber": (34, 104, 48)}
+                  "stone": (185, 169, 140), "timber": (34, 104, 48), "hub": (216, 216, 216)}
 MAP_SCALE = 4            # tiles to the pixel
 LAND, WATER, MOUNTAIN = (112, 124, 74), (44, 78, 122), (150, 124, 96)
 

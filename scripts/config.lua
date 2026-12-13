@@ -16,7 +16,7 @@ C.DOCK_BATCH = 40          -- items moved per order per transfer
 C.REACH = 12               -- how close a player must stand to trade by hand
 C.EDIT_DELAY = 45          -- a typed price or limit takes effect this many ticks after the last keystroke
 
-C.CLAIM_HALF = 24          -- a starting claim is a square this far from its centre
+C.CLAIM_HALF = 24          -- a claim is a square this far from its centre (claims were given out before 0.9.0)
 C.CLAIM_SPACING = 64       -- the least distance between neighbouring claims in the gold field
 C.MOUNTAIN_ROCKS = 4       -- rocks scattered per mountain quarter-chunk
 C.VEIN = {x = 6, y = -5, w = 3, h = 10, amount = 400}
@@ -104,6 +104,15 @@ C.GROWTH = {
   purse = {[2] = 400, [3] = 800, [4] = 1500, [5] = 2500},
 }
 
+-- How many people live in a town, for show only: on its map label and in its windows. Nothing in
+-- the economy reads it. It goes up with the town's size and its level, and only when the town
+-- grows, so the labels that show it are only redrawn then.
+C.POPULATION = {
+  base = 400,                        -- a level 1 town of size 1
+  levels = {1, 1.8, 3, 4.5, 6.5},    -- times the base, by level
+  round = 50,
+}
+
 C.NETWORTH_INTERVAL = 600
 
 -- The ending: what a game is played for, if the map settings give it a goal (scripts/goal.lua).
@@ -118,12 +127,56 @@ C.GOAL = {
 -- Parcels ------------------------------------------------------------------------------------
 -- Deposits sit where they really are. Small, cheap ones lie within reach of the gold field; the
 -- great ones are far off. size: 1 small, 2 medium, 3 large.
+-- A deposit is a disc of mixed ore `radius` tiles across (C.DEPOSIT, below). amount is what a
+-- tile of stone, coal, copper or iron holds, and gold what a tile of gold holds in gold country,
+-- before the deposit's own richness is counted.
+-- The deposits are rich (0.9.0 made them four times what they were): at the pace a drill digs
+-- (C.MINING) a small one keeps twenty drills busy for about thirteen hours.
 C.PARCEL_SIZES = {
-  {half = 12, radius = 4, amount = 300, vein = {3, 8, 500}},
-  {half = 18, radius = 7, amount = 700, vein = {5, 12, 1200}},
-  {half = 26, radius = 11, amount = 1500, vein = {7, 16, 2500}},
+  {half = 12, radius = 5, amount = 1200, gold = 850},
+  {half = 18, radius = 8, amount = 2500, gold = 2200},
+  {half = 26, radius = 12, amount = 5000, gold = 3700},
 }
-C.PARCEL_RESOURCE = {gold = "gr-gold-ore", coal = "coal", iron = "iron-ore", copper = "copper-ore"}
+C.PARCEL_RESOURCE = {gold = "gr-gold-ore", coal = "coal", iron = "iron-ore", copper = "copper-ore", stone = "stone"}
+
+-- What is in the ground (scripts/deposit.lua). No parcel holds one ore alone: every deposit is
+-- stone, coal, copper and iron together with a trace of gold, and no two are mixed alike. A
+-- parcel's kind is the ore its district is known for, which leads the mix; in gold country the
+-- gold is more than a trace, and still a small part of what is there. Every deposit has some of
+-- all five. Each ore keeps mostly to its own side of the deposit, so where a drill is set
+-- decides what it digs.
+-- The mix is settled when the map is made, differently in every game, and nobody knows it
+-- until the parcel is prospected (C.PROSPECT).
+C.DEPOSIT = {
+  ores = {"stone", "coal", "copper", "iron", "gold"},
+  lead = {0.45, 0.65},      -- the share of the tiles that hold the district's own ore: least and most
+  gold_lead = {0.12, 0.22}, -- the same for gold, in gold country
+  trace = {0.01, 0.04},     -- the share that holds gold anywhere else
+  trace_amount = 0.1,       -- a tile of trace gold holds this share of what a tile holds in gold country
+  richness = {0.75, 1.35},  -- what a deposit's tiles hold, as a multiple of the usual amount for its size
+  spread = 0.2,             -- a tile holds this much more or less than its neighbours
+  grain = 2.2,              -- how much an ore keeps to its own side of the deposit (0: evenly mixed)
+  pocket = 3.5,             -- the same for gold, which lies in a pocket
+}
+
+-- Prospecting. What a deposit holds is known to a company once it has prospected the parcel:
+-- one of its people on the land for `time`, on foot or in the saddle, or a fee paid to a town
+-- to send its own surveyor, which is done at once. The time need not be spent in one visit.
+-- A company can bid for land it has not prospected, but the ore is only found, and can only be
+-- dug, once the company that holds the deed has prospected it.
+C.PROSPECT = {
+  time = {2 * 3600, 3 * 3600, 5 * 3600},   -- ticks on the land, for a small, a medium and a large parcel
+  fee = 0.1,                -- the town's fee, as a share of the parcel's price
+  min_fee = 20,             -- and the least it charges
+}
+
+-- Hub parcels hold no ore: they are room to build a yard, a depot or a home base, and are sold
+-- by the tile, for much less a tile than land with ore under it (a small ore parcel is 576
+-- tiles for $250 to $500).
+C.HUB = {
+  per_tile = 0.12,          -- dollars a tile
+  halves = {24, 32, 40},    -- a small, a medium and a large hub: 48, 64 and 80 tiles square
+}
 
 -- Timber parcels are stands of trees. A logging camp on the parcel fells them; nobody else can.
 C.TIMBER = {
@@ -134,8 +187,15 @@ C.TIMBER = {
 }
 C.PARCEL_TOWN_GAP = 90     -- parcels are nudged at least this far from a town
 
-local function parcel(id, name, kind, size, price, lat, lon)
-  return {id = id, name = name, kind = kind, size = size, price = price, lat = lat, lon = lon, half = C.PARCEL_SIZES[size].half}
+-- ore: a deposit unlike the usual one for the size: {radius =, amount =, gold =}.
+local function parcel(id, name, kind, size, price, lat, lon, ore)
+  return {id = id, name = name, kind = kind, size = size, price = price, lat = lat, lon = lon, half = C.PARCEL_SIZES[size].half, ore = ore}
+end
+-- A hub: priced by its size alone.
+local function hub(id, name, size, lat, lon)
+  local half = C.HUB.halves[size]
+  local price = math.floor(C.HUB.per_tile * (2 * half) * (2 * half) / 5 + 0.5) * 5
+  return {id = id, name = name, kind = "hub", size = size, price = price, lat = lat, lon = lon, half = half}
 end
 C.PARCELS = {
   -- Within reach of the gold field
@@ -220,6 +280,39 @@ C.PARCELS = {
   parcel("adirondack", "Adirondacks", "timber", 1, 350, 43.90, -74.60),
   parcel("penobscot", "Penobscot", "timber", 3, 2600, 45.20, -68.90),
   parcel("sierra-madre", "Sierra Madre", "timber", 2, 1000, 26.00, -106.50),
+  -- Starter parcels (0.9.0): small ones round Sacramento, $250 to $500, so that a first parcel
+  -- of every kind is within a buggy ride of the start. The price goes with what the district
+  -- is known for and how fast it can be got out: more tiles of ore take more drills.
+  --   poor gold country: a few tiles of gold among the rest, and a bar is always worth its $50
+  parcel("auburn-ravine", "Auburn Ravine", "gold", 1, 400, 38.90, -121.08, {radius = 3, amount = 600, gold = 250}),
+  parcel("coloma", "Coloma", "gold", 1, 450, 38.80, -120.89, {radius = 3, amount = 600, gold = 320}),
+  parcel("mokelumne-hill", "Mokelumne Hill", "gold", 1, 500, 38.30, -120.71, {radius = 3, amount = 600, gold = 400}),
+  --   iron and copper: Sacramento and San Francisco use the plate
+  parcel("clipper-gap", "Clipper Gap", "iron", 1, 275, 38.97, -120.96, {radius = 4, amount = 800, gold = 400}),
+  parcel("campo-seco", "Campo Seco", "copper", 1, 300, 38.23, -120.85, {radius = 4, amount = 800, gold = 400}),
+  parcel("spenceville", "Spenceville", "copper", 1, 450, 39.11, -121.27, {radius = 5, amount = 1600}),
+  --   coal: fuel for your own works, and San Francisco burns it
+  parcel("corral-hollow", "Corral Hollow", "coal", 1, 275, 37.65, -121.50, {radius = 4, amount = 1000, gold = 400}),
+  --   stone, for brick
+  parcel("rocklin", "Rocklin Quarry", "stone", 1, 250, 38.79, -121.24, {radius = 4, amount = 1000, gold = 400}),
+  parcel("columbia", "Columbia Marble", "stone", 1, 350, 38.03, -120.40, {radius = 5, amount = 1500}),
+  -- Hubs (0.9.0): bare ground by the tile. Three round Sacramento, the rest along the lines
+  -- between towns, where a yard, a store or a water stop wants land of its own.
+  hub("marysville", "Marysville Landing", 1, 39.15, -121.59),
+  hub("lathrop", "Lathrop", 2, 37.82, -121.28),
+  hub("davisville", "Davisville", 1, 38.54, -121.74),
+  hub("truckee-meadows", "Truckee Meadows", 2, 39.53, -119.81),
+  hub("winnemucca", "Winnemucca", 1, 40.97, -117.74),
+  hub("fort-bridger", "Fort Bridger", 2, 41.32, -110.39),
+  hub("north-platte", "North Platte", 3, 41.12, -100.77),
+  hub("fort-hays", "Fort Hays", 2, 38.87, -99.32),
+  hub("mojave", "Mojave", 1, 35.05, -118.17),
+  hub("el-paso", "El Paso del Norte", 2, 31.76, -106.49),
+  hub("roseburg", "Roseburg", 1, 43.22, -123.34),
+  hub("des-moines", "Des Moines", 2, 41.59, -93.62),
+  hub("memphis", "Memphis", 3, 35.15, -90.05),
+  hub("fort-wayne", "Fort Wayne", 2, 41.08, -85.14),
+  hub("harrisburg", "Harrisburg", 3, 40.27, -76.88),
 }
 C.PARCEL_BY_ID = {}
 for _, p in ipairs(C.PARCELS) do C.PARCEL_BY_ID[p.id] = p end
@@ -232,11 +325,20 @@ C.DEED = {
   max_asking = 1e9,         -- the most a company may ask another for a deed
 }
 
+-- Land at the land office goes by auction when two or more companies have a player in the game
+-- (scripts/auction.lua). With one, there is nobody to bid against: a deed is sold at its price.
+C.AUCTION = {
+  time = 5 * 3600,          -- ticks the bidding is open, from the opening bid (the parcel's price or more)
+  extend = 3600,            -- a bid placed with less than this left puts this much back on the clock
+  raise = 0.05,             -- a bid must beat the standing one by this share of it
+  active = 2,               -- land is auctioned when this many companies have a player in the game
+}
+
 -- The bank lends against what a company owns, as long as the interest is being met.
 C.LOAN = {
   rate = 0.015,             -- interest per period, on what is owed
   period = 10 * 3600,
-  base_limit = 1000,        -- what any company can borrow
+  base_limit = 500,         -- what any company can borrow: with C.START.cash, what a newcomer can raise
   collateral = 0.75,        -- plus this share of its land and property
 }
 
@@ -250,11 +352,41 @@ C.RANGE_TYPES = {
 C.RANGE_NAMES = {["gr-water-tower"] = true}
 C.RAIL_TYPES = {"straight-rail", "half-diagonal-rail", "curved-rail-a", "curved-rail-b"}
 
+-- How a company starts: in the founding town, with a little cash, a horse and buggy and no land.
+-- It has no tools either: drills, furnaces, chests and coal are bought like everything else. Its
+-- first parcel is bought at the land office, and the bank's loan (C.LOAN, above) is the rest of
+-- its seed money. The same for every company.
+-- The start is sized so that a starter parcel ($250 to $500) is about half of what a newcomer
+-- can raise, which is cash + C.LOAN.base_limit: change one and look at the other.
+-- (Before 0.9.0 every company was given a claim in the gold field with a vein of gold on it, and
+-- four drills, two furnaces, two chests and coal. A game begun then keeps its claims.)
+C.START = {
+  town = "sacramento",      -- where a new player stands: it has a bank and a land office
+  cash = 250,               -- dollars in hand
+}
+
+-- The horse and buggy (prototypes/buggy.lua): no fuel, a little room, slower than any train.
+C.BUGGY = {
+  name = "gr-buggy",
+  slots = 8,                -- stacks it carries
+  power = "30kW",           -- what the horse puts out: with the two below, about 60 km/h flat out
+  weight = 450,
+  friction = 0.004,
+}
+
+-- What a new player carries.
 C.START_ITEMS = {
-  ["burner-mining-drill"] = 4,
-  ["stone-furnace"] = 2,
-  ["wooden-chest"] = 2,
-  ["coal"] = 100,
+  ["gr-buggy"] = 1,
+}
+
+-- Ore comes out of the ground slowly and the ground holds a great deal of it: a deposit is a
+-- trickle that lasts, not a heap to be stripped. (The base game's burner drill digs 0.25 a
+-- second and burns 150 kW.) Gold ore takes eight times as long to dig as the others (data.lua).
+-- A drill digs whatever lies under it, turn and turn about, so on mixed ground it brings up a
+-- mix: the ore has to be sorted before it is smelted (every inserter can be told what to take).
+C.MINING = {
+  speed = 0.1,              -- a drill digs this many a second: 6 ore a minute, and 0.75 of gold
+  power = "60kW",           -- and burns this much, cut in step with its speed: a coal every 67 seconds
 }
 
 -- Base prices in dollars.
@@ -272,6 +404,7 @@ C.GOODS = {
   ["gr-ore-car"] = 350,
   ["gr-express-car"] = 250,
   ["gr-water-barrel"] = 3,
+  ["gr-buggy"] = 60,
   ["gr-logging-camp"] = 200,
   ["gr-sawmill"] = 250,
   ["gr-smithy"] = 400,
@@ -304,7 +437,7 @@ C.GOODS_ORDER = {
   "coal", "wood", "gr-lumber", "iron-ore", "copper-ore", "iron-plate", "copper-plate", "stone-brick", "gr-tools", "gr-whiskey",
   "rail", "rail-signal", "rail-chain-signal", "train-stop", "gr-switcher", "locomotive", "gr-consolidation", "gr-mastodon", "gr-tender", "cargo-wagon",
   "gr-ore-car", "gr-express-car",
-  "gr-water-tower", "gr-water-barrel", "gr-depot", "offshore-pump", "pipe", "pipe-to-ground",
+  "gr-water-tower", "gr-water-barrel", "gr-buggy", "gr-depot", "offshore-pump", "pipe", "pipe-to-ground",
   "burner-mining-drill", "stone-furnace", "gr-logging-camp", "gr-sawmill", "gr-smithy",
   "transport-belt", "burner-inserter", "wooden-chest", "cliff-explosives", "landfill",
 }
@@ -346,7 +479,7 @@ C.KINDS = {
     -- A little coal comes up the river; enough to get started, dear once you lean on it.
     goods = with(RAIL_SUPPLIES, MINING_SUPPLIES, {
       ["coal"] = {150, 8}, ["gr-lumber"] = {150, -8}, ["iron-plate"] = {150, -8}, ["copper-plate"] = {100, -5},
-      ["gr-tools"] = {40, -2}, ["gr-whiskey"] = {60, -4},
+      ["gr-tools"] = {40, -2}, ["gr-whiskey"] = {60, -4}, ["stone-brick"] = {100, -4},
     }),
   },
   port = {
@@ -407,6 +540,8 @@ C.KINDS = {
 
 -- Every town has a pump in the square: water by the barrel, for an engine that has run dry.
 for _, kind in pairs(C.KINDS) do kind.goods["gr-water-barrel"] = {40, 4} end
+-- A buggy is sold wherever a newcomer might start or a traveller lose one.
+for _, kind in ipairs({"boomtown", "port", "rail"}) do C.KINDS[kind].goods[C.BUGGY.name] = {6, 0.2} end
 
 C.TOWNS = {
   -- The far west
