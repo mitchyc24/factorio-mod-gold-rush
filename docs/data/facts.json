@@ -919,6 +919,19 @@
   }
  ],
  "config": {
+  "AUCTION": {
+   "active": 2,
+   "extend": 3600,
+   "raise": 0.05,
+   "time": 18000
+  },
+  "BUGGY": {
+   "friction": 0.004,
+   "name": "gr-buggy",
+   "power": "30kW",
+   "slots": 8,
+   "weight": 450
+  },
   "CLAIM_HALF": 24,
   "CLAIM_SPACING": 64,
   "COUPLE": {
@@ -937,6 +950,35 @@
    "shout": 18000,
    "shuffle": 40,
    "tow": 36000
+  },
+  "DEPOSIT": {
+   "gold_lead": [
+    0.12,
+    0.22
+   ],
+   "grain": 2.2,
+   "lead": [
+    0.45,
+    0.65
+   ],
+   "ores": [
+    "stone",
+    "coal",
+    "copper",
+    "iron",
+    "gold"
+   ],
+   "pocket": 3.5,
+   "richness": [
+    0.75,
+    1.35
+   ],
+   "spread": 0.2,
+   "trace": [
+    0.01,
+    0.04
+   ],
+   "trace_amount": 0.1
   },
   "DEPOT": {
    "max_price": 100000,
@@ -992,6 +1034,7 @@
    "coal": 1.5,
    "copper-ore": 2.5,
    "copper-plate": 6,
+   "gr-buggy": 60,
    "gr-consolidation": 1100,
    "gr-depot": 150,
    "gr-express-car": 250,
@@ -1049,6 +1092,7 @@
    "gr-express-car",
    "gr-water-tower",
    "gr-water-barrel",
+   "gr-buggy",
    "gr-depot",
    "offshore-pump",
    "pipe",
@@ -1080,6 +1124,14 @@
    },
    "supplied": 0.25
   },
+  "HUB": {
+   "halves": [
+    24,
+    32,
+    40
+   ],
+   "per_tile": 0.12
+  },
   "KINDS": {
    "boomtown": {
     "cap": 8000,
@@ -1108,6 +1160,10 @@
      "copper-plate": [
       100,
       -5
+     ],
+     "gr-buggy": [
+      6,
+      0.2
      ],
      "gr-depot": [
       4,
@@ -1196,6 +1252,10 @@
      "rail-signal": [
       40,
       2
+     ],
+     "stone-brick": [
+      100,
+      -4
      ],
      "stone-furnace": [
       10,
@@ -1443,6 +1503,10 @@
       200,
       -10
      ],
+     "gr-buggy": [
+      6,
+      0.2
+     ],
      "gr-depot": [
       4,
       0.1
@@ -1564,6 +1628,10 @@
       300,
       -14
      ],
+     "gr-buggy": [
+      6,
+      0.2
+     ],
      "gr-consolidation": [
       3,
       0.05
@@ -1647,10 +1715,14 @@
    }
   },
   "LOAN": {
-   "base_limit": 1000,
+   "base_limit": 500,
    "collateral": 0.75,
    "period": 36000,
    "rate": 0.015
+  },
+  "MINING": {
+   "power": "60kW",
+   "speed": 0.1
   },
   "MOUNTAIN_ROCKS": 4,
   "NETWORTH_INTERVAL": 600,
@@ -3478,44 +3550,652 @@
      "x": 1022,
      "y": 1639
     }
+   },
+   {
+    "from_field_km": 173.4041522,
+    "half": 12,
+    "id": "auburn-ravine",
+    "kind": "gold",
+    "lat": 38.9,
+    "lon": -121.08,
+    "moved": 207.4246851,
+    "name": "Auburn Ravine",
+    "near": "virginia-city",
+    "near_km": 82.3468275,
+    "ore": {
+     "amount": 600,
+     "gold": 250,
+     "radius": 3
+    },
+    "plotted": {
+     "x": -50,
+     "y": -32
+    },
+    "price": 400,
+    "resource": "gr-gold-ore",
+    "size": 1,
+    "tax": 4,
+    "tile": {
+     "x": 150,
+     "y": -87
+    }
+   },
+   {
+    "from_field_km": 200.8008964,
+    "half": 12,
+    "id": "coloma",
+    "kind": "gold",
+    "lat": 38.8,
+    "lon": -120.89,
+    "moved": 228.6328935,
+    "name": "Coloma",
+    "near": "virginia-city",
+    "near_km": 111,
+    "ore": {
+     "amount": 600,
+     "gold": 320,
+     "radius": 3
+    },
+    "plotted": {
+     "x": -37,
+     "y": -17
+    },
+    "price": 450,
+    "resource": "gr-gold-ore",
+    "size": 1,
+    "tax": 4.5,
+    "tile": {
+     "x": 180,
+     "y": -89
+    }
+   },
+   {
+    "from_field_km": 82.86132994,
+    "half": 12,
+    "id": "mokelumne-hill",
+    "kind": "gold",
+    "lat": 38.3,
+    "lon": -120.71,
+    "moved": 70.32780389,
+    "name": "Mokelumne Hill",
+    "near": "sacramento",
+    "near_km": 140.9113196,
+    "ore": {
+     "amount": 600,
+     "gold": 400,
+     "radius": 3
+    },
+    "plotted": {
+     "x": -36,
+     "y": 44
+    },
+    "price": 500,
+    "resource": "gr-gold-ore",
+    "size": 1,
+    "tax": 5,
+    "tile": {
+     "x": 25,
+     "y": 79
+    }
+   },
+   {
+    "from_field_km": 226.1769219,
+    "half": 12,
+    "id": "clipper-gap",
+    "kind": "iron",
+    "lat": 38.97,
+    "lon": -120.96,
+    "moved": 252.2300537,
+    "name": "Clipper Gap",
+    "near": "virginia-city",
+    "near_km": 138.5135372,
+    "ore": {
+     "amount": 800,
+     "gold": 400,
+     "radius": 4
+    },
+    "plotted": {
+     "x": -38,
+     "y": -38
+    },
+    "price": 275,
+    "resource": "iron-ore",
+    "size": 1,
+    "tax": 2.75,
+    "tile": {
+     "x": 210,
+     "y": -84
+    }
+   },
+   {
+    "from_field_km": 97.90812019,
+    "half": 12,
+    "id": "campo-seco",
+    "kind": "copper",
+    "lat": 38.23,
+    "lon": -120.85,
+    "moved": 108.5218872,
+    "name": "Campo Seco",
+    "near": "virginia-city",
+    "near_km": 135.4843164,
+    "ore": {
+     "amount": 800,
+     "gold": 400,
+     "radius": 4
+    },
+    "plotted": {
+     "x": -49,
+     "y": 50
+    },
+    "price": 300,
+    "resource": "copper-ore",
+    "size": 1,
+    "tax": 3,
+    "tile": {
+     "x": 55,
+     "y": 81
+    }
+   },
+   {
+    "from_field_km": 254.2754412,
+    "half": 12,
+    "id": "spenceville",
+    "kind": "copper",
+    "lat": 39.11,
+    "lon": -121.27,
+    "moved": 300.0433302,
+    "name": "Spenceville",
+    "near": "virginia-city",
+    "near_km": 167.8868667,
+    "ore": {
+     "amount": 1600,
+     "radius": 5
+    },
+    "plotted": {
+     "x": -59,
+     "y": -59
+    },
+    "price": 450,
+    "resource": "copper-ore",
+    "size": 1,
+    "tax": 4.5,
+    "tile": {
+     "x": 240,
+     "y": -84
+    }
+   },
+   {
+    "from_field_km": 134.4618905,
+    "half": 12,
+    "id": "corral-hollow",
+    "kind": "coal",
+    "lat": 37.65,
+    "lon": -121.5,
+    "moved": 49.47726751,
+    "name": "Corral Hollow",
+    "near": "san-francisco",
+    "near_km": 117.3456433,
+    "ore": {
+     "amount": 1000,
+     "gold": 400,
+     "radius": 4
+    },
+    "plotted": {
+     "x": -116,
+     "y": 104
+    },
+    "price": 275,
+    "resource": "coal",
+    "size": 1,
+    "tax": 2.75,
+    "tile": {
+     "x": -68,
+     "y": 116
+    }
+   },
+   {
+    "from_field_km": 117.7964346,
+    "half": 12,
+    "id": "rocklin",
+    "kind": "stone",
+    "lat": 38.79,
+    "lon": -121.24,
+    "moved": 68.8839604,
+    "name": "Rocklin Quarry",
+    "near": "sacramento",
+    "near_km": 90.25519376,
+    "ore": {
+     "amount": 1000,
+     "gold": 400,
+     "radius": 4
+    },
+    "plotted": {
+     "x": -65,
+     "y": -22
+    },
+    "price": 250,
+    "resource": "stone",
+    "size": 1,
+    "tax": 2.5,
+    "tile": {
+     "x": -76,
+     "y": -90
+    }
+   },
+   {
+    "from_field_km": 160.6051058,
+    "half": 12,
+    "id": "columbia",
+    "kind": "stone",
+    "lat": 38.03,
+    "lon": -120.4,
+    "moved": 153.1176019,
+    "name": "Columbia Marble",
+    "near": "virginia-city",
+    "near_km": 152.3154621,
+    "ore": {
+     "amount": 1500,
+     "radius": 5
+    },
+    "plotted": {
+     "x": -18,
+     "y": 81
+    },
+    "price": 350,
+    "resource": "stone",
+    "size": 1,
+    "tax": 3.5,
+    "tile": {
+     "x": 135,
+     "y": 87
+    }
+   },
+   {
+    "from_field_km": 297.5718401,
+    "half": 24,
+    "id": "marysville",
+    "kind": "hub",
+    "lat": 39.15,
+    "lon": -121.59,
+    "moved": 366.8528315,
+    "name": "Marysville Landing",
+    "near": "virginia-city",
+    "near_km": 211.217897,
+    "plotted": {
+     "x": -84,
+     "y": -70
+    },
+    "price": 275,
+    "resource": "trees",
+    "size": 1,
+    "tax": 2.75,
+    "tile": {
+     "x": 282,
+     "y": -95
+    }
+   },
+   {
+    "from_field_km": 204.8633691,
+    "half": 32,
+    "id": "lathrop",
+    "kind": "hub",
+    "lat": 37.82,
+    "lon": -121.28,
+    "moved": 279.0017921,
+    "name": "Lathrop",
+    "near": "virginia-city",
+    "near_km": 178.8323237,
+    "plotted": {
+     "x": -94,
+     "y": 89
+    },
+    "price": 490,
+    "resource": "trees",
+    "size": 2,
+    "tax": 4.9,
+    "tile": {
+     "x": 185,
+     "y": 88
+    }
+   },
+   {
+    "from_field_km": 191.2302277,
+    "half": 24,
+    "id": "davisville",
+    "kind": "hub",
+    "lat": 38.54,
+    "lon": -121.74,
+    "moved": 82.85529555,
+    "name": "Davisville",
+    "near": "san-francisco",
+    "near_km": 90.47098983,
+    "plotted": {
+     "x": -112,
+     "y": -2
+    },
+    "price": 275,
+    "resource": "trees",
+    "size": 1,
+    "tax": 2.75,
+    "tile": {
+     "x": -188,
+     "y": -35
+    }
+   },
+   {
+    "from_field_km": 220.2271555,
+    "half": 32,
+    "id": "truckee-meadows",
+    "kind": "hub",
+    "lat": 39.53,
+    "lon": -119.81,
+    "moved": 118.2074448,
+    "name": "Truckee Meadows",
+    "near": "virginia-city",
+    "near_km": 128.8177006,
+    "plotted": {
+     "x": 67,
+     "y": -82
+    },
+    "price": 490,
+    "resource": "trees",
+    "size": 2,
+    "tax": 4.9,
+    "tile": {
+     "x": 170,
+     "y": -140
+    }
+   },
+   {
+    "from_field_km": 340.195532,
+    "half": 24,
+    "id": "winnemucca",
+    "kind": "hub",
+    "lat": 40.97,
+    "lon": -117.74,
+    "moved": 0,
+    "name": "Winnemucca",
+    "near": "virginia-city",
+    "near_km": 248.7267577,
+    "plotted": {
+     "x": 262,
+     "y": -217
+    },
+    "price": 275,
+    "resource": "trees",
+    "size": 1,
+    "tax": 2.75,
+    "tile": {
+     "x": 262,
+     "y": -217
+    }
+   },
+   {
+    "from_field_km": 858.408411,
+    "half": 32,
+    "id": "fort-bridger",
+    "kind": "hub",
+    "lat": 41.32,
+    "lon": -110.39,
+    "moved": 0,
+    "name": "Fort Bridger",
+    "near": "salt-lake-city",
+    "near_km": 127.7693234,
+    "plotted": {
+     "x": 841,
+     "y": -172
+    },
+    "price": 490,
+    "resource": "trees",
+    "size": 2,
+    "tax": 4.9,
+    "tile": {
+     "x": 841,
+     "y": -172
+    }
+   },
+   {
+    "from_field_km": 1597.38912,
+    "half": 40,
+    "id": "north-platte",
+    "kind": "hub",
+    "lat": 41.12,
+    "lon": -100.77,
+    "moved": 0,
+    "name": "North Platte",
+    "near": "cheyenne",
+    "near_km": 319.1895988,
+    "plotted": {
+     "x": 1594,
+     "y": -104
+    },
+    "price": 770,
+    "resource": "trees",
+    "size": 3,
+    "tax": 7.7,
+    "tile": {
+     "x": 1594,
+     "y": -104
+    }
+   },
+   {
+    "from_field_km": 1717.656543,
+    "half": 32,
+    "id": "fort-hays",
+    "kind": "hub",
+    "lat": 38.87,
+    "lon": -99.32,
+    "moved": 0,
+    "name": "Fort Hays",
+    "near": "kansas-city",
+    "near_km": 382.9908615,
+    "plotted": {
+     "x": 1710,
+     "y": 162
+    },
+    "price": 490,
+    "resource": "trees",
+    "size": 2,
+    "tax": 4.9,
+    "tile": {
+     "x": 1710,
+     "y": 162
+    }
+   },
+   {
+    "from_field_km": 471.8686258,
+    "half": 24,
+    "id": "mojave",
+    "kind": "hub",
+    "lat": 35.05,
+    "lon": -118.17,
+    "moved": 0,
+    "name": "Mojave",
+    "near": "los-angeles",
+    "near_km": 104.0865025,
+    "plotted": {
+     "x": 96,
+     "y": 462
+    },
+    "price": 275,
+    "resource": "trees",
+    "size": 1,
+    "tax": 2.75,
+    "tile": {
+     "x": 96,
+     "y": 462
+    }
+   },
+   {
+    "from_field_km": 1447.527893,
+    "half": 32,
+    "id": "el-paso",
+    "kind": "hub",
+    "lat": 31.76,
+    "lon": -106.49,
+    "moved": 0,
+    "name": "El Paso del Norte",
+    "near": "santa-fe",
+    "near_km": 461.6373035,
+    "plotted": {
+     "x": 1069,
+     "y": 976
+    },
+    "price": 490,
+    "resource": "trees",
+    "size": 2,
+    "tax": 4.9,
+    "tile": {
+     "x": 1069,
+     "y": 976
+    }
+   },
+   {
+    "from_field_km": 579.5903726,
+    "half": 24,
+    "id": "roseburg",
+    "kind": "hub",
+    "lat": 43.22,
+    "lon": -123.34,
+    "moved": 0,
+    "name": "Roseburg",
+    "near": "portland",
+    "near_km": 280.9786469,
+    "plotted": {
+     "x": -105,
+     "y": -570
+    },
+    "price": 275,
+    "resource": "trees",
+    "size": 1,
+    "tax": 2.75,
+    "tile": {
+     "x": -105,
+     "y": -570
+    }
+   },
+   {
+    "from_field_km": 2160.181705,
+    "half": 32,
+    "id": "des-moines",
+    "kind": "hub",
+    "lat": 41.59,
+    "lon": -93.62,
+    "moved": 0,
+    "name": "Des Moines",
+    "near": "omaha",
+    "near_km": 187.4806657,
+    "plotted": {
+     "x": 2153,
+     "y": -176
+    },
+    "price": 490,
+    "resource": "trees",
+    "size": 2,
+    "tax": 4.9,
+    "tile": {
+     "x": 2153,
+     "y": -176
+    }
+   },
+   {
+    "from_field_km": 2567.698191,
+    "half": 40,
+    "id": "memphis",
+    "kind": "hub",
+    "lat": 35.15,
+    "lon": -90.05,
+    "moved": 4,
+    "name": "Memphis",
+    "near": "birmingham",
+    "near_km": 345.25353,
+    "plotted": {
+     "x": 2511,
+     "y": 555
+    },
+    "price": 770,
+    "resource": "trees",
+    "size": 3,
+    "tax": 7.7,
+    "tile": {
+     "x": 2507,
+     "y": 555
+    }
+   },
+   {
+    "from_field_km": 2827.458576,
+    "half": 32,
+    "id": "fort-wayne",
+    "kind": "hub",
+    "lat": 41.08,
+    "lon": -85.14,
+    "moved": 0,
+    "name": "Fort Wayne",
+    "near": "chicago",
+    "near_km": 241.3379373,
+    "plotted": {
+     "x": 2821,
+     "y": -191
+    },
+    "price": 490,
+    "resource": "trees",
+    "size": 2,
+    "tax": 4.9,
+    "tile": {
+     "x": 2821,
+     "y": -191
+    }
+   },
+   {
+    "from_field_km": 3584.195586,
+    "half": 40,
+    "id": "harrisburg",
+    "kind": "hub",
+    "lat": 40.27,
+    "lon": -76.88,
+    "moved": 95,
+    "name": "Harrisburg",
+    "near": "new-york",
+    "near_km": 135.764502,
+    "plotted": {
+     "x": 3482,
+     "y": -227
+    },
+    "price": 770,
+    "resource": "trees",
+    "size": 3,
+    "tax": 7.7,
+    "tile": {
+     "x": 3577,
+     "y": -227
+    }
    }
   ],
   "PARCEL_RESOURCE": {
    "coal": "coal",
    "copper": "copper-ore",
    "gold": "gr-gold-ore",
-   "iron": "iron-ore"
+   "iron": "iron-ore",
+   "stone": "stone"
   },
   "PARCEL_SIZES": [
    {
-    "amount": 300,
+    "amount": 1200,
+    "gold": 850,
     "half": 12,
-    "radius": 4,
-    "vein": [
-     3,
-     8,
-     500
-    ]
+    "radius": 5
    },
    {
-    "amount": 700,
+    "amount": 2500,
+    "gold": 2200,
     "half": 18,
-    "radius": 7,
-    "vein": [
-     5,
-     12,
-     1200
-    ]
+    "radius": 8
    },
    {
-    "amount": 1500,
+    "amount": 5000,
+    "gold": 3700,
     "half": 26,
-    "radius": 11,
-    "vein": [
-     7,
-     16,
-     2500
-    ]
+    "radius": 12
    }
   ],
   "PARCEL_TOWN_GAP": 90,
@@ -3532,6 +4212,15 @@
   },
   "PRICE_CEILING": 3,
   "PRICE_FLOOR": 0.4,
+  "PROSPECT": {
+   "fee": 0.1,
+   "min_fee": 20,
+   "time": [
+    7200,
+    10800,
+    18000
+   ]
+  },
   "RAIL_TYPES": [
    "straight-rail",
    "half-diagonal-rail",
@@ -3840,11 +4529,12 @@
    "wreck": 0.02
   },
   "SPREAD": 0.1,
+  "START": {
+   "cash": 250,
+   "town": "sacramento"
+  },
   "START_ITEMS": {
-   "burner-mining-drill": 4,
-   "coal": 100,
-   "stone-furnace": 2,
-   "wooden-chest": 2
+   "gr-buggy": 1
   },
   "STATION": {
    "bay": 28,
@@ -3887,6 +4577,7 @@
    "gr-express-car",
    "gr-water-tower",
    "gr-water-barrel",
+   "gr-buggy",
    "gr-depot",
    "offshore-pump",
    "pipe",
@@ -3949,6 +4640,10 @@
      "copper-plate": {
       "rate": -5,
       "target": 100
+     },
+     "gr-buggy": {
+      "rate": 0.2,
+      "target": 6
      },
      "gr-depot": {
       "rate": 0.1,
@@ -4038,6 +4733,10 @@
       "rate": 2,
       "target": 40
      },
+     "stone-brick": {
+      "rate": -4,
+      "target": 100
+     },
      "stone-furnace": {
       "rate": 0.3,
       "target": 10
@@ -4105,6 +4804,10 @@
      "copper-plate": {
       "rate": -10,
       "target": 200
+     },
+     "gr-buggy": {
+      "rate": 0.2,
+      "target": 6
      },
      "gr-depot": {
       "rate": 0.1,
@@ -4568,6 +5271,10 @@
       "rate": -14,
       "target": 300
      },
+     "gr-buggy": {
+      "rate": 0.2,
+      "target": 6
+     },
      "gr-consolidation": {
       "rate": 0.05,
       "target": 3
@@ -4745,6 +5452,10 @@
       "rate": -7.5,
       "target": 150
      },
+     "gr-buggy": {
+      "rate": 0.3,
+      "target": 9
+     },
      "gr-depot": {
       "rate": 0.15,
       "target": 6
@@ -4833,6 +5544,10 @@
       "rate": 3,
       "target": 60
      },
+     "stone-brick": {
+      "rate": -6,
+      "target": 150
+     },
      "stone-furnace": {
       "rate": 0.45,
       "target": 15
@@ -4882,6 +5597,10 @@
      "coal": {
       "rate": -14,
       "target": 300
+     },
+     "gr-buggy": {
+      "rate": 0.2,
+      "target": 6
      },
      "gr-consolidation": {
       "rate": 0.05,
@@ -5093,6 +5812,10 @@
       "rate": -21,
       "target": 450
      },
+     "gr-buggy": {
+      "rate": 0.3,
+      "target": 9
+     },
      "gr-consolidation": {
       "rate": 0.075,
       "target": 4.5
@@ -5270,6 +5993,10 @@
       "rate": -10,
       "target": 200
      },
+     "gr-buggy": {
+      "rate": 0.2,
+      "target": 6
+     },
      "gr-depot": {
       "rate": 0.1,
       "target": 4
@@ -5424,6 +6151,10 @@
      "copper-plate": {
       "rate": -10,
       "target": 200
+     },
+     "gr-buggy": {
+      "rate": 0.2,
+      "target": 6
      },
      "gr-depot": {
       "rate": 0.1,
@@ -5969,6 +6700,10 @@
       "rate": -20,
       "target": 400
      },
+     "gr-buggy": {
+      "rate": 0.4,
+      "target": 12
+     },
      "gr-depot": {
       "rate": 0.2,
       "target": 8
@@ -6123,6 +6858,10 @@
      "copper-plate": {
       "rate": -10,
       "target": 200
+     },
+     "gr-buggy": {
+      "rate": 0.2,
+      "target": 6
      },
      "gr-depot": {
       "rate": 0.1,
@@ -6356,6 +7095,10 @@
      "copper-plate": {
       "rate": -10,
       "target": 200
+     },
+     "gr-buggy": {
+      "rate": 0.2,
+      "target": 6
      },
      "gr-depot": {
       "rate": 0.1,
@@ -6599,22 +7342,24 @@
   "dues_max": 0.4,
   "dues_min": 0.2,
   "engines": 4,
-  "goods": 38,
-  "icons": 35,
+  "goods": 39,
+  "icons": 36,
   "kinds": 8,
-  "locale_keys": 488,
-  "messages": 369,
-  "ore_parcels": 62,
-  "parcels": 76,
+  "locale_keys": 524,
+  "messages": 401,
+  "ore_parcels": 71,
+  "parcels": 100,
   "parcels_by_kind": {
-   "coal": 22,
-   "copper": 11,
-   "gold": 16,
-   "iron": 13,
+   "coal": 23,
+   "copper": 13,
+   "gold": 19,
+   "hub": 15,
+   "iron": 14,
+   "stone": 2,
    "timber": 14
   },
-  "pictures": 239,
-  "remote_functions": 116,
+  "pictures": 241,
+  "remote_functions": 131,
   "sacramento_km": 91.00549434,
   "sf_ny_km": 3858.36442,
   "timber_parcels": 14,
@@ -6624,9 +7369,9 @@
  "depot_slots": 48,
  "drill": {
   "gold_mining_time": 8,
-  "gold_per_minute": 1.875,
-  "mining_speed": 0.25,
-  "power_kw": 150
+  "gold_per_minute": 0.75,
+  "mining_speed": 0.1,
+  "power_kw": 60
  },
  "engines": [
   {
@@ -7013,15 +7758,18 @@
     "monterrey"
    ],
    "towns_using": [
+    "sacramento",
     "los-angeles",
+    "denver",
     "santa-fe",
     "kansas-city",
     "louisville"
    ],
    "used_in": [
+    "boomtown",
     "distillery"
    ],
-   "used_per_minute": 22.5
+   "used_per_minute": 32.5
   },
   {
    "ceiling": 60,
@@ -7537,6 +8285,36 @@
     "new-york",
     "montreal",
     "monterrey",
+    "mexico-city"
+   ],
+   "towns_using": [],
+   "used_in": [],
+   "used_per_minute": 0
+  },
+  {
+   "ceiling": 180,
+   "floor": 24,
+   "key": "gr-buggy",
+   "made_in": [
+    "boomtown",
+    "port",
+    "rail"
+   ],
+   "made_per_minute": 2.6,
+   "name": "Horse and buggy",
+   "price": 60,
+   "stack": 1,
+   "towns_making": [
+    "sacramento",
+    "san-francisco",
+    "salt-lake-city",
+    "denver",
+    "cheyenne",
+    "omaha",
+    "st-louis",
+    "new-orleans",
+    "new-york",
+    "montreal",
     "mexico-city"
    ],
    "towns_using": [],
@@ -10881,6 +11659,10 @@
      100,
      -5
     ],
+    "gr-buggy": [
+     6,
+     0.2
+    ],
     "gr-depot": [
      4,
      0.1
@@ -10968,6 +11750,10 @@
     "rail-signal": [
      40,
      2
+    ],
+    "stone-brick": [
+     100,
+     -4
     ],
     "stone-furnace": [
      10,
@@ -11215,6 +12001,10 @@
      200,
      -10
     ],
+    "gr-buggy": [
+     6,
+     0.2
+    ],
     "gr-depot": [
      4,
      0.1
@@ -11336,6 +12126,10 @@
      300,
      -14
     ],
+    "gr-buggy": [
+     6,
+     0.2
+    ],
     "gr-consolidation": [
      3,
      0.05
@@ -11433,6 +12227,7 @@
   "coal": "Coal",
   "copper-ore": "Copper ore",
   "copper-plate": "Copper plate",
+  "gr-buggy": "Horse and buggy",
   "gr-consolidation": "Consolidation (freight engine)",
   "gr-depot": "Freight depot",
   "gr-express-car": "Express car",
@@ -13292,6 +14087,625 @@
    "tile": {
     "x": 1022,
     "y": 1639
+   }
+  },
+  {
+   "from_field_km": 173.4041522,
+   "half": 12,
+   "id": "auburn-ravine",
+   "kind": "gold",
+   "lat": 38.9,
+   "lon": -121.08,
+   "moved": 207.4246851,
+   "name": "Auburn Ravine",
+   "near": "virginia-city",
+   "near_km": 82.3468275,
+   "ore": {
+    "amount": 600,
+    "gold": 250,
+    "radius": 3
+   },
+   "plotted": {
+    "x": -50,
+    "y": -32
+   },
+   "price": 400,
+   "resource": "gr-gold-ore",
+   "size": 1,
+   "tax": 4,
+   "tile": {
+    "x": 150,
+    "y": -87
+   }
+  },
+  {
+   "from_field_km": 200.8008964,
+   "half": 12,
+   "id": "coloma",
+   "kind": "gold",
+   "lat": 38.8,
+   "lon": -120.89,
+   "moved": 228.6328935,
+   "name": "Coloma",
+   "near": "virginia-city",
+   "near_km": 111,
+   "ore": {
+    "amount": 600,
+    "gold": 320,
+    "radius": 3
+   },
+   "plotted": {
+    "x": -37,
+    "y": -17
+   },
+   "price": 450,
+   "resource": "gr-gold-ore",
+   "size": 1,
+   "tax": 4.5,
+   "tile": {
+    "x": 180,
+    "y": -89
+   }
+  },
+  {
+   "from_field_km": 82.86132994,
+   "half": 12,
+   "id": "mokelumne-hill",
+   "kind": "gold",
+   "lat": 38.3,
+   "lon": -120.71,
+   "moved": 70.32780389,
+   "name": "Mokelumne Hill",
+   "near": "sacramento",
+   "near_km": 140.9113196,
+   "ore": {
+    "amount": 600,
+    "gold": 400,
+    "radius": 3
+   },
+   "plotted": {
+    "x": -36,
+    "y": 44
+   },
+   "price": 500,
+   "resource": "gr-gold-ore",
+   "size": 1,
+   "tax": 5,
+   "tile": {
+    "x": 25,
+    "y": 79
+   }
+  },
+  {
+   "from_field_km": 226.1769219,
+   "half": 12,
+   "id": "clipper-gap",
+   "kind": "iron",
+   "lat": 38.97,
+   "lon": -120.96,
+   "moved": 252.2300537,
+   "name": "Clipper Gap",
+   "near": "virginia-city",
+   "near_km": 138.5135372,
+   "ore": {
+    "amount": 800,
+    "gold": 400,
+    "radius": 4
+   },
+   "plotted": {
+    "x": -38,
+    "y": -38
+   },
+   "price": 275,
+   "resource": "iron-ore",
+   "size": 1,
+   "tax": 2.75,
+   "tile": {
+    "x": 210,
+    "y": -84
+   }
+  },
+  {
+   "from_field_km": 97.90812019,
+   "half": 12,
+   "id": "campo-seco",
+   "kind": "copper",
+   "lat": 38.23,
+   "lon": -120.85,
+   "moved": 108.5218872,
+   "name": "Campo Seco",
+   "near": "virginia-city",
+   "near_km": 135.4843164,
+   "ore": {
+    "amount": 800,
+    "gold": 400,
+    "radius": 4
+   },
+   "plotted": {
+    "x": -49,
+    "y": 50
+   },
+   "price": 300,
+   "resource": "copper-ore",
+   "size": 1,
+   "tax": 3,
+   "tile": {
+    "x": 55,
+    "y": 81
+   }
+  },
+  {
+   "from_field_km": 254.2754412,
+   "half": 12,
+   "id": "spenceville",
+   "kind": "copper",
+   "lat": 39.11,
+   "lon": -121.27,
+   "moved": 300.0433302,
+   "name": "Spenceville",
+   "near": "virginia-city",
+   "near_km": 167.8868667,
+   "ore": {
+    "amount": 1600,
+    "radius": 5
+   },
+   "plotted": {
+    "x": -59,
+    "y": -59
+   },
+   "price": 450,
+   "resource": "copper-ore",
+   "size": 1,
+   "tax": 4.5,
+   "tile": {
+    "x": 240,
+    "y": -84
+   }
+  },
+  {
+   "from_field_km": 134.4618905,
+   "half": 12,
+   "id": "corral-hollow",
+   "kind": "coal",
+   "lat": 37.65,
+   "lon": -121.5,
+   "moved": 49.47726751,
+   "name": "Corral Hollow",
+   "near": "san-francisco",
+   "near_km": 117.3456433,
+   "ore": {
+    "amount": 1000,
+    "gold": 400,
+    "radius": 4
+   },
+   "plotted": {
+    "x": -116,
+    "y": 104
+   },
+   "price": 275,
+   "resource": "coal",
+   "size": 1,
+   "tax": 2.75,
+   "tile": {
+    "x": -68,
+    "y": 116
+   }
+  },
+  {
+   "from_field_km": 117.7964346,
+   "half": 12,
+   "id": "rocklin",
+   "kind": "stone",
+   "lat": 38.79,
+   "lon": -121.24,
+   "moved": 68.8839604,
+   "name": "Rocklin Quarry",
+   "near": "sacramento",
+   "near_km": 90.25519376,
+   "ore": {
+    "amount": 1000,
+    "gold": 400,
+    "radius": 4
+   },
+   "plotted": {
+    "x": -65,
+    "y": -22
+   },
+   "price": 250,
+   "resource": "stone",
+   "size": 1,
+   "tax": 2.5,
+   "tile": {
+    "x": -76,
+    "y": -90
+   }
+  },
+  {
+   "from_field_km": 160.6051058,
+   "half": 12,
+   "id": "columbia",
+   "kind": "stone",
+   "lat": 38.03,
+   "lon": -120.4,
+   "moved": 153.1176019,
+   "name": "Columbia Marble",
+   "near": "virginia-city",
+   "near_km": 152.3154621,
+   "ore": {
+    "amount": 1500,
+    "radius": 5
+   },
+   "plotted": {
+    "x": -18,
+    "y": 81
+   },
+   "price": 350,
+   "resource": "stone",
+   "size": 1,
+   "tax": 3.5,
+   "tile": {
+    "x": 135,
+    "y": 87
+   }
+  },
+  {
+   "from_field_km": 297.5718401,
+   "half": 24,
+   "id": "marysville",
+   "kind": "hub",
+   "lat": 39.15,
+   "lon": -121.59,
+   "moved": 366.8528315,
+   "name": "Marysville Landing",
+   "near": "virginia-city",
+   "near_km": 211.217897,
+   "plotted": {
+    "x": -84,
+    "y": -70
+   },
+   "price": 275,
+   "resource": "trees",
+   "size": 1,
+   "tax": 2.75,
+   "tile": {
+    "x": 282,
+    "y": -95
+   }
+  },
+  {
+   "from_field_km": 204.8633691,
+   "half": 32,
+   "id": "lathrop",
+   "kind": "hub",
+   "lat": 37.82,
+   "lon": -121.28,
+   "moved": 279.0017921,
+   "name": "Lathrop",
+   "near": "virginia-city",
+   "near_km": 178.8323237,
+   "plotted": {
+    "x": -94,
+    "y": 89
+   },
+   "price": 490,
+   "resource": "trees",
+   "size": 2,
+   "tax": 4.9,
+   "tile": {
+    "x": 185,
+    "y": 88
+   }
+  },
+  {
+   "from_field_km": 191.2302277,
+   "half": 24,
+   "id": "davisville",
+   "kind": "hub",
+   "lat": 38.54,
+   "lon": -121.74,
+   "moved": 82.85529555,
+   "name": "Davisville",
+   "near": "san-francisco",
+   "near_km": 90.47098983,
+   "plotted": {
+    "x": -112,
+    "y": -2
+   },
+   "price": 275,
+   "resource": "trees",
+   "size": 1,
+   "tax": 2.75,
+   "tile": {
+    "x": -188,
+    "y": -35
+   }
+  },
+  {
+   "from_field_km": 220.2271555,
+   "half": 32,
+   "id": "truckee-meadows",
+   "kind": "hub",
+   "lat": 39.53,
+   "lon": -119.81,
+   "moved": 118.2074448,
+   "name": "Truckee Meadows",
+   "near": "virginia-city",
+   "near_km": 128.8177006,
+   "plotted": {
+    "x": 67,
+    "y": -82
+   },
+   "price": 490,
+   "resource": "trees",
+   "size": 2,
+   "tax": 4.9,
+   "tile": {
+    "x": 170,
+    "y": -140
+   }
+  },
+  {
+   "from_field_km": 340.195532,
+   "half": 24,
+   "id": "winnemucca",
+   "kind": "hub",
+   "lat": 40.97,
+   "lon": -117.74,
+   "moved": 0,
+   "name": "Winnemucca",
+   "near": "virginia-city",
+   "near_km": 248.7267577,
+   "plotted": {
+    "x": 262,
+    "y": -217
+   },
+   "price": 275,
+   "resource": "trees",
+   "size": 1,
+   "tax": 2.75,
+   "tile": {
+    "x": 262,
+    "y": -217
+   }
+  },
+  {
+   "from_field_km": 858.408411,
+   "half": 32,
+   "id": "fort-bridger",
+   "kind": "hub",
+   "lat": 41.32,
+   "lon": -110.39,
+   "moved": 0,
+   "name": "Fort Bridger",
+   "near": "salt-lake-city",
+   "near_km": 127.7693234,
+   "plotted": {
+    "x": 841,
+    "y": -172
+   },
+   "price": 490,
+   "resource": "trees",
+   "size": 2,
+   "tax": 4.9,
+   "tile": {
+    "x": 841,
+    "y": -172
+   }
+  },
+  {
+   "from_field_km": 1597.38912,
+   "half": 40,
+   "id": "north-platte",
+   "kind": "hub",
+   "lat": 41.12,
+   "lon": -100.77,
+   "moved": 0,
+   "name": "North Platte",
+   "near": "cheyenne",
+   "near_km": 319.1895988,
+   "plotted": {
+    "x": 1594,
+    "y": -104
+   },
+   "price": 770,
+   "resource": "trees",
+   "size": 3,
+   "tax": 7.7,
+   "tile": {
+    "x": 1594,
+    "y": -104
+   }
+  },
+  {
+   "from_field_km": 1717.656543,
+   "half": 32,
+   "id": "fort-hays",
+   "kind": "hub",
+   "lat": 38.87,
+   "lon": -99.32,
+   "moved": 0,
+   "name": "Fort Hays",
+   "near": "kansas-city",
+   "near_km": 382.9908615,
+   "plotted": {
+    "x": 1710,
+    "y": 162
+   },
+   "price": 490,
+   "resource": "trees",
+   "size": 2,
+   "tax": 4.9,
+   "tile": {
+    "x": 1710,
+    "y": 162
+   }
+  },
+  {
+   "from_field_km": 471.8686258,
+   "half": 24,
+   "id": "mojave",
+   "kind": "hub",
+   "lat": 35.05,
+   "lon": -118.17,
+   "moved": 0,
+   "name": "Mojave",
+   "near": "los-angeles",
+   "near_km": 104.0865025,
+   "plotted": {
+    "x": 96,
+    "y": 462
+   },
+   "price": 275,
+   "resource": "trees",
+   "size": 1,
+   "tax": 2.75,
+   "tile": {
+    "x": 96,
+    "y": 462
+   }
+  },
+  {
+   "from_field_km": 1447.527893,
+   "half": 32,
+   "id": "el-paso",
+   "kind": "hub",
+   "lat": 31.76,
+   "lon": -106.49,
+   "moved": 0,
+   "name": "El Paso del Norte",
+   "near": "santa-fe",
+   "near_km": 461.6373035,
+   "plotted": {
+    "x": 1069,
+    "y": 976
+   },
+   "price": 490,
+   "resource": "trees",
+   "size": 2,
+   "tax": 4.9,
+   "tile": {
+    "x": 1069,
+    "y": 976
+   }
+  },
+  {
+   "from_field_km": 579.5903726,
+   "half": 24,
+   "id": "roseburg",
+   "kind": "hub",
+   "lat": 43.22,
+   "lon": -123.34,
+   "moved": 0,
+   "name": "Roseburg",
+   "near": "portland",
+   "near_km": 280.9786469,
+   "plotted": {
+    "x": -105,
+    "y": -570
+   },
+   "price": 275,
+   "resource": "trees",
+   "size": 1,
+   "tax": 2.75,
+   "tile": {
+    "x": -105,
+    "y": -570
+   }
+  },
+  {
+   "from_field_km": 2160.181705,
+   "half": 32,
+   "id": "des-moines",
+   "kind": "hub",
+   "lat": 41.59,
+   "lon": -93.62,
+   "moved": 0,
+   "name": "Des Moines",
+   "near": "omaha",
+   "near_km": 187.4806657,
+   "plotted": {
+    "x": 2153,
+    "y": -176
+   },
+   "price": 490,
+   "resource": "trees",
+   "size": 2,
+   "tax": 4.9,
+   "tile": {
+    "x": 2153,
+    "y": -176
+   }
+  },
+  {
+   "from_field_km": 2567.698191,
+   "half": 40,
+   "id": "memphis",
+   "kind": "hub",
+   "lat": 35.15,
+   "lon": -90.05,
+   "moved": 4,
+   "name": "Memphis",
+   "near": "birmingham",
+   "near_km": 345.25353,
+   "plotted": {
+    "x": 2511,
+    "y": 555
+   },
+   "price": 770,
+   "resource": "trees",
+   "size": 3,
+   "tax": 7.7,
+   "tile": {
+    "x": 2507,
+    "y": 555
+   }
+  },
+  {
+   "from_field_km": 2827.458576,
+   "half": 32,
+   "id": "fort-wayne",
+   "kind": "hub",
+   "lat": 41.08,
+   "lon": -85.14,
+   "moved": 0,
+   "name": "Fort Wayne",
+   "near": "chicago",
+   "near_km": 241.3379373,
+   "plotted": {
+    "x": 2821,
+    "y": -191
+   },
+   "price": 490,
+   "resource": "trees",
+   "size": 2,
+   "tax": 4.9,
+   "tile": {
+    "x": 2821,
+    "y": -191
+   }
+  },
+  {
+   "from_field_km": 3584.195586,
+   "half": 40,
+   "id": "harrisburg",
+   "kind": "hub",
+   "lat": 40.27,
+   "lon": -76.88,
+   "moved": 95,
+   "name": "Harrisburg",
+   "near": "new-york",
+   "near_km": 135.764502,
+   "plotted": {
+    "x": 3482,
+    "y": -227
+   },
+   "price": 770,
+   "resource": "trees",
+   "size": 3,
+   "tax": 7.7,
+   "tile": {
+    "x": 3577,
+    "y": -227
    }
   }
  ],
@@ -18474,6 +19888,28 @@
     }
    ],
    "seconds": 3.2
+  },
+  {
+   "categories": [
+    "smelting"
+   ],
+   "ingredients": [
+    {
+     "amount": 2,
+     "key": "stone",
+     "name": "Stone"
+    }
+   ],
+   "key": "stone-brick",
+   "name": "Stone brick",
+   "results": [
+    {
+     "amount": 1,
+     "key": "stone-brick",
+     "name": "Stone brick"
+    }
+   ],
+   "seconds": 3.2
   }
  ],
  "remote": [
@@ -18562,57 +19998,147 @@
    "note": ""
   },
   {
-   "args": "name",
+   "args": "name, claim",
    "group": "Companies and land",
    "name": "create_company",
-   "note": ""
+   "note": "claim: with a claim in the gold field and no cash, as companies began before 0.9.0."
   },
   {
    "args": "",
    "group": "Companies and land",
+   "name": "home",
+   "note": ""
+  },
+  {
+   "args": "force_index, parcel_id, amount, expected",
+   "group": "Land auctions. set_active_companies: how many companies count as having a player in the",
+   "name": "bid",
+   "note": "game, for a game with no players in it (nil: count them)."
+  },
+  {
+   "args": "parcel_id",
+   "group": "Land auctions. set_active_companies: how many companies count as having a player in the",
+   "name": "next_bid",
+   "note": ""
+  },
+  {
+   "args": "parcel_id",
+   "group": "Land auctions. set_active_companies: how many companies count as having a player in the",
+   "name": "get_auction",
+   "note": ""
+  },
+  {
+   "args": "now",
+   "group": "Land auctions. set_active_companies: how many companies count as having a player in the",
+   "name": "settle_auctions",
+   "note": ""
+  },
+  {
+   "args": "n",
+   "group": "Land auctions. set_active_companies: how many companies count as having a player in the",
+   "name": "set_active_companies",
+   "note": ""
+  },
+  {
+   "args": "parcel_id, ends",
+   "group": "Land auctions. set_active_companies: how many companies count as having a player in the",
+   "name": "set_auction_ends",
+   "note": "For the tests, which can't wait five minutes: when a parcel's bidding closes."
+  },
+  {
+   "args": "",
+   "group": "Land auctions. set_active_companies: how many companies count as having a player in the",
+   "name": "bidding",
+   "note": ""
+  },
+  {
+   "args": "force_index, parcel_id, ticks",
+   "group": "Land auctions. set_active_companies: how many companies count as having a player in the",
+   "name": "prospect_stand",
+   "note": "Prospecting. stand: one of the company's people spends `ticks` on a parcel."
+  },
+  {
+   "args": "force_index, parcel_id, town_id, expected",
+   "group": "Land auctions. set_active_companies: how many companies count as having a player in the",
+   "name": "prospect_buy",
+   "note": ""
+  },
+  {
+   "args": "parcel_id",
+   "group": "Land auctions. set_active_companies: how many companies count as having a player in the",
+   "name": "prospect_fee",
+   "note": ""
+  },
+  {
+   "args": "force_index, parcel_id",
+   "group": "Land auctions. set_active_companies: how many companies count as having a player in the",
+   "name": "prospect_progress",
+   "note": ""
+  },
+  {
+   "args": "force_index, parcel_id",
+   "group": "Land auctions. set_active_companies: how many companies count as having a player in the",
+   "name": "prospected",
+   "note": ""
+  },
+  {
+   "args": "force_index, parcel_id",
+   "group": "Land auctions. set_active_companies: how many companies count as having a player in the",
+   "name": "get_assay",
+   "note": "What a company knows a parcel to hold (nil until it has prospected it), and what it does hold."
+  },
+  {
+   "args": "parcel_id",
+   "group": "Land auctions. set_active_companies: how many companies count as having a player in the",
+   "name": "get_deposit",
+   "note": ""
+  },
+  {
+   "args": "again",
+   "group": "Land auctions. set_active_companies: how many companies count as having a player in the",
+   "name": "resurvey_parcels",
+   "note": ""
+  },
+  {
+   "args": "",
+   "group": "Land auctions. set_active_companies: how many companies count as having a player in the",
    "name": "list_companies",
    "note": ""
   },
   {
    "args": "",
-   "group": "Companies and land",
+   "group": "Land auctions. set_active_companies: how many companies count as having a player in the",
    "name": "get_claims",
    "note": ""
   },
   {
    "args": "",
-   "group": "Companies and land",
+   "group": "Land auctions. set_active_companies: how many companies count as having a player in the",
    "name": "get_parcels",
    "note": ""
   },
   {
    "args": "force_index, parcel_id, expected, expected_owner",
-   "group": "Companies and land",
+   "group": "Land auctions. set_active_companies: how many companies count as having a player in the",
    "name": "buy_parcel",
    "note": ""
   },
   {
    "args": "force_index, parcel_id",
-   "group": "Companies and land",
+   "group": "Land auctions. set_active_companies: how many companies count as having a player in the",
    "name": "sell_parcel",
    "note": ""
   },
   {
    "args": "force_index, parcel_id, price",
-   "group": "Companies and land",
+   "group": "Land auctions. set_active_companies: how many companies count as having a player in the",
    "name": "list_parcel",
    "note": ""
   },
   {
    "args": "",
-   "group": "Companies and land",
+   "group": "Land auctions. set_active_companies: how many companies count as having a player in the",
    "name": "collect_tax",
-   "note": ""
-  },
-  {
-   "args": "",
-   "group": "Companies and land",
-   "name": "check_abandoned",
    "note": ""
   },
   {
@@ -19196,12 +20722,20 @@
    "summary": "Map settings. The first two are things to look at that a game can do without; neither changes how it plays. The rest are rules, each with the default the game is meant to be played with."
   },
   {
+   "file": "scripts/auction.lua",
+   "summary": "Land auctions. A parcel the land office has for sale goes to the highest bidder when two or more companies have a player in the game. Whoever wants it opens the bidding at the parcel's price or more; the others have C.AUCTION.time to beat that."
+  },
+  {
    "file": "scripts/companies.lua",
-   "summary": "Each player runs their own company: a force with its own claim, money, track and trains."
+   "summary": "Each player runs their own company: a force with its own money, land, track and trains."
   },
   {
    "file": "scripts/config.lua",
    "summary": "All tuning numbers live here."
+  },
+  {
+   "file": "scripts/deposit.lua",
+   "summary": "What is in the ground of a parcel: which ore lies on which tile, and how much of it."
   },
   {
    "file": "scripts/depots.lua",
@@ -19244,6 +20778,10 @@
    "summary": "A market is somewhere to trade: a town, or a company's freight depot. Trains and windows deal with both through this one interface. A town's key is its id; a depot's is \"depot-<number>\"."
   },
   {
+   "file": "scripts/prospect.lua",
+   "summary": "Prospecting."
+  },
+  {
    "file": "scripts/scenery.lua",
    "summary": "Scenery: what grows on the range, the telegraph along the track, and the lamps and bells of the towns. All of it is for looking at. Nothing here can be walked into, built against, picked up or sold; whatever stands where a company builds is cleared away."
   },
@@ -19282,6 +20820,10 @@
   {
    "file": "art/make_belts.py",
    "summary": "The conveyor: a canvas belt with leather edges, running between two timber stringers on short posts, with a wooden drum and an end sill where a run starts and stops."
+  },
+  {
+   "file": "art/make_buggy.py",
+   "summary": "Draws the horse and buggy from every angle, with the rolling stock's own little renderer."
   },
   {
    "file": "art/make_luts.py",
@@ -19434,6 +20976,10 @@
      "rate": -5,
      "target": 100
     },
+    "gr-buggy": {
+     "rate": 0.2,
+     "target": 6
+    },
     "gr-depot": {
      "rate": 0.1,
      "target": 4
@@ -19522,6 +21068,10 @@
      "rate": 2,
      "target": 40
     },
+    "stone-brick": {
+     "rate": -4,
+     "target": 100
+    },
     "stone-furnace": {
      "rate": 0.3,
      "target": 10
@@ -19589,6 +21139,10 @@
     "copper-plate": {
      "rate": -10,
      "target": 200
+    },
+    "gr-buggy": {
+     "rate": 0.2,
+     "target": 6
     },
     "gr-depot": {
      "rate": 0.1,
@@ -20052,6 +21606,10 @@
      "rate": -14,
      "target": 300
     },
+    "gr-buggy": {
+     "rate": 0.2,
+     "target": 6
+    },
     "gr-consolidation": {
      "rate": 0.05,
      "target": 3
@@ -20229,6 +21787,10 @@
      "rate": -7.5,
      "target": 150
     },
+    "gr-buggy": {
+     "rate": 0.3,
+     "target": 9
+    },
     "gr-depot": {
      "rate": 0.15,
      "target": 6
@@ -20317,6 +21879,10 @@
      "rate": 3,
      "target": 60
     },
+    "stone-brick": {
+     "rate": -6,
+     "target": 150
+    },
     "stone-furnace": {
      "rate": 0.45,
      "target": 15
@@ -20366,6 +21932,10 @@
     "coal": {
      "rate": -14,
      "target": 300
+    },
+    "gr-buggy": {
+     "rate": 0.2,
+     "target": 6
     },
     "gr-consolidation": {
      "rate": 0.05,
@@ -20577,6 +22147,10 @@
      "rate": -21,
      "target": 450
     },
+    "gr-buggy": {
+     "rate": 0.3,
+     "target": 9
+    },
     "gr-consolidation": {
      "rate": 0.075,
      "target": 4.5
@@ -20754,6 +22328,10 @@
      "rate": -10,
      "target": 200
     },
+    "gr-buggy": {
+     "rate": 0.2,
+     "target": 6
+    },
     "gr-depot": {
      "rate": 0.1,
      "target": 4
@@ -20908,6 +22486,10 @@
     "copper-plate": {
      "rate": -10,
      "target": 200
+    },
+    "gr-buggy": {
+     "rate": 0.2,
+     "target": 6
     },
     "gr-depot": {
      "rate": 0.1,
@@ -21453,6 +23035,10 @@
      "rate": -20,
      "target": 400
     },
+    "gr-buggy": {
+     "rate": 0.4,
+     "target": 12
+    },
     "gr-depot": {
      "rate": 0.2,
      "target": 8
@@ -21607,6 +23193,10 @@
     "copper-plate": {
      "rate": -10,
      "target": 200
+    },
+    "gr-buggy": {
+     "rate": 0.2,
+     "target": 6
     },
     "gr-depot": {
      "rate": 0.1,
@@ -21841,6 +23431,10 @@
      "rate": -10,
      "target": 200
     },
+    "gr-buggy": {
+     "rate": 0.2,
+     "target": 6
+    },
     "gr-depot": {
      "rate": 0.1,
      "target": 4
@@ -21980,7 +23574,8 @@
    "recipes": [
     "copper-plate",
     "gr-gold-bar",
-    "iron-plate"
+    "iron-plate",
+    "stone-brick"
    ],
    "size": [
     2,
