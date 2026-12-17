@@ -45,6 +45,17 @@ end)
 local function resurvey()
   local afresh = W.resurvey_parcels()
   if afresh and afresh > 0 then game.print({"gold-rush.parcels-resurveyed", tostring(afresh)}) end
+  return afresh ~= nil
+end
+
+-- A game from 0.9.0 or 0.9.1: deposits are three ores now. Ore already found stays as it
+-- lies; what a company had learnt of ground not yet found is no longer so, and it is told.
+local function regrade()
+  local before = storage.deposit_rules
+  local unfound = W.regrade_parcels()
+  if unfound and unfound > 0 and before == nil and storage.surveys and next(storage.surveys) then
+    game.print({"gold-rush.parcels-regraded", tostring(unfound)})
+  end
 end
 
 script.on_configuration_changed(function()
@@ -86,7 +97,8 @@ script.on_configuration_changed(function()
   -- Every town's badge and map tag (a game from before 0.8.3 has neither).
   W.relabel_towns()
   if #waiting > 0 then game.print({"gold-rush.towns-waiting", names(waiting)}) end
-  resurvey()
+  local old_ground = resurvey()
+  if old_ground then storage.deposit_rules = C.DEPOSIT.rules else regrade() end
   -- Land that this version of the mod adds to the map.
   local added = W.add_missing_parcels()
   if #added > 0 then game.print({"gold-rush.parcels-added", tostring(#added)}) end
@@ -369,6 +381,11 @@ local function second_prospecting()
   if not storage.deposit_seed then
     P.init()
     resurvey()
+    storage.deposit_rules = C.DEPOSIT.rules
+    G.reset_windows()
+  elseif storage.deposit_rules ~= C.DEPOSIT.rules then
+    -- (The same for a game saved by 0.9.1 while 0.9.2 was being made.)
+    regrade()
     G.reset_windows()
   end
   for _, r in ipairs(P.tick()) do
@@ -667,6 +684,12 @@ remote.add_interface("GoldRush", {
   resurvey_parcels = function(again)
     if again then storage.deposit_seed = nil end
     return W.resurvey_parcels()
+  end,
+  -- As a game saved before deposits were three ores: the kept assays forgotten, the rules unset.
+  regrade_parcels = function()
+    storage.deposit_rules = nil
+    for _, p in pairs(storage.parcels) do p.assay = nil end
+    return W.regrade_parcels()
   end,
   list_companies = function() return storage.companies end,
   get_claims = function() return storage.claims end,

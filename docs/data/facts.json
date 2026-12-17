@@ -549,6 +549,29 @@
  ],
  "changelog": [
   {
+   "date": "2026-12-16",
+   "sections": [
+    {
+     "items": [
+      "Deposits are mixed by new rules: see Changes. Ore already in the ground of a saved game stays as it lies, and the land office goes on showing it. Ground whose ore has not been found yet is mixed afresh by the new rules, so what a company had prospected there is still known to it but is not what it was: everyone is told when the game loads, and should look at the land office again before bidding.",
+      "Any trading window or ledger left open in the save is closed, as with every update."
+     ],
+     "title": "Breaking changes"
+    },
+    {
+     "items": [
+      "Every deposit is three ores, not five: a main ore, a second and a trace of a third. The main ore is 50% to 90% of the tiles, the second 10% to 40%, and the trace under 10%. Which two of the five a parcel has none of is different in every game.",
+      "The main ore is the one the parcel's district is known for. Gold is never the main ore.",
+      "In gold country gold is always the second ore, 10% to 40% of the tiles (it was 12% to 22%), under a main ore of stone, coal, copper or iron.",
+      "Outside gold country gold is the trace at most, in about one deposit in three. The rest have no gold at all.",
+      "The land office lists a parcel's ores with the main one first, and no longer lists ores the parcel does not hold."
+     ],
+     "title": "Changes"
+    }
+   ],
+   "version": "0.9.2"
+  },
+  {
    "date": "2026-12-13",
    "sections": [
     {
@@ -1019,15 +1042,8 @@
    "tow": 36000
   },
   "DEPOSIT": {
-   "gold_lead": [
-    0.12,
-    0.22
-   ],
+   "gold_third": 0.3333333333,
    "grain": 2.2,
-   "lead": [
-    0.45,
-    0.65
-   ],
    "ores": [
     "stone",
     "coal",
@@ -1040,11 +1056,17 @@
     0.75,
     1.35
    ],
-   "spread": 0.2,
-   "trace": [
-    0.01,
-    0.04
+   "rules": 2,
+   "second": [
+    0.1,
+    0.4
    ],
+   "spread": 0.2,
+   "third": [
+    0.01,
+    0.09
+   ],
+   "third_under": 0.1,
    "trace_amount": 0.1
   },
   "DEPOT": {
@@ -7412,8 +7434,8 @@
   "goods": 39,
   "icons": 36,
   "kinds": 8,
-  "locale_keys": 526,
-  "messages": 403,
+  "locale_keys": 527,
+  "messages": 404,
   "ore_parcels": 71,
   "parcels": 100,
   "parcels_by_kind": {
@@ -7426,7 +7448,7 @@
    "timber": 14
   },
   "pictures": 241,
-  "remote_functions": 131,
+  "remote_functions": 132,
   "sacramento_km": 91.00549434,
   "sf_ny_km": 3858.36442,
   "timber_parcels": 14,
@@ -11695,7 +11717,7 @@
   "homepage": "https://goldrush-factorio.netlify.app",
   "name": "GoldRush",
   "title": "Gold Rush",
-  "version": "0.9.1"
+  "version": "0.9.2"
  },
  "kinds": {
   "boomtown": {
@@ -20165,6 +20187,12 @@
    "group": "Land auctions. set_active_companies: how many companies count as having a player in the",
    "name": "resurvey_parcels",
    "note": ""
+  },
+  {
+   "args": "",
+   "group": "Land auctions. set_active_companies: how many companies count as having a player in the",
+   "name": "regrade_parcels",
+   "note": "As a game saved before deposits were three ores: the kept assays forgotten, the rules unset."
   },
   {
    "args": "",

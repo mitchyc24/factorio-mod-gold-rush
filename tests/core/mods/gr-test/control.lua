@@ -165,7 +165,7 @@ local function world_checks()
   end
   check("no stray lakes on dry land", natural == 0, tostring(natural))
   local kinds, minerals = {}, 0
-  local unlike, poor = {}, {}
+  local unlike, poor, held, gold_traces = {}, {}, {}, 0
   for _, p in ipairs(call("get_parcels")) do
     local area = {{p.centre.x - p.half, p.centre.y - p.half}, {p.centre.x + p.half, p.centre.y + p.half}}
     local d = math.sqrt(p.centre.x ^ 2 + p.centre.y ^ 2)
@@ -180,22 +180,28 @@ local function world_checks()
       ok, detail = ok and ore == 0, tostring(ore) .. " tiles of ore on bare ground"
     else
       -- mineral land: nothing in the ground until its holder prospects it, and a deposit of
-      -- all five ores settled under it, led by the ore the district is known for
+      -- three ores settled under it: the district's own the main one, 50% to 90% of it, a
+      -- second of 10% to 40% and a trace under 10%. Gold is never the main ore: it is the
+      -- second in gold country, and nowhere else more than the trace.
       minerals = minerals + 1
       local dep = call("get_deposit", p.id)
-      local lead, most, each, tiles = 0, 0, true, 0
-      for _, o in ipairs(dep.ores) do
-        if o.tiles < 1 or o.amount < 1 then each = false end
-        if o.ore == p.kind then lead = o.tiles end
-        if o.ore ~= "gold" then most = math.max(most, o.tiles) end
-        tiles = tiles + o.tiles
-        if o.ore == "gold" and o.share > 0.4 then each = false end
+      local o1, o2, o3 = dep.ores[1], dep.ores[2], dep.ores[3]
+      local three = #dep.ores == 3 and o1.tiles + o2.tiles + o3.tiles == dep.tiles and o3.tiles >= 1
+      local sized = three and o1.share >= 0.5 and o1.share <= 0.9 and o2.share >= 0.1 and o2.share <= 0.4 and o3.share < 0.1
+      local led
+      if not three then
+        led = false
+      elseif p.kind == "gold" then
+        led = o1.ore ~= "gold" and o2.ore == "gold" and o3.ore ~= "gold"
+      else
+        led = o1.ore == p.kind and o2.ore ~= "gold"
+        if o3.ore == "gold" then gold_traces = gold_traces + 1 end
       end
-      local led = (p.kind == "gold") or lead == most
-      ok = ok and ore == 0 and p.laid == false and #dep.ores == 5 and each and led and tiles == dep.tiles
+      for _, o in ipairs(dep.ores) do held[o.ore] = (held[o.ore] or 0) + 1 end
+      ok = ok and ore == 0 and p.laid == false and three and sized and led
       detail = tostring(ore) .. " tiles of ore in the ground, a deposit of " .. tostring(dep.tiles)
       local line = {}
-      for _, o in ipairs(dep.ores) do line[#line + 1] = o.tiles end
+      for _, o in ipairs(dep.ores) do line[#line + 1] = o.ore .. o.tiles end
       unlike[table.concat(line, ":")] = true
       if dep.richness < 0.75 or dep.richness > 1.35 then poor[#poor + 1] = p.id end
     end
@@ -203,6 +209,9 @@ local function world_checks()
   end
   check("100 parcels: timber planted, bare ground bare, and mineral land with nothing in the ground yet", #call("get_parcels") == 100 and minerals == 71,
     tostring(#call("get_parcels")) .. " parcels, " .. tostring(minerals) .. " of mineral land")
+  check("gold is the trace of some ground outside gold country, and of most it is no part", gold_traces >= 5 and gold_traces <= 35, tostring(gold_traces) .. " deposits")
+  check("every ore is wanting from many a deposit", (held.stone or 0) <= 60 and (held.coal or 0) <= 60 and (held.copper or 0) <= 60 and (held.iron or 0) <= 60 and (held.gold or 0) <= 60,
+    serpent.line(held))
   check("no two deposits are mixed alike, and each is as rich as the rules allow", table_size(unlike) >= minerals - 3 and #poor == 0,
     tostring(table_size(unlike)) .. " mixes, out of range: " .. table.concat(poor, " "))
   check("coal, iron, copper, stone, gold and timber all lie within 150 km of the gold field",
@@ -505,7 +514,7 @@ local function prospect_checks()
     sum = sum + o.share
     if o.ore == "coal" then top = o.share end
   end
-  check("coal country is led by coal, between 45% and 65% of it", near(sum, 1, 0.0001) and top >= 0.44 and top <= 0.66, f(top))
+  check("coal country is led by coal, between 50% and 90% of it, with two ores more", near(sum, 1, 0.0001) and top >= 0.5 and top <= 0.9 and #assay.ores == 3 and assay.ores[1].ore == "coal", f(top))
   check("ore in the ground is there for all to see", call("prospected", b, "ione") == true and call("get_assay", b, "ione") ~= nil)
   check("there is nothing more to prospect there", call("prospect_stand", a, "ione", 60) == nil and call("prospect_buy", a, "ione", "sacramento") == false)
 
@@ -535,6 +544,17 @@ local function prospect_checks()
     and call("get_deposit", "truckee") == nil)
   check("land sold back keeps the ore that was found", call("sell_parcel", b, "black-diamond") == true and call("prospected", storage.c, "black-diamond") == true
     and ore_on(diamond) == 81)
+  -- a game from 0.9.0 or 0.9.1, whose deposits were worked out by other rules: ore already in
+  -- the ground stays, and the land office shows what is there
+  local kept = call("get_assay", a, "ione")
+  local unfound = call("regrade_parcels")
+  local counted = call("get_assay", a, "ione")
+  local same = counted ~= nil and counted.tiles == kept.tiles and counted.amount == kept.amount and #counted.ores == #kept.ores
+  for i, o in ipairs(kept.ores) do
+    same = same and counted.ores[i] ~= nil and counted.ores[i].ore == o.ore and counted.ores[i].tiles == o.tiles and counted.ores[i].amount == o.amount
+  end
+  check("in a game from before deposits were three ores, ore already found stays and is shown as it lies", unfound == 69 and same and ore_on(ione) == 81,
+    tostring(unfound) .. " parcels unfound")
   -- a game begun before land was prospected: every parcel has its old ore in the ground
   local old = parcel("sierra-iron")
   for x = -2, 2 do surf.create_entity{name = "iron-ore", position = {old.centre.x + x + 0.5, old.centre.y + 0.5}, amount = 300} end

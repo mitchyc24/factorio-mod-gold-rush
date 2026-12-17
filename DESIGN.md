@@ -53,12 +53,17 @@ Gold veins are thin on purpose: the mine is seed capital, and trading is where w
   Penobscot, Piney Woods …), planted with 220, 540 or 1,107 trees around a clearing. The rest
   are bare ground to build on. Small, cheap parcels of every kind lie within about 150 km of
   the gold field; the big ones are far away.
-- **What a deposit holds** (0.9.0) — no ground holds one ore alone. Every deposit is a disc of
-  stone, coal, copper and iron mixed, with a trace of gold, and has at least a tile of each. A
-  parcel's kind is the ore its district is known for, which leads the mix with 45% to 65% of
-  the tiles; the other three share out the rest by lot; gold is 1% to 4% of the tiles, or 12%
-  to 22% in gold country, where a tile of it also holds ten times as much. A deposit's tiles
-  hold 75% to 135% of the usual amount for its size. Each ore lies thickest on its own side of
+- **What a deposit holds** (0.9.0, three ores since 0.9.2) — no ground holds one ore alone,
+  and none holds them all. Every deposit is a disc of three ores out of stone, coal, copper,
+  iron and gold: a main ore, a second with 10% to 40% of the tiles, and a trace of a third
+  with under 10% (and at least a tile); the main ore has the rest, 50% to 90%. A parcel's
+  kind is the ore its district is known for, and that is its main ore; the second and the
+  third are drawn by lot. Gold is never the main ore. In gold country it is always the
+  second, under one of the other four; anywhere else it is the trace at most, in about one
+  deposit in three, and there a tile of it holds a tenth of what a tile holds in gold
+  country. A deposit's tiles hold 75% to 135% of the usual amount for its size. What was
+  found is kept with the parcel when its ore is put in the ground, so a later change to
+  these rules alters only ground not yet found. Each ore lies thickest on its own side of
   the deposit. A drill digs ten from one tile under it and then turns to the next (measured
   headless), so what a drill brings up over time goes by the tiles it stands on, and where it
   is set decides its mix. The ore has to be sorted before it is smelted: every inserter can be
@@ -782,6 +787,6 @@ tanks and thirst; toll cap and notice period; coal and water range per tender; p
 demurrage rate and grace; how long before a train can be towed; car sizes and weights; what a
 barrel holds; wood per tree, a tool's life, and the smithy's recipes (rails made from bought
 plate and lumber cost slightly more than rails bought, on purpose: the saving is in making your
-own); how much of a deposit its district's ore is, how much gold, and how rich or poor a deposit
-can be; how long prospecting takes and what the surveyor charges; how long an auction runs, the
+own); how much of a deposit its second ore and its trace are, how often the trace is gold, and how
+rich or poor a deposit can be; how long prospecting takes and what the surveyor charges; how long an auction runs, the
 least raise, and the last-minute extension; how fast a drill digs.

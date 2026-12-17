@@ -1,4 +1,16 @@
 ---------------------------------------------------------------------------------------------------
+Version: 0.9.2
+Date: 2026-12-16
+  Breaking changes:
+    - Deposits are mixed by new rules: see Changes. Ore already in the ground of a saved game stays as it lies, and the land office goes on showing it. Ground whose ore has not been found yet is mixed afresh by the new rules, so what a company had prospected there is still known to it but is not what it was: everyone is told when the game loads, and should look at the land office again before bidding.
+    - Any trading window or ledger left open in the save is closed, as with every update.
+  Changes:
+    - Every deposit is three ores, not five: a main ore, a second and a trace of a third. The main ore is 50% to 90% of the tiles, the second 10% to 40%, and the trace under 10%. Which two of the five a parcel has none of is different in every game.
+    - The main ore is the one the parcel's district is known for. Gold is never the main ore.
+    - In gold country gold is always the second ore, 10% to 40% of the tiles (it was 12% to 22%), under a main ore of stone, coal, copper or iron.
+    - Outside gold country gold is the trace at most, in about one deposit in three. The rest have no gold at all.
+    - The land office lists a parcel's ores with the main one first, and no longer lists ores the parcel does not hold.
+---------------------------------------------------------------------------------------------------
 Version: 0.9.1
 Date: 2026-12-13
   Locale:
