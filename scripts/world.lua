@@ -794,7 +794,43 @@ function W.lay_deposit(parcel_id)
     surf.create_entity{name = C.PARCEL_RESOURCE[t.ore], position = {p.centre.x + t.x + 0.5, p.centre.y + t.y + 0.5}, amount = t.amount}
   end
   p.laid = true
+  -- What was found is kept with the parcel: it is what the land office shows from now on,
+  -- whatever a later version of the mod makes of unprospected ground.
+  p.assay = Dep.assay(def)
   return true
+end
+
+-- A game from before deposits were three ores (0.9.2): the ground of unsold land is worked out
+-- by the new rules, but ore already found stays as it lies. Each such parcel is given its
+-- assay from what is in its ground now, so the land office goes on showing what is there.
+-- (A parcel dug bare has none, and is shown like land sold before prospecting.) Returns how
+-- many parcels have yet to have their ore found, or nil in a game that needs none of this.
+function W.regrade_parcels()
+  if storage.deposit_rules == C.DEPOSIT.rules then return nil end
+  storage.deposit_rules = C.DEPOSIT.rules
+  local unfound = 0
+  for _, def in ipairs(C.PARCELS) do
+    local p = storage.parcels[def.id]
+    if p and not p.open and Dep.mineral(def) then
+      if not p.laid then
+        unfound = unfound + 1
+      elseif not p.old_ore and not p.assay then
+        local c, h = p.centre, p.half
+        local counts = {}
+        for ore, name in pairs(C.PARCEL_RESOURCE) do
+          local o = {tiles = 0, amount = 0}
+          for _, e in pairs(game.surfaces[p.surface_index].find_entities_filtered{name = name, area = {{c.x - h, c.y - h}, {c.x + h, c.y + h}}}) do
+            o.tiles = o.tiles + 1
+            o.amount = o.amount + e.amount
+          end
+          counts[ore] = o
+        end
+        local assay = Dep.report(counts)
+        if assay.tiles > 0 then p.assay = assay else p.old_ore = true end
+      end
+    end
+  end
+  return unfound
 end
 
 -- A game begun before parcels were prospected (0.9.0) has every parcel's ore in the ground, one
@@ -819,7 +855,7 @@ function W.resurvey_parcels()
         end
         -- The new deposit may reach further than the old ore did.
         clear_over_deposit(on, c, def)
-        p.laid, p.old_ore = nil, nil
+        p.laid, p.old_ore, p.assay = nil, nil, nil
         afresh = afresh + 1
       end
     end
@@ -944,6 +980,7 @@ function W.init()
   local mgs = surf.map_gen_settings
   -- What is under each parcel goes by the map's seed: the same map, different ground, every game.
   storage.deposit_seed = deposit_seed(mgs)
+  storage.deposit_rules = C.DEPOSIT.rules
   for _, name in ipairs(REMOVED_CONTROLS) do
     if mgs.autoplace_controls and mgs.autoplace_controls[name] then mgs.autoplace_controls[name].size = 0 end
   end

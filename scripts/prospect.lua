@@ -76,9 +76,13 @@ function P.fee(parcel_id)
 end
 
 -- What the company knows the parcel to hold (Dep.assay), or nil if it has not prospected it.
--- nil too for land bought before 0.9.0, which holds the one ore it was sold for.
+-- nil too for land bought before 0.9.0, which holds the one ore it was sold for, and for land
+-- found under older rules and since dug bare.
 function P.assay(force_index, parcel_id)
-  if not P.known(force_index, parcel_id) or storage.parcels[parcel_id].old_ore then return nil end
+  local p = storage.parcels[parcel_id]
+  if not P.known(force_index, parcel_id) or p.old_ore then return nil end
+  -- Ore in the ground: what was found when it was laid. Ore not yet found: what the deposit is.
+  if p.laid then return p.assay end
   return Dep.assay(C.PARCEL_BY_ID[parcel_id])
 end
 

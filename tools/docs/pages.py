@@ -276,7 +276,7 @@ A fan-made mod: not made or endorsed by Wube Software, the makers of Factorio.</
 
 <h2>State of the beta</h2>
 <p>The rules are covered by an automated test, but most of the game has been played by very few people. Expect rough edges, above all in how the windows look, and numbers that want tuning. Reports are welcome on the <a href="{self.portal}/discussion">discussion page</a>: what broke, what was confusing, what was too cheap or too dear. The <a href="config-editor.html">tuning editor</a> shows every number that could be argued about.</p>
-<p>Not built yet: a telegraph for far-off prices, shared companies, and western-looking pumps and pipes.</p>
+<p>Not built yet: a telegraph for far-off prices, shared companies, and a western-looking inserter.</p>
 
 <h2>How it is made</h2>
 <p>Gold Rush is my design, and I want to be open about how it is built: the code, the scripts that draw every picture, the tests and these pages are written with Claude, an AI from Anthropic, working from that design. I decide what goes in, play it, and bring back what needs fixing. The <a href="changelog.html">changelog</a> lists every change in each version and says plainly when one breaks anything from an older version.</p>
@@ -326,7 +326,7 @@ A fan-made mod: not made or endorsed by Wube Software, the makers of Factorio.</
                    ("img/buildings-sheet.png", "Every building on one sheet"), ("img/rolling-sheet.png", "The engines and cars, side on"),
                    ("img/baron.png", "The baron: standing, running, swinging a pick"), ("img/wildlife.png", "Buffalo, wild horses and a hawk"),
                    ("img/scenery.png", "What grows on the range"), ("img/track.png", "The track"), ("img/fittings.png", "Poles, lamp, drill, furnace, crate"),
-                   ("img/conveyor.png", "The conveyor"),
+                   ("img/conveyor.png", "The conveyor"), ("img/water.png", "Pipes and the wind pump"),
                    ("img/night.jpg", "A town after dark"), ("img/towns/", f'{c["towns"]} town plans, one picture each'),
                    ("img/buildings/", "Each building on its own"), ("img/rolling/", "Each engine and car, side on and turning"),
                    ("data/facts.json", "Every figure in these pages, for other tools to read")]
@@ -422,7 +422,7 @@ A fan-made mod: not made or endorsed by Wube Software, the makers of Factorio.</
 
 <h2>Parcels</h2>
 <p>Sold by the land office: at its price while one company is in the game, and by auction when there are two or more. The first bid is the price or more and is announced to everyone; the bidding runs {ticks(AU["time"])}, a bid must beat the standing one by {num(AU["raise"] * 100)}%, and a bid with less than {ticks(AU["extend"])} left puts the clock back to {ticks(AU["extend"])}. Holding a deed costs {num(D["tax_rate"] * 100)}% of the parcel's price every {ticks(D["tax_period"])}; the land office takes cleared land back for {num(D["sell_back"] * 100)}% of what it was paid.</p>
-<p>"Kind" is the ore a parcel's district is known for. No ground holds one ore alone: every deposit is stone, coal, copper and iron mixed, with a trace of gold, and the mix is different in every game. The district's own ore is {num(DEP["lead"][0] * 100)}% to {num(DEP["lead"][1] * 100)}% of the tiles; gold is {num(DEP["trace"][0] * 100)}% to {num(DEP["trace"][1] * 100)}%, or {num(DEP["gold_lead"][0] * 100)}% to {num(DEP["gold_lead"][1] * 100)}% in gold country; the tiles hold {num(DEP["richness"][0] * 100)}% to {num(DEP["richness"][1] * 100)}% of the usual amount for the size. Nobody knows a parcel's mix until it is prospected: one of the company's people on the land for the time in the table below, or a town's surveyor at once for {num(PRO["fee"] * 100)}% of the parcel's price (at least {money(PRO["min_fee"])}). The ore is put in the ground when the company that holds the deed has prospected it. A drill digs {num(C["MINING"]["speed"] * 60)} ore a minute, ten from one tile and then ten from the next.</p>
+<p>"Kind" is the ore a parcel's district is known for. No ground holds one ore alone, and none holds them all: every deposit is three ores, and the mix is different in every game. The district's own ore is the main one, with what the others leave; a second ore is {num(DEP["second"][0] * 100)}% to {num(DEP["second"][1] * 100)}% of the tiles; the third is a trace, under {num(DEP["third_under"] * 100)}%. Gold is never the main ore: in gold country it is always the second, under stone, coal, copper or iron, and anywhere else it is the trace at most, in about one deposit in {num(1 / DEP["gold_third"])}. The tiles hold {num(DEP["richness"][0] * 100)}% to {num(DEP["richness"][1] * 100)}% of the usual amount for the size. Nobody knows a parcel's mix until it is prospected: one of the company's people on the land for the time in the table below, or a town's surveyor at once for {num(PRO["fee"] * 100)}% of the parcel's price (at least {money(PRO["min_fee"])}). The ore is put in the ground when the company that holds the deed has prospected it. A drill digs {num(C["MINING"]["speed"] * 60)} ore a minute, ten from one tile and then ten from the next.</p>
 <div class="tools">
 <input type="search" placeholder="Find a parcel or a town" aria-label="Find a parcel" data-filter="#parcels">
 <select aria-label="Kind of parcel" data-filter="#parcels" data-col="kind"><option value="">Every kind</option>{"".join(f'<option value="{k}">{k.capitalize()}</option>' for k in PARCEL_HEX)}</select>
@@ -591,7 +591,7 @@ A fan-made mod: not made or endorsed by Wube Software, the makers of Factorio.</
         works = []
         for w in f["works"]:
             made = "<br>".join(f'{side(recipes[r]["ingredients"])} → {side(recipes[r]["results"])} <small style="display:inline">({num(recipes[r]["seconds"])} s)</small>' for r in w["recipes"])
-            burns = f'Coal, {num(round(w["coal_per_minute"], 2))} a minute' if "coal_per_minute" in w else f'Tools: one set lasts {num(round(w["tool_minutes"], 2))} minutes'
+            burns = f'Coal, {num(round(w["coal_per_minute"], 2))} a minute, or wood, {num(round(w["coal_per_minute"] * 2, 2))}' if "coal_per_minute" in w else f'Tools: one set lasts {num(round(w["tool_minutes"], 2))} minutes'
             art = {"stone-furnace": None}.get(w["key"], w["key"][3:])
             im = f'<span class="ground"><img src="{self.img["building/" + art]}" alt="{esc(w["name"])}" style="width:90px"></span>' if art else ""
             works.append([im, esc(w["name"]), f'{w["size"][0]} × {w["size"][1]}', (money(w["price"]), w["price"]), burns, made, self.kinds(w["sold_in"])])
@@ -608,6 +608,8 @@ A fan-made mod: not made or endorsed by Wube Software, the makers of Factorio.</
 <dt>Smelting</dt><dd>{s["ore"]} gold ore make a bar in {num(s["seconds"])} seconds; a bar is worth {money(C["GOLD_PEG"])} at any bank</dd>
 <dt>So one drill earns</dt><dd>{money(round(d["gold_per_minute"] / s["ore"] * C["GOLD_PEG"], 2))} a minute, before coal</dd>
 </dl>
+<h2>Fuel</h2>
+<p>Coal is the fuel, and the only one an engine burns. Where coal is short, wood burns too, at half the heat ({esc(C["WOOD_FUEL"]["value"])} a piece), in whatever stands still: the furnace, the burner drill, the burner inserter, the sawmill and the smithy. At the usual prices ({money(C["GOODS"]["coal"])} for coal, {money(C["GOODS"]["wood"])} for wood) bought wood costs a third more for the same heat.</p>
 <h2>The conveyor</h2>
 <dl class="figures">
 <dt>Carries</dt><dd>{num(cv["per_second"])} things a second, half what the base game's belt does: {num(round(cv["per_second"] * 60 / d["gold_per_minute"]))} drills' worth of gold ore</dd>
@@ -705,6 +707,9 @@ A fan-made mod: not made or endorsed by Wube Software, the makers of Factorio.</
 <h2>The conveyor</h2>
 <p class="note">A canvas belt with leather edges and laced joints, running between two timber stringers on short posts, with a wooden drum and a sill where a run starts and stops. It is the base game's transport belt, redrawn, and it runs at half the speed. The canvas moves: a joint crosses it every half tile.</p>
 <div class="strip"><img loading="lazy" src="{self.img["conveyor"]}" alt="A conveyor with two bends, a straight run with a drum at each end, and a ring"></div>
+<h2>Water</h2>
+<p class="note">Riveted sheet-iron pipe with bolted flanges, lying on timber sleepers; a buried pipe that turns down into a timber-curbed hole and comes up again further on; and the wind pump, a timber tower on a staging over the water, from its four sides. The wheel turns, and always faces the same wind. They are the base game's pipe, underground pipe and offshore pump, redrawn: what they do is unchanged. Buried pipe is of the period: towns laid cast-iron and bored-log mains underground, and a railroad buried the pipe from its pump to its tank.</p>
+<div class="strip"><img loading="lazy" src="{self.img["water"]}" alt="A run of iron pipe with elbows, a tee and a cross, a pipe going underground, and a wind pump seen from four sides"></div>
 <h2>After dark</h2>
 <p class="note">{esc(f["towns"][0]["name"])} at night, put together from the same files the game uses: the night colour table, each building's lit windows, and the street lamps. Only the game itself shows how it really looks.</p>
 <img loading="lazy" src="{self.img["night"]}" alt="A town at night: dark blue, with lit windows and pools of lamplight in the streets" style="max-width:100%;border-radius:6px">

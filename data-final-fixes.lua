@@ -13,13 +13,30 @@ for name, recipe in pairs(data.raw.recipe) do
     recipe.hidden_in_factoriopedia = true
   end
 end
+-- The lists show what is part of the game and nothing else (prototypes/catalogue.lua).
+require("prototypes.catalogue")(allowed)
 for _, tech in pairs(data.raw.technology) do
   tech.enabled = false
   tech.hidden = true
 end
 
--- Fuel is coal. Wood is a trade good, and rocks hold only stone.
-for _, name in ipairs({"wood", "wooden-chest", "small-electric-pole"}) do
+-- Coal is the fuel, and the only one an engine burns. Wood burns too, at half the heat, in
+-- whatever stands still: the furnace, the drill, the inserter, the sawmill and the smithy. It
+-- is a fuel of its own kind, so that a firebox will not take it. Rocks hold only stone.
+local C = require("scripts.config")
+data:extend({{type = "fuel-category", name = C.WOOD_FUEL.category}})
+for _, burner in ipairs(C.WOOD_FUEL.burners) do
+  local proto = data.raw[burner[1]][burner[2]]
+  local kinds = proto.energy_source.fuel_categories or {"chemical"}
+  kinds[#kinds + 1] = C.WOOD_FUEL.category
+  proto.energy_source.fuel_categories = kinds
+end
+local wood = data.raw.item["wood"]
+wood.fuel_categories = {C.WOOD_FUEL.category}
+wood.fuel_value = C.WOOD_FUEL.value
+wood.fuel_acceleration_multiplier = nil
+wood.fuel_top_speed_multiplier = nil
+for _, name in ipairs({"wooden-chest", "small-electric-pole"}) do
   local item = data.raw.item[name]
   if item then
     item.fuel_value = nil
@@ -112,3 +129,6 @@ require("prototypes.menu")
 -- The rail signals and the train stop are redrawn last, so that every one in the game gets the
 -- western pictures (prototypes/signals.lua).
 require("prototypes.signals")
+
+-- The pipes and the pump are redrawn last for the same reason (prototypes/water.lua).
+require("prototypes.water")

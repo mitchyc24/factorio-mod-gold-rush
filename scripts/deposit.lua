@@ -36,7 +36,8 @@ local made = {}   -- parcel id -> {seed, deposit}: worked out once in a session,
 
 -- The deposit under a parcel:
 --   tiles: {x, y, ore, amount} for each tile, x and y counted from the middle of the parcel
---   ores: ore -> {tiles, amount}; tiles and amount: the whole deposit; richness
+--   ores: ore -> {tiles, amount}, for all five, though only three have any; count and amount:
+--   the whole deposit; richness
 -- ore is a key of C.PARCEL_RESOURCE. nil for a parcel with no ore under it.
 function Dep.layout(def)
   if not Dep.mineral(def) then return nil end
@@ -55,22 +56,23 @@ function Dep.layout(def)
   for _, ore in ipairs(D.ores) do per_tile[ore] = own.amount or size.amount end
   per_tile.gold = (own.gold or size.gold) * (golden and 1 or D.trace_amount)
 
-  -- How much of the deposit each ore is meant to be: the district's own ore leads, gold is a
-  -- trace (or, in gold country, rather more), and the others share out the rest by lot.
-  local share = {gold = between(golden and D.gold_lead or D.trace)}
-  if not golden then share[def.kind] = between(D.lead) end
-  local rest, lots, sum = 1, {}, 0
+  -- Three ores to a deposit and no more. The district's own ore is the main one; in gold
+  -- country gold is always the second, under one of the others drawn by lot. Anywhere else
+  -- gold is never more than the third, the trace, and that only now and then.
+  local pool = {}
   for _, ore in ipairs(D.ores) do
-    if share[ore] then
-      rest = rest - share[ore]
-    else
-      lots[ore] = 0.5 + draw()
-      sum = sum + lots[ore]
-    end
+    if ore ~= "gold" and ore ~= def.kind then pool[#pool + 1] = ore end
   end
-  for _, ore in ipairs(D.ores) do
-    if lots[ore] then share[ore] = rest * lots[ore] / sum end
+  local function lot() return table.remove(pool, 1 + math.floor(draw() * #pool)) end
+  local main, second, third
+  if golden then
+    main, second = lot(), "gold"
+    third = lot()
+  else
+    main, second = def.kind, lot()
+    if draw() < D.gold_third then third = "gold" else third = lot() end
   end
+  local second_share, third_share = between(D.second), between(D.third)
 
   -- Each ore lies thickest towards its own side of the deposit.
   local side = {}
@@ -97,32 +99,16 @@ function Dep.layout(def)
     even[ore] = total / #spots
   end
 
-  -- How many tiles each ore gets: its share of them, to the nearest tile, and never none.
-  local quota, given, over = {}, 0, {}
-  for _, ore in ipairs(D.ores) do
-    local exact = share[ore] * #spots
-    quota[ore] = math.max(1, math.floor(exact))
-    given = given + quota[ore]
-    over[#over + 1] = {ore = ore, part = exact - math.floor(exact)}
-  end
-  table.sort(over, function(a, b)
-    if a.part ~= b.part then return a.part > b.part end
-    return a.ore < b.ore
-  end)
-  local turn = 0
-  while given < #spots do   -- the tiles left over go to the ores that were rounded down the most
-    turn = turn % #over + 1
-    quota[over[turn].ore] = quota[over[turn].ore] + 1
-    given = given + 1
-  end
-  while given > #spots do   -- (a deposit too small for its shares: the biggest gives way)
-    local most = D.ores[1]
-    for _, ore in ipairs(D.ores) do
-      if quota[ore] > quota[most] then most = ore end
-    end
-    quota[most] = quota[most] - 1
-    given = given - 1
-  end
+  -- How many tiles each ore gets. The second and the third get their shares to the nearest
+  -- tile, kept inside the rules however small the deposit: the second no less than its least
+  -- share and no more than its most, the third at least a tile and under D.third_under of the
+  -- whole. The main ore has the rest.
+  local n = #spots
+  local quota = {}
+  for _, ore in ipairs(D.ores) do quota[ore] = 0 end
+  quota[second] = math.max(math.ceil(D.second[1] * n - 1e-9), math.min(math.floor(D.second[2] * n + 1e-9), math.floor(second_share * n + 0.5)))
+  quota[third] = math.max(1, math.min(math.ceil(D.third_under * n - 1e-9) - 1, math.floor(third_share * n + 0.5)))
+  quota[main] = n - quota[second] - quota[third]
 
   -- The tiles are dealt out in no order. Each goes to one of the ores that still has tiles
   -- to come, likeliest to the one that leans its way and has the most still to come.
@@ -166,16 +152,32 @@ function Dep.layout(def)
   return deposit
 end
 
--- What a prospector reports: for each ore, in the order of C.DEPOSIT.ores, how many tiles
+-- What a prospector reports: for each ore of the deposit, the main one first, how many tiles
 -- hold it, what share of the deposit's tiles that is, and how much ore they hold between them.
+-- counts: ore -> {tiles, amount}; an ore with no tiles is left out.
+function Dep.report(counts)
+  local out = {tiles = 0, amount = 0, ores = {}}
+  for _, ore in ipairs(C.DEPOSIT.ores) do
+    local o = counts[ore]
+    if o and o.tiles > 0 then
+      out.ores[#out.ores + 1] = {ore = ore, name = C.PARCEL_RESOURCE[ore], tiles = o.tiles, amount = o.amount}
+      out.tiles = out.tiles + o.tiles
+      out.amount = out.amount + o.amount
+    end
+  end
+  for _, o in ipairs(out.ores) do o.share = o.tiles / out.tiles end
+  table.sort(out.ores, function(x, y)
+    if x.tiles ~= y.tiles then return x.tiles > y.tiles end
+    return x.ore < y.ore
+  end)
+  return out
+end
+
 function Dep.assay(def)
   local deposit = Dep.layout(def)
   if not deposit then return nil end
-  local out = {tiles = deposit.count, amount = deposit.amount, richness = deposit.richness, ores = {}}
-  for _, ore in ipairs(C.DEPOSIT.ores) do
-    local o = deposit.ores[ore]
-    out.ores[#out.ores + 1] = {ore = ore, name = C.PARCEL_RESOURCE[ore], tiles = o.tiles, share = o.tiles / deposit.count, amount = o.amount}
-  end
+  local out = Dep.report(deposit.ores)
+  out.richness = deposit.richness
   return out
 end
 

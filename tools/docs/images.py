@@ -285,6 +285,31 @@ def conveyor_picture():
     return out.convert("RGB")
 
 
+def water_picture():
+    """A run of pipe with a tee, a cross and two elbows, a length that goes underground and comes
+    up again, and the wind pump from its four sides (art/make_pipes.py)."""
+    folder = os.path.join(ROOT, "graphics", "entity", "pipes")
+    name = {"NS": "straight-vertical", "EW": "straight-horizontal", "NE": "corner-up-right", "NW": "corner-up-left",
+            "ES": "corner-down-right", "SW": "corner-down-left", "NEW": "t-up", "ESW": "t-down", "NES": "t-right", "NSW": "t-left",
+            "NESW": "cross", "N": "ending-up", "S": "ending-down", "E": "ending-right", "W": "ending-left"}
+    plan = ["E EW EW SW . . . .", ". . . NS . . . .", "SE EW ESW NESW EW >W . <E", "NS . NS NS . . . .", "NE EW NEW NSW . . . ."]
+    size = 64
+    run = Image.new("RGBA", (9 * size, (len(plan) + 1) * size), GROUND + (255,))
+    for y, row in enumerate(plan):
+        for x, ways in enumerate(row.split()):
+            if ways == ".":
+                continue
+            if ways[0] in "<>":                       # underground: it joins on the side named
+                file = "pipe-to-ground-" + {"W": "left", "E": "right"}[ways[1]]
+            else:
+                file = "pipe-" + name["".join(c for c in "NESW" if c in ways)]
+            run.alpha_composite(Image.open(os.path.join(folder, file + ".png")).convert("RGBA"), (x * size, y * size))
+    sheet = Image.open(os.path.join(folder, "wind-pump.png")).convert("RGBA")
+    w, h = sheet.width // 8, sheet.height // 4
+    mills = [trim(sheet.crop((2 * w, d * h, 3 * w, (d + 1) * h))) for d in range(4)]
+    return on_ground([run] + mills, gap=28)
+
+
 def track_picture():
     """A few pieces of track put together the way the game does: bed, ties, plates, rails."""
     folder = os.path.join(ROOT, "graphics", "entity", "rails")
@@ -445,6 +470,7 @@ def export(facts, out):
     made["wildlife"] = save(on_ground(herd, gap=18), out, "img/wildlife.png")
     made["track"] = save(track_picture(), out, "img/track.png")
     made["conveyor"] = save(conveyor_picture(), out, "img/conveyor.png")
+    made["water"] = save(water_picture(), out, "img/water.png")
 
     base, x0, y0 = base_map()
     made["map"] = save(base, out, "img/map.png", optimize=True)

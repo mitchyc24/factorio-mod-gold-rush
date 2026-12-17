@@ -18,8 +18,9 @@ parcels and their ore or timber, no stray ore, lakes or biters), companies and c
 (including that buying and selling straight back never pays), the bank, loans and interest,
 debts (set-off between two companies, a ring of debts), land rules, parcel sales (at the price
 shown), land tax, resale (the owner standing on the land), land kept and taxed though bare,
-deposits (all five ores in every one, the district's ore leading, no two alike, nothing in the
-ground of unsold land), prospecting (time on the land in more than one visit, the surveyor's fee
+deposits (three ores in every one: the district's ore the main one, a second and a trace, each
+within its share; gold second in gold country and no more than the trace elsewhere; no two
+alike, nothing in the ground of unsold land; ore found under older rules kept as it lies), prospecting (time on the land in more than one visit, the surveyor's fee
 and where it goes, what one company knows kept from the others, the ore found when the holder
 has prospected and at once for a buyer who had, a game from before prospecting put right, a
 drill on mixed ground digging more than one ore, slowly), auctions (no bid after the time is up, a beaten bidder's money paying what they owe, sold outright with one

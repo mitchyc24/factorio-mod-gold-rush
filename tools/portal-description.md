@@ -13,9 +13,9 @@ Made for multiplayer: every player runs their own railroad company on the same m
 - **North America, one tile to the kilometre.** Real coastlines, lakes and rivers; 28 real towns; 71 ore parcels and 14 stands of timber where history put them. San Francisco to New York is about 3,900 tiles of track.
 - **Towns with moving prices.** Each town makes some goods and uses others. Prices follow stock, treasuries are finite, and a town that is kept supplied grows and pays a purse to the companies that fed it.
 - **Gold-backed money.** Every bank trades gold bars at $50. Banks lend against your land and railroad.
-- **Steam.** Engines burn coal and drink water. Four classes of engine, a tender, water towers along the line, and water barrels for the engine that runs dry anyway. Three cars: boxcar, ore car, express car.
+- **Steam.** Engines burn coal and drink water. Four classes of engine, a tender, water towers along the line, and water barrels for the engine that runs dry anyway. Three cars: boxcar, ore car, express car. Wind pumps and iron pipe bring the water to the line.
 - **Land.** Parcels sold by deed, and by auction when there is a rival to bid against; land tax; bare ground for a yard or a home base; and open range where anyone may lay track.
-- **Prospecting.** No ground holds one ore alone, and no two deposits are mixed alike. Nobody knows what a parcel holds until their company has prospected it, on the land or for a surveyor's fee.
+- **Prospecting.** Every deposit is three ores, a main one, a second and a trace, and no two are mixed alike. Gold is the second ore in gold country and a trace at most anywhere else. Nobody knows what a parcel holds until their company has prospected it, on the land or for a surveyor's fee.
 - **A little industry.** Logging camps, sawmills and smithies on land you own turn timber and iron into lumber, tools, rails and conveyor belts, and the conveyors carry ore about your own land.
 - **Companies.** Anyone's train may run on anyone's track for a toll. Every town has a ready-made station. Freight depots are player stores with their own price lists. A ledger ranks every company by net worth.
 - **Fair play.** You compete with money, not sabotage: demurrage and towing for trains left in the way, deeds sold only at the price shown, no signals on someone else's line.
@@ -34,7 +34,7 @@ Every building, engine, car and icon is drawn for the mod.
 
 The rules are covered by an automated test of more than 350 checks, but most of the game has been played by very few people. Expect rough edges, above all in how the windows look, and numbers that want tuning. Reports are welcome on the discussion page: what broke, what was confusing, what was too cheap or too dear.
 
-Not built yet: a telegraph for far-off prices, shared companies, and western-looking pumps and pipes.
+Not built yet: a telegraph for far-off prices, shared companies, and a western-looking inserter.
 
 ## How it is made
 

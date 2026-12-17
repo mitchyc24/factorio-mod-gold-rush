@@ -53,12 +53,17 @@ Gold veins are thin on purpose: the mine is seed capital, and trading is where w
   Penobscot, Piney Woods …), planted with 220, 540 or 1,107 trees around a clearing. The rest
   are bare ground to build on. Small, cheap parcels of every kind lie within about 150 km of
   the gold field; the big ones are far away.
-- **What a deposit holds** (0.9.0) — no ground holds one ore alone. Every deposit is a disc of
-  stone, coal, copper and iron mixed, with a trace of gold, and has at least a tile of each. A
-  parcel's kind is the ore its district is known for, which leads the mix with 45% to 65% of
-  the tiles; the other three share out the rest by lot; gold is 1% to 4% of the tiles, or 12%
-  to 22% in gold country, where a tile of it also holds ten times as much. A deposit's tiles
-  hold 75% to 135% of the usual amount for its size. Each ore lies thickest on its own side of
+- **What a deposit holds** (0.9.0, three ores since 0.9.2) — no ground holds one ore alone,
+  and none holds them all. Every deposit is a disc of three ores out of stone, coal, copper,
+  iron and gold: a main ore, a second with 10% to 40% of the tiles, and a trace of a third
+  with under 10% (and at least a tile); the main ore has the rest, 50% to 90%. A parcel's
+  kind is the ore its district is known for, and that is its main ore; the second and the
+  third are drawn by lot. Gold is never the main ore. In gold country it is always the
+  second, under one of the other four; anywhere else it is the trace at most, in about one
+  deposit in three, and there a tile of it holds a tenth of what a tile holds in gold
+  country. A deposit's tiles hold 75% to 135% of the usual amount for its size. What was
+  found is kept with the parcel when its ore is put in the ground, so a later change to
+  these rules alters only ground not yet found. Each ore lies thickest on its own side of
   the deposit. A drill digs ten from one tile under it and then turns to the next (measured
   headless), so what a drill brings up over time goes by the tiles it stands on, and where it
   is set decides its mix. The ore has to be sorted before it is smelted: every inserter can be
@@ -186,7 +191,10 @@ parcel is mixed differently, and is richer or poorer, from one game to the next.
   the loan, with no ceiling, and the bank lends nothing more until a period's interest has been paid
   in full again. Repayment is at will.
 - **Sinks** — coal, rails, rolling stock, dynamite, land, land tax, loan interest, station dues.
-- **Fuel is coal.** Wood no longer burns and rocks yield only stone. Sacramento sells a little coal
+- **Fuel is coal, and wood where coal is short** (0.9.2). Wood burns at half the heat of coal
+  (2MJ) in whatever stands still: the furnace, the drill, the inserter, the sawmill and the
+  smithy. It is a fuel category of its own (`C.WOOD_FUEL`), so an engine's firebox will not
+  take it: trains run on coal alone. Rocks yield only stone. Sacramento sells a little coal
   (8 a minute), enough to start; a small coal parcel costs $250.
 
 ## 6. Towns and prices
@@ -367,10 +375,10 @@ sidings and stockpiles. There is still no research and nothing is made by hand.
 
 | Works | Price | Burns | Makes |
 |---|---|---|---|
-| Stone furnace | $40 | Coal | Gold ore → bar; iron ore → plate; copper ore → plate |
+| Stone furnace | $40 | Coal or wood | Gold ore → bar; iron ore → plate; copper ore → plate |
 | Logging camp (2×2) | $200 | Tools: one lasts 5 minutes | 20 wood every 30 seconds, felling one tree on its own parcel or claim each time |
-| Sawmill (3×3) | $250 | Coal | 2 wood → 1 lumber, 3 seconds (one sawmill keeps up with one camp) |
-| Smithy (3×3) | $400 | Coal | 2 iron plate + 1 lumber → 1 tools (20 s); or 1 iron plate + 1 lumber → 4 rails (6 s); or 1 iron plate + 1 lumber → 4 conveyor belts (6 s) |
+| Sawmill (3×3) | $250 | Coal or wood | 2 wood → 1 lumber, 3 seconds (one sawmill keeps up with one camp) |
+| Smithy (3×3) | $400 | Coal or wood | 2 iron plate + 1 lumber → 1 tools (20 s); or 1 iron plate + 1 lumber → 4 rails (6 s); or 1 iron plate + 1 lumber → 4 conveyor belts (6 s) |
 
 - A logging camp stops, and says so, when no tree is left standing on the land it is on. A
   timber parcel is therefore worth 20 wood a tree: 4,400, 10,800 or 22,140 wood. A stand never
@@ -678,7 +686,14 @@ Per-force data and deterministic scripting are in place from step 1.
   as one sheet of the game's own belt layout (four ways, eight bends, a start and an end for
   each way, 16 pictures each), drawn in the belt's own measure and bent to each piece so that
   the joints of one tile run on into the next.
-  The pump, pipes, the burner inserter, signals on elevated rails, elevated rails themselves and
+  The pipe is riveted sheet iron with bolted flanges on timber sleepers, with no glass window;
+  where it goes underground it turns down into a timber-curbed hole; and the pump is a wind
+  pump, a timber tower on a staging over the water whose wheel always faces the same wind
+  (0.9.2, `art/make_pipes.py`, `prototypes/water.lua`). The pipe pictures keep the base game's
+  names and sizes, so every prototype that draws a pipe or a pipe cap is redrawn by a change of
+  file name. Buried pipe is of the period (cast-iron and bored-log mains); a buried conveyor is
+  not, and there is none.
+  The burner inserter, signals on elevated rails, elevated rails themselves and
   the character's reflection in water are still the base game's.
 - **Scenery and wildlife** — section 11. `scripts/scenery.lua` dresses each chunk as it is
   shaped (and, for a game begun with an older version, the chunks it already has, six a second,
@@ -753,8 +768,16 @@ Per-force data and deterministic scripting are in place from step 1.
   percentile or the ticks over a sixtieth of a second go past their budgets; the time the
   game's own map generator takes is left out of the last (see `tests/perf/README.md`).
 
+The game's lists (0.9.2, `prototypes/catalogue.lua`): every item that is part of the game (what
+the towns trade, gold, stone, and what the open recipes use and make) carries the game's
+"always-show" flag, because the game leaves an item out of its selection lists when the only
+recipes that make it are locked, which with Space Age hid coal from an inserter's filter.
+Everything else is hidden from the lists and from Factoriopedia: items, the entities they
+place, fluids but water and steam, and the locked recipes. Blueprint and planner tools, the
+country's own trees, rocks and cliffs, and tiles are left as they are.
+
 Not built yet: circuit-driven store prices, the telegraph as a rule (section 11), a still
-(whiskey is only traded), shared companies, townsfolk, and western pumps and pipes.
+(whiskey is only traded), shared companies, townsfolk, and western inserters.
 
 Known limits: a company can lay track
 right up against another's rail end and so stop it being extended that way; nothing prevents it.
@@ -782,6 +805,6 @@ tanks and thirst; toll cap and notice period; coal and water range per tender; p
 demurrage rate and grace; how long before a train can be towed; car sizes and weights; what a
 barrel holds; wood per tree, a tool's life, and the smithy's recipes (rails made from bought
 plate and lumber cost slightly more than rails bought, on purpose: the saving is in making your
-own); how much of a deposit its district's ore is, how much gold, and how rich or poor a deposit
-can be; how long prospecting takes and what the surveyor charges; how long an auction runs, the
+own); how much of a deposit its second ore and its trace are, how often the trace is gold, and how
+rich or poor a deposit can be; how long prospecting takes and what the surveyor charges; how long an auction runs, the
 least raise, and the last-minute extension; how fast a drill digs.

@@ -458,3 +458,38 @@ Implemented since your first test (for reference):
     - The buggy had no name or description text. Added.
     - The tests had not been brought up to the 0.9.0 start. They are now: companies in the
       tests are still given claims, as the 0.9.0 code allows for.
+
+
+    VERSION 0.9.2, IN PROGRESS — three-ore deposits, lists, wood fuel, water art (Dec 16)
+    On branch feat/three-ore-deposits. Not uploaded to the portal.
+
+    What is new
+    - Every deposit is three ores: a main one (50% to 90% of the tiles, the district's own),
+      a second (10% to 40%) and a trace (under 10%). Gold is never the main ore: always the
+      second in gold country, the trace at most anywhere else (about one deposit in three).
+    - A parcel keeps the assay it was laid with. In a save from 0.9.0 or 0.9.1, ore already
+      found stays as it lies; ground not yet found is mixed afresh, and everyone is told.
+    - Every item of the game is in the lists always (an inserter's filter, a wagon's slot
+      filter, a wait condition). With Space Age on, coal was missing: the game leaves out an
+      item whose only recipe is locked. What is no part of the game is hidden from the lists
+      and from Factoriopedia.
+    - Wood burns at half the heat of coal in the furnace, the drill, the inserter, the sawmill
+      and the smithy. Not in an engine.
+    - The pipe, the buried pipe, the pipe caps and the pump are redrawn: sheet-iron pipe on
+      sleepers, a timber-curbed hole, and a wind pump. The pump's sound is taken away.
+
+    MY CALLS, all easy to change
+    - Wood works in drills and inserters as well as furnaces (C.WOOD_FUEL.burners).
+    - Outside gold country gold is the trace one time in three (C.DEPOSIT.gold_third).
+    - Buried pipe is kept: it is of the period. There is no buried conveyor.
+    - Blueprint and planner tools, planets and quality are not hidden.
+
+    Please check, since I can't see a window
+    - An inserter's filter list: coal, wood, the ores, plates, and nothing from the factory.
+    - Factoriopedia and the crafting list: nothing that is not part of the game.
+    - The land office's "In the ground" column with three ores, main first.
+    - Pipes: how lengths join, the elbows, tees and cross, and where a pipe meets the pump and
+      the water tower (the caps are slimmer than the base game's).
+    - The wind pump from all four sides: where it sits on the shore, whether the wheel turns
+      at a sensible pace, and whether its shadow looks right over water.
+    - Wood in a furnace, a drill and an inserter; an engine's firebox should refuse it.

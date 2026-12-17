@@ -139,19 +139,23 @@ C.PARCEL_SIZES = {
 }
 C.PARCEL_RESOURCE = {gold = "gr-gold-ore", coal = "coal", iron = "iron-ore", copper = "copper-ore", stone = "stone"}
 
--- What is in the ground (scripts/deposit.lua). No parcel holds one ore alone: every deposit is
--- stone, coal, copper and iron together with a trace of gold, and no two are mixed alike. A
--- parcel's kind is the ore its district is known for, which leads the mix; in gold country the
--- gold is more than a trace, and still a small part of what is there. Every deposit has some of
--- all five. Each ore keeps mostly to its own side of the deposit, so where a drill is set
--- decides what it digs.
+-- What is in the ground (scripts/deposit.lua). No parcel holds one ore alone, and none holds
+-- them all: every deposit is three ores, a main one, a second and a trace of a third, and no
+-- two are mixed alike. A parcel's kind is the ore its district is known for, and that is its
+-- main ore. Gold is never the main ore. In gold country it is always the second, under stone,
+-- coal, copper or iron; anywhere else it is at most the trace, and in most deposits there is
+-- none. Each ore keeps mostly to its own side of the deposit, so where a drill is set decides
+-- what it digs.
 -- The mix is settled when the map is made, differently in every game, and nobody knows it
 -- until the parcel is prospected (C.PROSPECT).
 C.DEPOSIT = {
+  rules = 2,                -- raised when the mix is worked out differently: W.regrade_parcels
   ores = {"stone", "coal", "copper", "iron", "gold"},
-  lead = {0.45, 0.65},      -- the share of the tiles that hold the district's own ore: least and most
-  gold_lead = {0.12, 0.22}, -- the same for gold, in gold country
-  trace = {0.01, 0.04},     -- the share that holds gold anywhere else
+  second = {0.10, 0.40},    -- the share of the tiles that hold the second ore: least and most
+  third = {0.01, 0.09},     -- the same for the third, the trace
+  third_under = 0.10,       -- and the third is always under this share, however few the tiles
+  gold_third = 1 / 3,       -- outside gold country, how often the trace is gold
+                            -- (the main ore has what is left: 51% to 89%)
   trace_amount = 0.1,       -- a tile of trace gold holds this share of what a tile holds in gold country
   richness = {0.75, 1.35},  -- what a deposit's tiles hold, as a multiple of the usual amount for its size
   spread = 0.2,             -- a tile holds this much more or less than its neighbours
@@ -387,6 +391,15 @@ C.START_ITEMS = {
 C.MINING = {
   speed = 0.1,              -- a drill digs this many a second: 6 ore a minute, and 0.75 of gold
   power = "60kW",           -- and burns this much, cut in step with its speed: a coal every 67 seconds
+}
+
+-- Wood burns where coal is short: in everything that stands still, and never in an engine.
+-- (Coal is 4MJ a lump.)
+C.WOOD_FUEL = {
+  category = "gr-wood",
+  value = "2MJ",            -- half the heat of coal
+  burners = {{"furnace", "stone-furnace"}, {"mining-drill", "burner-mining-drill"}, {"inserter", "burner-inserter"},
+    {"assembling-machine", "gr-sawmill"}, {"assembling-machine", "gr-smithy"}},
 }
 
 -- Base prices in dollars.

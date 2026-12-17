@@ -1,3 +1,4 @@
+local GC = require("__GoldRush__.scripts.config")   -- the mod's own figures, for the checks to go by
 -- Headless checks for GoldRush. Lines are logged with a "GRT" prefix; a line starting FAIL is a failed check.
 local GR = "GoldRush"
 local function L(...) log("GRT " .. table.concat({...}, " ")) end
@@ -165,7 +166,7 @@ local function world_checks()
   end
   check("no stray lakes on dry land", natural == 0, tostring(natural))
   local kinds, minerals = {}, 0
-  local unlike, poor = {}, {}
+  local unlike, poor, held, gold_traces = {}, {}, {}, 0
   for _, p in ipairs(call("get_parcels")) do
     local area = {{p.centre.x - p.half, p.centre.y - p.half}, {p.centre.x + p.half, p.centre.y + p.half}}
     local d = math.sqrt(p.centre.x ^ 2 + p.centre.y ^ 2)
@@ -180,22 +181,28 @@ local function world_checks()
       ok, detail = ok and ore == 0, tostring(ore) .. " tiles of ore on bare ground"
     else
       -- mineral land: nothing in the ground until its holder prospects it, and a deposit of
-      -- all five ores settled under it, led by the ore the district is known for
+      -- three ores settled under it: the district's own the main one, 50% to 90% of it, a
+      -- second of 10% to 40% and a trace under 10%. Gold is never the main ore: it is the
+      -- second in gold country, and nowhere else more than the trace.
       minerals = minerals + 1
       local dep = call("get_deposit", p.id)
-      local lead, most, each, tiles = 0, 0, true, 0
-      for _, o in ipairs(dep.ores) do
-        if o.tiles < 1 or o.amount < 1 then each = false end
-        if o.ore == p.kind then lead = o.tiles end
-        if o.ore ~= "gold" then most = math.max(most, o.tiles) end
-        tiles = tiles + o.tiles
-        if o.ore == "gold" and o.share > 0.4 then each = false end
+      local o1, o2, o3 = dep.ores[1], dep.ores[2], dep.ores[3]
+      local three = #dep.ores == 3 and o1.tiles + o2.tiles + o3.tiles == dep.tiles and o3.tiles >= 1
+      local sized = three and o1.share >= 0.5 and o1.share <= 0.9 and o2.share >= 0.1 and o2.share <= 0.4 and o3.share < 0.1
+      local led
+      if not three then
+        led = false
+      elseif p.kind == "gold" then
+        led = o1.ore ~= "gold" and o2.ore == "gold" and o3.ore ~= "gold"
+      else
+        led = o1.ore == p.kind and o2.ore ~= "gold"
+        if o3.ore == "gold" then gold_traces = gold_traces + 1 end
       end
-      local led = (p.kind == "gold") or lead == most
-      ok = ok and ore == 0 and p.laid == false and #dep.ores == 5 and each and led and tiles == dep.tiles
+      for _, o in ipairs(dep.ores) do held[o.ore] = (held[o.ore] or 0) + 1 end
+      ok = ok and ore == 0 and p.laid == false and three and sized and led
       detail = tostring(ore) .. " tiles of ore in the ground, a deposit of " .. tostring(dep.tiles)
       local line = {}
-      for _, o in ipairs(dep.ores) do line[#line + 1] = o.tiles end
+      for _, o in ipairs(dep.ores) do line[#line + 1] = o.ore .. o.tiles end
       unlike[table.concat(line, ":")] = true
       if dep.richness < 0.75 or dep.richness > 1.35 then poor[#poor + 1] = p.id end
     end
@@ -203,6 +210,9 @@ local function world_checks()
   end
   check("100 parcels: timber planted, bare ground bare, and mineral land with nothing in the ground yet", #call("get_parcels") == 100 and minerals == 71,
     tostring(#call("get_parcels")) .. " parcels, " .. tostring(minerals) .. " of mineral land")
+  check("gold is the trace of some ground outside gold country, and of most it is no part", gold_traces >= 5 and gold_traces <= 35, tostring(gold_traces) .. " deposits")
+  check("every ore is wanting from many a deposit", (held.stone or 0) <= 60 and (held.coal or 0) <= 60 and (held.copper or 0) <= 60 and (held.iron or 0) <= 60 and (held.gold or 0) <= 60,
+    serpent.line(held))
   check("no two deposits are mixed alike, and each is as rich as the rules allow", table_size(unlike) >= minerals - 3 and #poor == 0,
     tostring(table_size(unlike)) .. " mixes, out of range: " .. table.concat(poor, " "))
   check("coal, iron, copper, stone, gold and timber all lie within 150 km of the gold field",
@@ -382,6 +392,39 @@ local function land_checks()
   local belt = prototypes.entity["transport-belt"]
   check("the conveyor carries 7.5 things a second, half the base game's belt, and there is nothing to upgrade it to",
     near(belt.belt_speed * 480, 7.5) and belt.next_upgrade == nil and prototypes.item["transport-belt"].place_result.name == "transport-belt", f(belt.belt_speed * 480))
+  -- the game's lists: every item of the game can be chosen as a filter, and what is no part
+  -- of the game is in no list
+  local unseen, wanted = {}, {"stone"}
+  for _, name in ipairs(GC.STORE_ITEMS) do wanted[#wanted + 1] = name end
+  for _, name in ipairs(wanted) do
+    local item = prototypes.item[name]
+    if not (item and item.has_flag("always-show") and not item.hidden) then unseen[#unseen + 1] = name end
+  end
+  check("every item of the game is shown in the lists always, coal among them: an inserter can be told to take it", #unseen == 0, table.concat(unseen, " "))
+  local shown = {}
+  for _, name in ipairs({"electronic-circuit", "assembling-machine-1", "automation-science-pack", "submachine-gun", "solar-panel", "uranium-ore", "crude-oil"}) do
+    if prototypes.item[name] and not prototypes.item[name].hidden then shown[#shown + 1] = name end
+  end
+  for _, name in ipairs({"assembling-machine-1", "lab", "solar-panel", "gun-turret", "uranium-ore", "crude-oil", "small-biter", "electric-mining-drill"}) do
+    if prototypes.entity[name] and not prototypes.entity[name].hidden then shown[#shown + 1] = "entity " .. name end
+  end
+  for _, name in ipairs({"crude-oil", "sulfuric-acid"}) do
+    if not prototypes.fluid[name].hidden then shown[#shown + 1] = "fluid " .. name end
+  end
+  for _, name in ipairs({"iron-gear-wheel", "electronic-circuit"}) do
+    if not prototypes.recipe[name].hidden then shown[#shown + 1] = "recipe " .. name end
+  end
+  check("what is no part of the game is hidden from the lists: items, entities, fluids and recipes", #shown == 0, table.concat(shown, ", "))
+  local lost = {}
+  for _, name in ipairs({"burner-mining-drill", "stone-furnace", "burner-inserter", "transport-belt", "locomotive", "cargo-wagon", "straight-rail", "rail-signal",
+    "train-stop", "offshore-pump", "pipe", "wooden-chest", "coal", "iron-ore", "gr-gold-ore", "gr-depot", "gr-buggy", "character"}) do
+    if not prototypes.entity[name] or prototypes.entity[name].hidden then lost[#lost + 1] = name end
+  end
+  if prototypes.fluid.water.hidden then lost[#lost + 1] = "water" end
+  for _, name in ipairs({"iron-plate", "gr-gold-bar", "gr-rail", "stone-brick"}) do
+    if prototypes.recipe[name].hidden then lost[#lost + 1] = "recipe " .. name end
+  end
+  check("and what is part of it is not: the things a company builds, the ores, water and its own recipes", #lost == 0, table.concat(lost, ", "))
   local function conveyor(fi, pos) return call("can_build", fi, pos, "transport-belt", "transport-belt") end
   check("a conveyor is allowed on your own claim and your own parcel", conveyor(a, {x = 5, y = 5}) == true and conveyor(a, parcel.centre) == true)
   check("and not on the open range, in town, or on anyone else's land", conveyor(a, RANGE) == false and conveyor(a, {x = t.position.x + 3, y = t.position.y + 3}) == false
@@ -505,7 +548,7 @@ local function prospect_checks()
     sum = sum + o.share
     if o.ore == "coal" then top = o.share end
   end
-  check("coal country is led by coal, between 45% and 65% of it", near(sum, 1, 0.0001) and top >= 0.44 and top <= 0.66, f(top))
+  check("coal country is led by coal, between 50% and 90% of it, with two ores more", near(sum, 1, 0.0001) and top >= 0.5 and top <= 0.9 and #assay.ores == 3 and assay.ores[1].ore == "coal", f(top))
   check("ore in the ground is there for all to see", call("prospected", b, "ione") == true and call("get_assay", b, "ione") ~= nil)
   check("there is nothing more to prospect there", call("prospect_stand", a, "ione", 60) == nil and call("prospect_buy", a, "ione", "sacramento") == false)
 
@@ -535,6 +578,17 @@ local function prospect_checks()
     and call("get_deposit", "truckee") == nil)
   check("land sold back keeps the ore that was found", call("sell_parcel", b, "black-diamond") == true and call("prospected", storage.c, "black-diamond") == true
     and ore_on(diamond) == 81)
+  -- a game from 0.9.0 or 0.9.1, whose deposits were worked out by other rules: ore already in
+  -- the ground stays, and the land office shows what is there
+  local kept = call("get_assay", a, "ione")
+  local unfound = call("regrade_parcels")
+  local counted = call("get_assay", a, "ione")
+  local same = counted ~= nil and counted.tiles == kept.tiles and counted.amount == kept.amount and #counted.ores == #kept.ores
+  for i, o in ipairs(kept.ores) do
+    same = same and counted.ores[i] ~= nil and counted.ores[i].ore == o.ore and counted.ores[i].tiles == o.tiles and counted.ores[i].amount == o.amount
+  end
+  check("in a game from before deposits were three ores, ore already found stays and is shown as it lies", unfound == 69 and same and ore_on(ione) == 81,
+    tostring(unfound) .. " parcels unfound")
   -- a game begun before land was prospected: every parcel has its old ore in the ground
   local old = parcel("sierra-iron")
   for x = -2, 2 do surf.create_entity{name = "iron-ore", position = {old.centre.x + x + 0.5, old.centre.y + 0.5}, amount = 300} end
@@ -887,6 +941,19 @@ local function industry_setup()
     and forge.get_recipe().name == "gr-tools",
     fed .. " tools taken, sawmill makes " .. tostring(fixed))
   local camp_fuel, engine_fuel = prototypes.entity["gr-logging-camp"].burner_prototype.fuel_categories, prototypes.entity["locomotive"].burner_prototype.fuel_categories
+  -- wood burns in whatever stands still, at half the heat of coal, and never in an engine
+  local burns = {}
+  for _, name in ipairs({"stone-furnace", "burner-mining-drill", "burner-inserter", "gr-sawmill", "gr-smithy"}) do
+    local kinds = prototypes.entity[name].burner_prototype.fuel_categories
+    if not (kinds["gr-wood"] and kinds["chemical"]) then burns[#burns + 1] = name end
+  end
+  local spot = surf.find_non_colliding_position("stone-furnace", c, 40, 1)
+  local hearth = spot and surf.create_entity{name = "stone-furnace", position = spot, force = fa}
+  local stoked = hearth and hearth.get_fuel_inventory().insert{name = "wood", count = 5} or -1
+  if hearth then hearth.destroy() end
+  check("wood burns in a furnace, a drill, an inserter, a sawmill and a smithy, at half the heat of coal", #burns == 0 and stoked == 5
+    and near(prototypes.item["wood"].fuel_value, 2e6) and near(prototypes.item["coal"].fuel_value, 4e6), table.concat(burns, " ") .. " stoked " .. tostring(stoked))
+  check("and not in an engine's firebox, nor in a logging camp", not engine_fuel["gr-wood"] and engine_fuel["chemical"] == true and not camp_fuel["gr-wood"])
   check("tools are no use in a firebox, nor coal in a camp", camp_fuel["gr-tools"] == true and not camp_fuel["chemical"] and not engine_fuel["gr-tools"])
   -- Bob's parcel has been felled bare
   for _, tree in pairs(surf.find_entities_filtered{area = parcel_area(cal), type = "tree"}) do tree.destroy() end
