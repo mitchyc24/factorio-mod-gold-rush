@@ -1,3 +1,4 @@
+local GC = require("__GoldRush__.scripts.config")   -- the mod's own figures, for the checks to go by
 -- Headless checks for GoldRush. Lines are logged with a "GRT" prefix; a line starting FAIL is a failed check.
 local GR = "GoldRush"
 local function L(...) log("GRT " .. table.concat({...}, " ")) end
@@ -391,6 +392,39 @@ local function land_checks()
   local belt = prototypes.entity["transport-belt"]
   check("the conveyor carries 7.5 things a second, half the base game's belt, and there is nothing to upgrade it to",
     near(belt.belt_speed * 480, 7.5) and belt.next_upgrade == nil and prototypes.item["transport-belt"].place_result.name == "transport-belt", f(belt.belt_speed * 480))
+  -- the game's lists: every item of the game can be chosen as a filter, and what is no part
+  -- of the game is in no list
+  local unseen, wanted = {}, {"stone"}
+  for _, name in ipairs(GC.STORE_ITEMS) do wanted[#wanted + 1] = name end
+  for _, name in ipairs(wanted) do
+    local item = prototypes.item[name]
+    if not (item and item.has_flag("always-show") and not item.hidden) then unseen[#unseen + 1] = name end
+  end
+  check("every item of the game is shown in the lists always, coal among them: an inserter can be told to take it", #unseen == 0, table.concat(unseen, " "))
+  local shown = {}
+  for _, name in ipairs({"electronic-circuit", "assembling-machine-1", "automation-science-pack", "submachine-gun", "solar-panel", "uranium-ore", "crude-oil"}) do
+    if prototypes.item[name] and not prototypes.item[name].hidden then shown[#shown + 1] = name end
+  end
+  for _, name in ipairs({"assembling-machine-1", "lab", "solar-panel", "gun-turret", "uranium-ore", "crude-oil", "small-biter", "electric-mining-drill"}) do
+    if prototypes.entity[name] and not prototypes.entity[name].hidden then shown[#shown + 1] = "entity " .. name end
+  end
+  for _, name in ipairs({"crude-oil", "sulfuric-acid"}) do
+    if not prototypes.fluid[name].hidden then shown[#shown + 1] = "fluid " .. name end
+  end
+  for _, name in ipairs({"iron-gear-wheel", "electronic-circuit"}) do
+    if not prototypes.recipe[name].hidden then shown[#shown + 1] = "recipe " .. name end
+  end
+  check("what is no part of the game is hidden from the lists: items, entities, fluids and recipes", #shown == 0, table.concat(shown, ", "))
+  local lost = {}
+  for _, name in ipairs({"burner-mining-drill", "stone-furnace", "burner-inserter", "transport-belt", "locomotive", "cargo-wagon", "straight-rail", "rail-signal",
+    "train-stop", "offshore-pump", "pipe", "wooden-chest", "coal", "iron-ore", "gr-gold-ore", "gr-depot", "gr-buggy", "character"}) do
+    if not prototypes.entity[name] or prototypes.entity[name].hidden then lost[#lost + 1] = name end
+  end
+  if prototypes.fluid.water.hidden then lost[#lost + 1] = "water" end
+  for _, name in ipairs({"iron-plate", "gr-gold-bar", "gr-rail", "stone-brick"}) do
+    if prototypes.recipe[name].hidden then lost[#lost + 1] = "recipe " .. name end
+  end
+  check("and what is part of it is not: the things a company builds, the ores, water and its own recipes", #lost == 0, table.concat(lost, ", "))
   local function conveyor(fi, pos) return call("can_build", fi, pos, "transport-belt", "transport-belt") end
   check("a conveyor is allowed on your own claim and your own parcel", conveyor(a, {x = 5, y = 5}) == true and conveyor(a, parcel.centre) == true)
   check("and not on the open range, in town, or on anyone else's land", conveyor(a, RANGE) == false and conveyor(a, {x = t.position.x + 3, y = t.position.y + 3}) == false

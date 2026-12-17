@@ -13,6 +13,8 @@ for name, recipe in pairs(data.raw.recipe) do
     recipe.hidden_in_factoriopedia = true
   end
 end
+-- The lists show what is part of the game and nothing else (prototypes/catalogue.lua).
+require("prototypes.catalogue")(allowed)
 for _, tech in pairs(data.raw.technology) do
   tech.enabled = false
   tech.hidden = true

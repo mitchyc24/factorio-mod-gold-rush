@@ -564,9 +564,16 @@
       "The main ore is the one the parcel's district is known for. Gold is never the main ore.",
       "In gold country gold is always the second ore, 10% to 40% of the tiles (it was 12% to 22%), under a main ore of stone, coal, copper or iron.",
       "Outside gold country gold is the trace at most, in about one deposit in three. The rest have no gold at all.",
-      "The land office lists a parcel's ores with the main one first, and no longer lists ores the parcel does not hold."
+      "The land office lists a parcel's ores with the main one first, and no longer lists ores the parcel does not hold.",
+      "What is no part of Gold Rush is gone from the game's lists and from Factoriopedia: the factory's machines, science, weapons, the fluids but water and steam, the locked recipes, and the expansion's items. Nothing is taken out of a saved game."
      ],
      "title": "Changes"
+    },
+    {
+     "items": [
+      "An inserter can be told to take coal. With Space Age switched on, coal was missing from every list of things to choose from (an inserter's filter, a wagon's slot filter, a train's wait condition), because the game leaves out an item whose only recipe is locked. Every item of Gold Rush is now shown in those lists always."
+     ],
+     "title": "Bugfixes"
     }
    ],
    "version": "0.9.2"
@@ -21026,7 +21033,7 @@
   },
   {
    "file": "tests/core/mods/gr-test/control.lua",
-   "summary": "Headless checks for GoldRush. Lines are logged with a \"GRT\" prefix; a line starting FAIL is a failed check."
+   "summary": ""
   },
   {
    "file": "tests/core/mods/gr-test/guimock.lua",

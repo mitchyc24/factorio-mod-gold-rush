@@ -758,6 +758,14 @@ Per-force data and deterministic scripting are in place from step 1.
   percentile or the ticks over a sixtieth of a second go past their budgets; the time the
   game's own map generator takes is left out of the last (see `tests/perf/README.md`).
 
+The game's lists (0.9.2, `prototypes/catalogue.lua`): every item that is part of the game (what
+the towns trade, gold, stone, and what the open recipes use and make) carries the game's
+"always-show" flag, because the game leaves an item out of its selection lists when the only
+recipes that make it are locked, which with Space Age hid coal from an inserter's filter.
+Everything else is hidden from the lists and from Factoriopedia: items, the entities they
+place, fluids but water and steam, and the locked recipes. Blueprint and planner tools, the
+country's own trees, rocks and cliffs, and tiles are left as they are.
+
 Not built yet: circuit-driven store prices, the telegraph as a rule (section 11), a still
 (whiskey is only traded), shared companies, townsfolk, and western pumps and pipes.
 
