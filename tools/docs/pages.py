@@ -276,7 +276,7 @@ A fan-made mod: not made or endorsed by Wube Software, the makers of Factorio.</
 
 <h2>State of the beta</h2>
 <p>The rules are covered by an automated test, but most of the game has been played by very few people. Expect rough edges, above all in how the windows look, and numbers that want tuning. Reports are welcome on the <a href="{self.portal}/discussion">discussion page</a>: what broke, what was confusing, what was too cheap or too dear. The <a href="config-editor.html">tuning editor</a> shows every number that could be argued about.</p>
-<p>Not built yet: a telegraph for far-off prices, shared companies, and western-looking pumps and pipes.</p>
+<p>Not built yet: a telegraph for far-off prices, shared companies, and a western-looking inserter.</p>
 
 <h2>How it is made</h2>
 <p>Gold Rush is my design, and I want to be open about how it is built: the code, the scripts that draw every picture, the tests and these pages are written with Claude, an AI from Anthropic, working from that design. I decide what goes in, play it, and bring back what needs fixing. The <a href="changelog.html">changelog</a> lists every change in each version and says plainly when one breaks anything from an older version.</p>
@@ -326,7 +326,7 @@ A fan-made mod: not made or endorsed by Wube Software, the makers of Factorio.</
                    ("img/buildings-sheet.png", "Every building on one sheet"), ("img/rolling-sheet.png", "The engines and cars, side on"),
                    ("img/baron.png", "The baron: standing, running, swinging a pick"), ("img/wildlife.png", "Buffalo, wild horses and a hawk"),
                    ("img/scenery.png", "What grows on the range"), ("img/track.png", "The track"), ("img/fittings.png", "Poles, lamp, drill, furnace, crate"),
-                   ("img/conveyor.png", "The conveyor"),
+                   ("img/conveyor.png", "The conveyor"), ("img/water.png", "Pipes and the wind pump"),
                    ("img/night.jpg", "A town after dark"), ("img/towns/", f'{c["towns"]} town plans, one picture each'),
                    ("img/buildings/", "Each building on its own"), ("img/rolling/", "Each engine and car, side on and turning"),
                    ("data/facts.json", "Every figure in these pages, for other tools to read")]
@@ -591,7 +591,7 @@ A fan-made mod: not made or endorsed by Wube Software, the makers of Factorio.</
         works = []
         for w in f["works"]:
             made = "<br>".join(f'{side(recipes[r]["ingredients"])} → {side(recipes[r]["results"])} <small style="display:inline">({num(recipes[r]["seconds"])} s)</small>' for r in w["recipes"])
-            burns = f'Coal, {num(round(w["coal_per_minute"], 2))} a minute' if "coal_per_minute" in w else f'Tools: one set lasts {num(round(w["tool_minutes"], 2))} minutes'
+            burns = f'Coal, {num(round(w["coal_per_minute"], 2))} a minute, or wood, {num(round(w["coal_per_minute"] * 2, 2))}' if "coal_per_minute" in w else f'Tools: one set lasts {num(round(w["tool_minutes"], 2))} minutes'
             art = {"stone-furnace": None}.get(w["key"], w["key"][3:])
             im = f'<span class="ground"><img src="{self.img["building/" + art]}" alt="{esc(w["name"])}" style="width:90px"></span>' if art else ""
             works.append([im, esc(w["name"]), f'{w["size"][0]} × {w["size"][1]}', (money(w["price"]), w["price"]), burns, made, self.kinds(w["sold_in"])])
@@ -608,6 +608,8 @@ A fan-made mod: not made or endorsed by Wube Software, the makers of Factorio.</
 <dt>Smelting</dt><dd>{s["ore"]} gold ore make a bar in {num(s["seconds"])} seconds; a bar is worth {money(C["GOLD_PEG"])} at any bank</dd>
 <dt>So one drill earns</dt><dd>{money(round(d["gold_per_minute"] / s["ore"] * C["GOLD_PEG"], 2))} a minute, before coal</dd>
 </dl>
+<h2>Fuel</h2>
+<p>Coal is the fuel, and the only one an engine burns. Where coal is short, wood burns too, at half the heat ({esc(C["WOOD_FUEL"]["value"])} a piece), in whatever stands still: the furnace, the burner drill, the burner inserter, the sawmill and the smithy. At the usual prices ({money(C["GOODS"]["coal"])} for coal, {money(C["GOODS"]["wood"])} for wood) bought wood costs a third more for the same heat.</p>
 <h2>The conveyor</h2>
 <dl class="figures">
 <dt>Carries</dt><dd>{num(cv["per_second"])} things a second, half what the base game's belt does: {num(round(cv["per_second"] * 60 / d["gold_per_minute"]))} drills' worth of gold ore</dd>
@@ -705,6 +707,9 @@ A fan-made mod: not made or endorsed by Wube Software, the makers of Factorio.</
 <h2>The conveyor</h2>
 <p class="note">A canvas belt with leather edges and laced joints, running between two timber stringers on short posts, with a wooden drum and a sill where a run starts and stops. It is the base game's transport belt, redrawn, and it runs at half the speed. The canvas moves: a joint crosses it every half tile.</p>
 <div class="strip"><img loading="lazy" src="{self.img["conveyor"]}" alt="A conveyor with two bends, a straight run with a drum at each end, and a ring"></div>
+<h2>Water</h2>
+<p class="note">Riveted sheet-iron pipe with bolted flanges, lying on timber sleepers; a buried pipe that turns down into a timber-curbed hole and comes up again further on; and the wind pump, a timber tower on a staging over the water, from its four sides. The wheel turns, and always faces the same wind. They are the base game's pipe, underground pipe and offshore pump, redrawn: what they do is unchanged. Buried pipe is of the period: towns laid cast-iron and bored-log mains underground, and a railroad buried the pipe from its pump to its tank.</p>
+<div class="strip"><img loading="lazy" src="{self.img["water"]}" alt="A run of iron pipe with elbows, a tee and a cross, a pipe going underground, and a wind pump seen from four sides"></div>
 <h2>After dark</h2>
 <p class="note">{esc(f["towns"][0]["name"])} at night, put together from the same files the game uses: the night colour table, each building's lit windows, and the street lamps. Only the game itself shows how it really looks.</p>
 <img loading="lazy" src="{self.img["night"]}" alt="A town at night: dark blue, with lit windows and pools of lamplight in the streets" style="max-width:100%;border-radius:6px">

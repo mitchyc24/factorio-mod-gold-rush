@@ -572,6 +572,13 @@
     },
     {
      "items": [
+      "The pipe is riveted sheet iron with bolted flanges, lying on timber sleepers, and has no glass window. The pipe that goes underground turns down into a hole curbed with timber. They are named Iron pipe and Buried pipe.",
+      "The pump is a wind pump: a timber tower on a staging over the water, with a wheel that turns and a tail vane. It pumps as it did and needs no fuel."
+     ],
+     "title": "Graphics"
+    },
+    {
+     "items": [
       "An inserter can be told to take coal. With Space Age switched on, coal was missing from every list of things to choose from (an inserter's filter, a wagon's slot filter, a train's wait condition), because the game leaves out an item whose only recipe is locked. Every item of Gold Rush is now shown in those lists always."
      ],
      "title": "Bugfixes"
@@ -7466,9 +7473,9 @@
   "dues_min": 0.2,
   "engines": 4,
   "goods": 39,
-  "icons": 36,
+  "icons": 39,
   "kinds": 8,
-  "locale_keys": 528,
+  "locale_keys": 537,
   "messages": 404,
   "ore_parcels": 71,
   "parcels": 100,
@@ -7481,7 +7488,7 @@
    "stone": 2,
    "timber": 14
   },
-  "pictures": 241,
+  "pictures": 273,
   "remote_functions": 132,
   "sacramento_km": 91.00549434,
   "sf_ny_km": 3858.36442,
@@ -8484,7 +8491,7 @@
     "rail"
    ],
    "made_per_minute": 2.6,
-   "name": "Offshore pump",
+   "name": "Wind pump",
    "price": 30,
    "stack": 20,
    "towns_making": [
@@ -8514,7 +8521,7 @@
     "rail"
    ],
    "made_per_minute": 130,
-   "name": "Pipe",
+   "name": "Iron pipe",
    "price": 2,
    "stack": 100,
    "towns_making": [
@@ -8544,7 +8551,7 @@
     "rail"
    ],
    "made_per_minute": 26,
-   "name": "Pipe to ground",
+   "name": "Buried pipe",
    "price": 8,
    "stack": 50,
    "towns_making": [
@@ -12372,9 +12379,9 @@
   "iron-plate": "Iron plate",
   "landfill": "Landfill",
   "locomotive": "American (express engine)",
-  "offshore-pump": "Offshore pump",
-  "pipe": "Pipe",
-  "pipe-to-ground": "Pipe to ground",
+  "offshore-pump": "Wind pump",
+  "pipe": "Iron pipe",
+  "pipe-to-ground": "Buried pipe",
   "rail": "Rail",
   "rail-chain-signal": "Rail chain signal",
   "rail-signal": "Rail signal",
@@ -20961,6 +20968,10 @@
   {
    "file": "art/make_map.py",
    "summary": "Builds the North America map data for Gold Rush."
+  },
+  {
+   "file": "art/make_pipes.py",
+   "summary": "Water: the pipe, the pipe that goes underground, the caps on an open pipe end, and the pump."
   },
   {
    "file": "art/make_pitch.py",

@@ -82,6 +82,13 @@ They need Python 3 with pycairo and Pillow; `make_sound.py` also needs ffmpeg, a
   the joints of one tile run on into the next and the last picture leads back into the first.
   Writes `graphics/entity/conveyor/`, the icon and `graphics/conveyor.lua`;
   `prototypes/redraw.lua` uses them. `look DIR` lays a few runs out as the game would.
+- `make_pipes.py [look DIR]` — water: the pipe (riveted sheet iron, bolted flanges, timber
+  sleepers), the caps on an open pipe end, the pipe that turns down into a timber-curbed hole to
+  go underground, and the wind pump (the game's offshore pump: staging, tower, a wheel of twelve
+  blades and a tail vane, four ways by eight pictures). Built with the kit `make_scenery.py`
+  uses. The pipe pictures have the base game's names and sizes and their shadows are part of
+  them, so `prototypes/water.lua` only changes file names. Writes `graphics/entity/pipes/`,
+  three icons and `graphics/pipes.lua`.
 - `make_rails.py [look DIR]` — the track. The base game keeps every piece of rail in a few big
   sheets, one per layer. This reads those sheets for the outline of each layer and nothing
   else, fills the outlines with its own roadbed, timber and iron, and works the lit and shaded

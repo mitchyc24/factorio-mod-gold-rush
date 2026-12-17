@@ -686,7 +686,14 @@ Per-force data and deterministic scripting are in place from step 1.
   as one sheet of the game's own belt layout (four ways, eight bends, a start and an end for
   each way, 16 pictures each), drawn in the belt's own measure and bent to each piece so that
   the joints of one tile run on into the next.
-  The pump, pipes, the burner inserter, signals on elevated rails, elevated rails themselves and
+  The pipe is riveted sheet iron with bolted flanges on timber sleepers, with no glass window;
+  where it goes underground it turns down into a timber-curbed hole; and the pump is a wind
+  pump, a timber tower on a staging over the water whose wheel always faces the same wind
+  (0.9.2, `art/make_pipes.py`, `prototypes/water.lua`). The pipe pictures keep the base game's
+  names and sizes, so every prototype that draws a pipe or a pipe cap is redrawn by a change of
+  file name. Buried pipe is of the period (cast-iron and bored-log mains); a buried conveyor is
+  not, and there is none.
+  The burner inserter, signals on elevated rails, elevated rails themselves and
   the character's reflection in water are still the base game's.
 - **Scenery and wildlife** — section 11. `scripts/scenery.lua` dresses each chunk as it is
   shaped (and, for a game begun with an older version, the chunks it already has, six a second,
@@ -770,7 +777,7 @@ place, fluids but water and steam, and the locked recipes. Blueprint and planner
 country's own trees, rocks and cliffs, and tiles are left as they are.
 
 Not built yet: circuit-driven store prices, the telegraph as a rule (section 11), a still
-(whiskey is only traded), shared companies, townsfolk, and western pumps and pipes.
+(whiskey is only traded), shared companies, townsfolk, and western inserters.
 
 Known limits: a company can lay track
 right up against another's rail end and so stop it being extended that way; nothing prevents it.

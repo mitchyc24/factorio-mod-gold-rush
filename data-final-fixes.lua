@@ -129,3 +129,6 @@ require("prototypes.menu")
 -- The rail signals and the train stop are redrawn last, so that every one in the game gets the
 -- western pictures (prototypes/signals.lua).
 require("prototypes.signals")
+
+-- The pipes and the pump are redrawn last for the same reason (prototypes/water.lua).
+require("prototypes.water")
