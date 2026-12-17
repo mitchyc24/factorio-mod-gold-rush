@@ -393,6 +393,15 @@ C.MINING = {
   power = "60kW",           -- and burns this much, cut in step with its speed: a coal every 67 seconds
 }
 
+-- Wood burns where coal is short: in everything that stands still, and never in an engine.
+-- (Coal is 4MJ a lump.)
+C.WOOD_FUEL = {
+  category = "gr-wood",
+  value = "2MJ",            -- half the heat of coal
+  burners = {{"furnace", "stone-furnace"}, {"mining-drill", "burner-mining-drill"}, {"inserter", "burner-inserter"},
+    {"assembling-machine", "gr-sawmill"}, {"assembling-machine", "gr-smithy"}},
+}
+
 -- Base prices in dollars.
 C.GOODS = {
   ["rail"] = 2,

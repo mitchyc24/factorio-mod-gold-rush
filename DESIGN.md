@@ -191,7 +191,10 @@ parcel is mixed differently, and is richer or poorer, from one game to the next.
   the loan, with no ceiling, and the bank lends nothing more until a period's interest has been paid
   in full again. Repayment is at will.
 - **Sinks** — coal, rails, rolling stock, dynamite, land, land tax, loan interest, station dues.
-- **Fuel is coal.** Wood no longer burns and rocks yield only stone. Sacramento sells a little coal
+- **Fuel is coal, and wood where coal is short** (0.9.2). Wood burns at half the heat of coal
+  (2MJ) in whatever stands still: the furnace, the drill, the inserter, the sawmill and the
+  smithy. It is a fuel category of its own (`C.WOOD_FUEL`), so an engine's firebox will not
+  take it: trains run on coal alone. Rocks yield only stone. Sacramento sells a little coal
   (8 a minute), enough to start; a small coal parcel costs $250.
 
 ## 6. Towns and prices
@@ -372,10 +375,10 @@ sidings and stockpiles. There is still no research and nothing is made by hand.
 
 | Works | Price | Burns | Makes |
 |---|---|---|---|
-| Stone furnace | $40 | Coal | Gold ore → bar; iron ore → plate; copper ore → plate |
+| Stone furnace | $40 | Coal or wood | Gold ore → bar; iron ore → plate; copper ore → plate |
 | Logging camp (2×2) | $200 | Tools: one lasts 5 minutes | 20 wood every 30 seconds, felling one tree on its own parcel or claim each time |
-| Sawmill (3×3) | $250 | Coal | 2 wood → 1 lumber, 3 seconds (one sawmill keeps up with one camp) |
-| Smithy (3×3) | $400 | Coal | 2 iron plate + 1 lumber → 1 tools (20 s); or 1 iron plate + 1 lumber → 4 rails (6 s); or 1 iron plate + 1 lumber → 4 conveyor belts (6 s) |
+| Sawmill (3×3) | $250 | Coal or wood | 2 wood → 1 lumber, 3 seconds (one sawmill keeps up with one camp) |
+| Smithy (3×3) | $400 | Coal or wood | 2 iron plate + 1 lumber → 1 tools (20 s); or 1 iron plate + 1 lumber → 4 rails (6 s); or 1 iron plate + 1 lumber → 4 conveyor belts (6 s) |
 
 - A logging camp stops, and says so, when no tree is left standing on the land it is on. A
   timber parcel is therefore worth 20 wood a tree: 4,400, 10,800 or 22,140 wood. A stand never

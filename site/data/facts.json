@@ -565,7 +565,8 @@
       "In gold country gold is always the second ore, 10% to 40% of the tiles (it was 12% to 22%), under a main ore of stone, coal, copper or iron.",
       "Outside gold country gold is the trace at most, in about one deposit in three. The rest have no gold at all.",
       "The land office lists a parcel's ores with the main one first, and no longer lists ores the parcel does not hold.",
-      "What is no part of Gold Rush is gone from the game's lists and from Factoriopedia: the factory's machines, science, weapons, the fluids but water and steam, the locked recipes, and the expansion's items. Nothing is taken out of a saved game."
+      "What is no part of Gold Rush is gone from the game's lists and from Factoriopedia: the factory's machines, science, weapons, the fluids but water and steam, the locked recipes, and the expansion's items. Nothing is taken out of a saved game.",
+      "Wood burns. It gives half the heat of coal, in a furnace, a burner drill, a burner inserter, a sawmill and a smithy, for when coal is short at the start. An engine's firebox does not take it: trains run on coal alone."
      ],
      "title": "Changes"
     },
@@ -7419,6 +7420,32 @@
     "texas": true
    },
    "works_gap": 24
+  },
+  "WOOD_FUEL": {
+   "burners": [
+    [
+     "furnace",
+     "stone-furnace"
+    ],
+    [
+     "mining-drill",
+     "burner-mining-drill"
+    ],
+    [
+     "inserter",
+     "burner-inserter"
+    ],
+    [
+     "assembling-machine",
+     "gr-sawmill"
+    ],
+    [
+     "assembling-machine",
+     "gr-smithy"
+    ]
+   ],
+   "category": "gr-wood",
+   "value": "2MJ"
   }
  },
  "conveyor": {
@@ -7441,7 +7468,7 @@
   "goods": 39,
   "icons": 36,
   "kinds": 8,
-  "locale_keys": 527,
+  "locale_keys": 528,
   "messages": 404,
   "ore_parcels": 71,
   "parcels": 100,

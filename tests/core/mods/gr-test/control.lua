@@ -941,6 +941,19 @@ local function industry_setup()
     and forge.get_recipe().name == "gr-tools",
     fed .. " tools taken, sawmill makes " .. tostring(fixed))
   local camp_fuel, engine_fuel = prototypes.entity["gr-logging-camp"].burner_prototype.fuel_categories, prototypes.entity["locomotive"].burner_prototype.fuel_categories
+  -- wood burns in whatever stands still, at half the heat of coal, and never in an engine
+  local burns = {}
+  for _, name in ipairs({"stone-furnace", "burner-mining-drill", "burner-inserter", "gr-sawmill", "gr-smithy"}) do
+    local kinds = prototypes.entity[name].burner_prototype.fuel_categories
+    if not (kinds["gr-wood"] and kinds["chemical"]) then burns[#burns + 1] = name end
+  end
+  local spot = surf.find_non_colliding_position("stone-furnace", c, 40, 1)
+  local hearth = spot and surf.create_entity{name = "stone-furnace", position = spot, force = fa}
+  local stoked = hearth and hearth.get_fuel_inventory().insert{name = "wood", count = 5} or -1
+  if hearth then hearth.destroy() end
+  check("wood burns in a furnace, a drill, an inserter, a sawmill and a smithy, at half the heat of coal", #burns == 0 and stoked == 5
+    and near(prototypes.item["wood"].fuel_value, 2e6) and near(prototypes.item["coal"].fuel_value, 4e6), table.concat(burns, " ") .. " stoked " .. tostring(stoked))
+  check("and not in an engine's firebox, nor in a logging camp", not engine_fuel["gr-wood"] and engine_fuel["chemical"] == true and not camp_fuel["gr-wood"])
   check("tools are no use in a firebox, nor coal in a camp", camp_fuel["gr-tools"] == true and not camp_fuel["chemical"] and not engine_fuel["gr-tools"])
   -- Bob's parcel has been felled bare
   for _, tree in pairs(surf.find_entities_filtered{area = parcel_area(cal), type = "tree"}) do tree.destroy() end
